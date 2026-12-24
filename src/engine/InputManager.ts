@@ -6,7 +6,11 @@ export class InputManager {
 
   // Virtual touch state (for landscape mobile play)
   public touchMode = false;
-  public touchActive = false; // true when playing in touch mode (bypasses pointer lock gate)
+  public touchActive = false;
+  public desktopGameplayActive = false;
+  private pointerLockFailed = false;
+  private lastFallbackMouse: { x: number; y: number } | null = null;
+
   public virtualMoveX = 0; // -1..1 (right)
   public virtualMoveY = 0; // -1..1 (forward)
   public virtualSprint = false;
@@ -21,18 +25,30 @@ export class InputManager {
 
   private canvas: HTMLCanvasElement;
   public onPointerLockChange?: (locked: boolean) => void;
+  public onCanvasClickRequestLock?: () => void;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    // Detect touch-capable devices automatically
-    const isCoarse =
+    // Only auto-enable touch controls on genuine phones/tablets (NOT Windows touchscreen PCs with a mouse!)
+    const isPhoneOrTablet =
       typeof window !== 'undefined' &&
-      ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches);
-    this.touchMode = Boolean(isCoarse);
+      Boolean(window.matchMedia?.('(pointer: coarse) and (hover: none)').matches);
+    this.touchMode = isPhoneOrTablet;
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (!this.touchMode && !this.isPointerLocked && this.desktopGameplayActive) {
+        this.onCanvasClickRequestLock?.();
+        // If pointer lock is unavailable in an embedded tab, still register firing immediately
+        if (this.pointerLockFailed) {
+          if (!this.mouseButtons.has(e.button)) this.mouseJustPressed.add(e.button);
+          this.mouseButtons.add(e.button);
+        }
+      }
+    });
 
     window.addEventListener('keydown', (e) => {
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
-        if (this.isPointerLocked || e.code === 'Tab') {
+        if (this.isGameplayActive() || e.code === 'Tab') {
           e.preventDefault();
         }
       }
@@ -47,7 +63,8 @@ export class InputManager {
     });
 
     window.addEventListener('mousedown', (e) => {
-      if (!this.isPointerLocked) return;
+      if (!this.isPointerLocked && !(this.desktopGameplayActive && this.pointerLockFailed)) return;
+      if ((e.target as HTMLElement)?.closest?.('button, input, .overlay-screen, .recipe-modal')) return;
       if (!this.mouseButtons.has(e.button)) {
         this.mouseJustPressed.add(e.button);
       }
@@ -59,24 +76,33 @@ export class InputManager {
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (!this.isPointerLocked) return;
-      const dx = Math.max(-180, Math.min(180, e.movementX));
-      const dy = Math.max(-180, Math.min(180, e.movementY));
-      this.mouseDeltaX += dx;
-      this.mouseDeltaY += dy;
+      if (this.isPointerLocked) {
+        const dx = Math.max(-180, Math.min(180, e.movementX));
+        const dy = Math.max(-180, Math.min(180, e.movementY));
+        this.mouseDeltaX += dx;
+        this.mouseDeltaY += dy;
+      } else if (this.desktopGameplayActive && !this.touchMode && this.pointerLockFailed) {
+        if (this.lastFallbackMouse) {
+          const dx = Math.max(-120, Math.min(120, e.clientX - this.lastFallbackMouse.x));
+          const dy = Math.max(-120, Math.min(120, e.clientY - this.lastFallbackMouse.y));
+          this.mouseDeltaX += dx * 1.4;
+          this.mouseDeltaY += dy * 1.4;
+        }
+        this.lastFallbackMouse = { x: e.clientX, y: e.clientY };
+      }
     });
 
     window.addEventListener(
       'wheel',
       (e) => {
-        if (!this.isPointerLocked) return;
+        if (!this.isGameplayActive()) return;
         this.wheelDelta += Math.sign(e.deltaY);
       },
       { passive: true }
     );
 
     window.addEventListener('contextmenu', (e) => {
-      if (this.isPointerLocked || this.touchActive) e.preventDefault();
+      if (this.isGameplayActive()) e.preventDefault();
     });
 
     window.addEventListener('blur', () => {
@@ -85,36 +111,53 @@ export class InputManager {
       this.virtualButtons.clear();
       this.virtualMoveX = 0;
       this.virtualMoveY = 0;
+      this.lastFallbackMouse = null;
     });
 
     document.addEventListener('pointerlockchange', () => {
       this.isPointerLocked = document.pointerLockElement === this.canvas;
-      if (!this.isPointerLocked) {
+      if (this.isPointerLocked) {
+        this.pointerLockFailed = false;
+      } else {
         this.keys.clear();
         this.mouseButtons.clear();
       }
       this.onPointerLockChange?.(this.isPointerLocked);
     });
+
+    document.addEventListener('pointerlockerror', () => {
+      this.pointerLockFailed = true;
+    });
   }
 
   public isGameplayActive(): boolean {
-    return this.isPointerLocked || this.touchActive;
+    return this.isPointerLocked || this.touchActive || (this.desktopGameplayActive && this.pointerLockFailed);
   }
 
   public requestLock(): void {
     if (this.touchMode) {
       this.touchActive = true;
+      this.desktopGameplayActive = false;
       return;
     }
+    this.desktopGameplayActive = true;
+    this.lastFallbackMouse = null;
     try {
-      this.canvas.requestPointerLock();
+      const maybePromise = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+      if (maybePromise && typeof maybePromise.catch === 'function') {
+        maybePromise.catch(() => {
+          this.pointerLockFailed = true;
+        });
+      }
     } catch {
-      // Fallback if browser denies pointer lock
+      this.pointerLockFailed = true;
     }
   }
 
   public exitLock(): void {
     this.touchActive = false;
+    this.desktopGameplayActive = false;
+    this.lastFallbackMouse = null;
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
@@ -169,9 +212,12 @@ export class InputManager {
   }
 
   public consumeLook(): { dx: number; dy: number } {
+    // Also support Arrow keys for camera look as backup
+    const arrowYaw = ((this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('ArrowLeft') ? 1 : 0)) * 16;
+    const arrowPitch = ((this.keys.has('ArrowDown') ? 1 : 0) - (this.keys.has('ArrowUp') ? 1 : 0)) * 12;
     const res = {
-      dx: this.mouseDeltaX * this.sensitivity,
-      dy: this.mouseDeltaY * this.sensitivity,
+      dx: (this.mouseDeltaX + arrowYaw) * this.sensitivity,
+      dy: (this.mouseDeltaY + arrowPitch) * this.sensitivity,
     };
     this.mouseDeltaX = 0;
     this.mouseDeltaY = 0;

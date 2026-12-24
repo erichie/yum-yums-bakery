@@ -42,14 +42,14 @@ export class TouchControls {
       touch-action: none;
     `;
 
-    // Left movement zone
+    // Left movement zone — tightly scoped around the bottom-left joystick so stray taps never trigger sprint
     const leftZone = document.createElement('div');
     leftZone.style.cssText = `
       position: absolute;
-      left: 0;
-      top: 15%;
-      width: 44%;
-      height: 85%;
+      left: 8px;
+      bottom: 8px;
+      width: 180px;
+      height: 180px;
       pointer-events: auto;
       touch-action: none;
     `;

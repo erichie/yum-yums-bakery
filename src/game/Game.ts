@@ -186,6 +186,12 @@ export class Game {
       }
     };
 
+    this.input.onCanvasClickRequestLock = () => {
+      if ((this.mode === 'bakery' || this.mode === 'ship') && !this.hud.isRecipeBookOpen) {
+        this.input.requestLock();
+      }
+    };
+
     window.addEventListener('resize', () => this.onResize());
   }
 
