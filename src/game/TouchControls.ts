@@ -229,15 +229,14 @@ export class TouchControls {
       }
     );
 
-    // Reload
-    makeBtn('RELOAD', 'right: 198px; bottom: 54px; width: 64px; height: 48px; border-radius: 10px; font-size: 0.88rem;', {
+    // Reload & Swap neatly stacked on far right edge so they never obscure center-right weapon silhouettes
+    makeBtn('RELOAD', 'right: 118px; bottom: 18px; width: 64px; height: 40px; border-radius: 10px; font-size: 0.85rem;', {
       tapKey: 'KeyR',
     });
 
-    // Cycle Weapon
-    makeBtn('SWAP', 'right: 198px; bottom: 112px; width: 64px; height: 48px; border-radius: 10px; font-size: 0.92rem;', {
+    makeBtn('SWAP', 'right: 190px; bottom: 18px; width: 64px; height: 40px; border-radius: 10px; font-size: 0.88rem;', {
       onTap: () => this.onWeaponCycle?.(),
-      bg: 'rgba(123, 77, 255, 0.82)',
+      bg: 'rgba(123, 77, 255, 0.84)',
     });
 
     // Grenade (Q)
