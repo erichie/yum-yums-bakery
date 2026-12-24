@@ -364,11 +364,11 @@ export class AlienShipBuilder {
     addBox(-19, 0.55, -28, 5.5, 1.1, 1.8, darkMetalMat, true);
     addBox(-19, 0.55, -38, 5.5, 1.1, 1.8, darkMetalMat, true);
 
-    // COMEDY VIGNETTE #1: Runaway Stand Mixer spinning wildly at Speed 10!
+    // COMEDY VIGNETTE #1: Runaway Sculpted Stand Mixer spinning wildly at Speed 10!
     const mixerTable = addBox(-31, 0.55, -33, 3.4, 1.1, 2.4, darkMetalMat, true);
     addInkOutline(mixerTable, 1.02);
-    const chaoticMixer = this.createChaoticStandMixer();
-    chaoticMixer.position.set(-31, 1.15, -33);
+    const chaoticMixer = ModelFactory.createDetailedStandMixer(true);
+    chaoticMixer.position.set(-31, 1.12, -33);
     this.group.add(chaoticMixer);
     this.spinProps.push(chaoticMixer);
     this.bubbles.push({

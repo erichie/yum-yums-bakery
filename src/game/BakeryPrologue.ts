@@ -253,8 +253,8 @@ export class BakeryPrologue {
       this.floatingProps.push(ram);
     }
 
-    // Iconic Props that Aliens Will Steal! (Red Stand Mixer + Glowing Recipe Book + Chef Knife block)
-    const mixer = this.createStandMixer();
+    // Iconic Props that Aliens Will Steal! (Sculpted Red Stand Mixer + Glowing Recipe Book)
+    const mixer = ModelFactory.createDetailedStandMixer(false);
     mixer.position.set(-5.8, 1.06, -5.6);
     addBox(-5.8, 0.5, -5.6, 2.2, 1.0, 1.2, woodMat, true);
     this.group.add(mixer);

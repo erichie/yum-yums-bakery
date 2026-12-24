@@ -4,7 +4,7 @@ import { AudioEngine } from '../engine/AudioEngine';
 import { PhysicsWorld, DynamicBodyRecord } from '../engine/PhysicsWorld';
 import { InputManager } from '../engine/InputManager';
 import { PlayerController } from './PlayerController';
-import { ModelFactory } from './ModelFactory';
+import { WeaponModels, WeaponRig } from './WeaponModels';
 
 export type WeaponId = 'knife' | 'frosting' | 'torch' | 'shotgun';
 
@@ -14,7 +14,7 @@ export interface WeaponSpec {
   shortName: string;
   slot: number;
   magSize: number;
-  fireRate: number; // seconds between shots
+  fireRate: number;
   reloadTime: number;
   damage: number;
   range: number;
@@ -31,12 +31,12 @@ export interface WeaponSpec {
 export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
   knife: {
     id: 'knife',
-    name: 'CHEF KNIFE SWORD',
+    name: 'SANTŌKU-X PLASMA CLEAVER',
     shortName: 'KNIFE',
     slot: 1,
     magSize: 0,
     fireRate: 0.34,
-    reloadTime: 0,
+    reloadTime: 0.75, // Knife spin / plasma flourish!
     damage: 58,
     range: 3.4,
     spread: 0,
@@ -55,7 +55,7 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
     slot: 2,
     magSize: 24,
     fireRate: 0.145,
-    reloadTime: 1.15,
+    reloadTime: 1.45,
     damage: 22,
     range: 55,
     spread: 0.024,
@@ -68,12 +68,12 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
   },
   torch: {
     id: 'torch',
-    name: 'CRÈME BRÛLÉE TORCH',
+    name: 'SOLAR CRÈME BRÛLÉE TORCH',
     shortName: 'TORCH',
     slot: 3,
     magSize: 36,
     fireRate: 0.095,
-    reloadTime: 1.35,
+    reloadTime: 1.55,
     damage: 18,
     range: 32,
     spread: 0.018,
@@ -90,8 +90,8 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
     shortName: 'FLOUR SG',
     slot: 4,
     magSize: 6,
-    fireRate: 0.68,
-    reloadTime: 1.55,
+    fireRate: 0.72,
+    reloadTime: 1.75,
     damage: 17,
     range: 24,
     spread: 0.088,
@@ -128,20 +128,14 @@ interface ActiveGrenade {
 }
 
 /**
- * Custom First-Person Weapon Viewmodel & Combat Rig
- * Features Dead Space-inspired 3D diegetic gauges directly mounted onto each retrofitted kitchen tool:
- * - Chef Knife Sword: glowing plasma edge charge strip
- * - Frosting Gun: translucent glass piping chamber whose pink icing level drops live with ammo!
- * - Crème Brûlée Torch: copper fuel canister emissive gauge + flickering blue-amber flame cone
- * - Flour-Blast Shotgun: pressurized flour hopper dial + live shell bar
+ * Articulated First-Person Weapon System
+ * Drives 2nd-order Destiny spring inertia, moving bolts/valves/cranks/pumps/gauges,
+ * and full 4-stage mechanical reload choreography with left & right chef hands!
  */
 export class WeaponSystem {
   public root = new THREE.Group();
-  private viewModels = new Map<WeaponId, THREE.Group>();
-  private diegeticBars = new Map<WeaponId, THREE.Mesh>();
+  private rigs = new Map<WeaponId, WeaponRig>();
   private muzzleLight: THREE.PointLight;
-  private flameTip: THREE.Object3D | null = null;
-  private shotgunPump: THREE.Object3D | null = null;
 
   public unlocked = new Set<WeaponId>();
   public currentId: WeaponId | null = null;
@@ -159,11 +153,14 @@ export class WeaponSystem {
   private reloadTimer = 0;
   private reloadDuration = 1.0;
   private fireCooldown = 0;
+  private boltKick = 0;
   private pumpAnim = 0;
+  private crankSpin = 0;
+  private torchSpinBoost = 0;
   private swingAnim = 0;
   private swingCombo = 0;
 
-  // 2nd-order spring physics for authentic Destiny weapon weight, sway, and recoil kick!
+  // 2nd-order spring physics for authentic Destiny weapon weight, sway & recoil!
   private recoilPosZ = 0;
   private recoilVelZ = 0;
   private recoilPitch = 0;
@@ -204,10 +201,17 @@ export class WeaponSystem {
     this.muzzleLight.position.set(0.18, -0.1, -0.9);
     this.camera.add(this.muzzleLight);
 
-    this.buildKnifeModel();
-    this.buildFrostingGunModel();
-    this.buildTorchModel();
-    this.buildShotgunModel();
+    this.mountRig('knife', WeaponModels.createChefKnifeSword(), new THREE.Vector3(0.32, -0.26, -0.52));
+    this.mountRig('frosting', WeaponModels.createFrostingCannon(), new THREE.Vector3(0.28, -0.25, -0.48));
+    this.mountRig('torch', WeaponModels.createCremeBruleeTorch(), new THREE.Vector3(0.28, -0.24, -0.46));
+    this.mountRig('shotgun', WeaponModels.createFlourShotgun(), new THREE.Vector3(0.3, -0.27, -0.45));
+  }
+
+  private mountRig(id: WeaponId, rig: WeaponRig, pos: THREE.Vector3): void {
+    rig.group.position.copy(pos);
+    rig.group.visible = false;
+    this.root.add(rig.group);
+    this.rigs.set(id, rig);
   }
 
   public clearAllUnlocked(): void {
@@ -230,9 +234,11 @@ export class WeaponSystem {
     this.isReloading = false;
     this.reloadTimer = 0;
     this.hideAllModels();
-    const vm = this.viewModels.get(id);
-    if (vm) vm.visible = true;
-    // Heavy draw-up inertia
+    const rig = this.rigs.get(id);
+    if (rig) {
+      rig.group.visible = true;
+      this.resetRigParts(id, rig);
+    }
     this.recoilPitch = -0.52;
     this.recoilPitchVel = 3.2;
     this.airDropPos = -0.12;
@@ -254,79 +260,77 @@ export class WeaponSystem {
   }
 
   private hideAllModels(): void {
-    for (const g of this.viewModels.values()) g.visible = false;
+    for (const r of this.rigs.values()) r.group.visible = false;
   }
 
-  // --- Sculpted High-Craft Viewmodels with Chef Hands & 3D Diegetic Gauges ---
-
-  private buildKnifeModel(): void {
-    const { group, gauge } = ModelFactory.createChefKnifeSword();
-    this.diegeticBars.set('knife', gauge);
-    group.position.set(0.32, -0.26, -0.52);
-    group.rotation.set(0.18, -0.22, 0.12);
-    group.visible = false;
-    this.root.add(group);
-    this.viewModels.set('knife', group);
-  }
-
-  private buildFrostingGunModel(): void {
-    const { group, gauge } = ModelFactory.createFrostingCannon();
-    this.diegeticBars.set('frosting', gauge);
-    group.position.set(0.28, -0.25, -0.48);
-    group.visible = false;
-    this.root.add(group);
-    this.viewModels.set('frosting', group);
-  }
-
-  private buildTorchModel(): void {
-    const { group, gauge, flame } = ModelFactory.createCremeBruleeTorch();
-    this.diegeticBars.set('torch', gauge);
-    this.flameTip = flame;
-    group.position.set(0.28, -0.24, -0.46);
-    group.visible = false;
-    this.root.add(group);
-    this.viewModels.set('torch', group);
-  }
-
-  private buildShotgunModel(): void {
-    const { group, gauge } = ModelFactory.createFlourShotgun();
-    this.diegeticBars.set('shotgun', gauge);
-    // Find the rolling-pin pump child for animated rack motion between shots
-    this.shotgunPump = group.children.find(
-      (c) => c instanceof THREE.Mesh && c.position.y < -0.01 && c.position.z < -0.2
-    ) ?? null;
-    group.position.set(0.3, -0.27, -0.45);
-    group.visible = false;
-    this.root.add(group);
-    this.viewModels.set('shotgun', group);
+  private resetRigParts(id: WeaponId, rig: WeaponRig): void {
+    const p = rig.parts;
+    if (id === 'frosting') {
+      p.magazine?.position.set(0, 0.105, -0.12);
+      p.magazine?.rotation.set(0, 0, 0);
+      p.bolt?.position.set(-0.072, 0.028, -0.04);
+      p.leftHand.position.set(-0.095, -0.075, -0.22);
+      p.leftHand.rotation.set(0.12, 0.25, 0.42);
+    } else if (id === 'torch') {
+      p.magazine?.position.set(0, -0.02, -0.02);
+      p.magazine?.rotation.set(0, 0, 0);
+      p.leftHand.position.set(-0.095, -0.05, -0.16);
+      p.leftHand.rotation.set(0.15, 0.3, 0.35);
+    } else if (id === 'shotgun') {
+      p.hopperLid?.rotation.set(0, 0, 0);
+      if (p.magazine) {
+        p.magazine.visible = false;
+        p.magazine.position.set(0, 0.36, -0.1);
+      }
+      p.pump?.position.set(0, -0.032, -0.34);
+      p.leftHand.position.set(-0.068, -0.078, -0.32);
+      p.leftHand.rotation.set(0.08, 0.18, 0.48);
+    } else if (id === 'knife') {
+      p.leftHand.position.set(-0.56, -0.34, 0.14);
+      p.leftHand.rotation.set(0.18, 0.45, -0.25);
+    }
   }
 
   private updateDiegeticGauge(id: WeaponId): void {
-    const bar = this.diegeticBars.get(id);
-    if (!bar) return;
+    const rig = this.rigs.get(id);
+    if (!rig) return;
     const spec = WEAPON_SPECS[id];
     const ratio = spec.magSize > 0 ? Math.max(0.04, this.ammo[id] / spec.magSize) : 1.0;
 
     if (id === 'frosting') {
-      bar.scale.set(1, ratio, 1);
-      (bar.material as THREE.MeshStandardMaterial).emissive.setHex(ratio < 0.25 ? 0xff2e55 : 0xff3f91);
+      rig.gauge.scale.set(1, ratio, 1);
+      (rig.gauge.material as THREE.MeshStandardMaterial).emissive.setHex(ratio < 0.25 ? 0xff2e55 : 0xd62474);
+      if (rig.parts.needle) {
+        // Analog PSI dial needle sweeps from -120° (full) to +120° (empty)
+        rig.parts.needle.rotation.z = THREE.MathUtils.lerp(2.0, -2.0, ratio);
+      }
     } else if (id === 'torch') {
-      bar.scale.set(1, 1, ratio);
-      (bar.material as THREE.MeshBasicMaterial).color.setHex(ratio < 0.25 ? 0xff2e55 : 0xffae2b);
+      rig.gauge.scale.set(1, 1, ratio);
+      (rig.gauge.material as THREE.MeshBasicMaterial).color.setHex(ratio < 0.25 ? 0xff2e55 : 0xffae2b);
     } else if (id === 'shotgun') {
-      bar.scale.set(ratio, 1, 1);
-      (bar.material as THREE.MeshBasicMaterial).color.setHex(ratio < 0.34 ? 0xff2e55 : 0xfff3d6);
+      rig.gauge.scale.set(ratio, 1, 1);
+      (rig.gauge.material as THREE.MeshBasicMaterial).color.setHex(ratio < 0.34 ? 0xff2e55 : 0xfff3d6);
+      rig.parts.shellPips?.forEach((pip, idx) => {
+        const active = idx < this.ammo.shotgun;
+        const m = pip.material as THREE.MeshStandardMaterial;
+        m.emissiveIntensity = active ? 0.55 : 0.02;
+        m.color.setHex(active ? 0xffd24d : 0x3b3847);
+      });
     }
   }
 
   public startReload(): void {
     if (!this.currentId || this.isReloading) return;
     const spec = WEAPON_SPECS[this.currentId];
-    if (spec.isMelee || this.ammo[this.currentId] >= spec.magSize) return;
+    if (!spec.isMelee && this.ammo[this.currentId] >= spec.magSize) return;
     this.isReloading = true;
     this.reloadTimer = spec.reloadTime;
     this.reloadDuration = spec.reloadTime;
-    this.audio.playReload();
+    if (spec.isMelee) {
+      this.audio.playKnifeSlash(true);
+    } else {
+      this.audio.playReload();
+    }
   }
 
   public throwSourdoughGrenade(player: PlayerController): boolean {
@@ -426,7 +430,7 @@ export class WeaponSystem {
       }
     }
 
-    // Update active Sourdough Grenades (swelling before yeasty detonation!)
+    // Update active Sourdough Grenades
     for (let i = this.grenades.length - 1; i >= 0; i--) {
       const gr = this.grenades[i];
       gr.fuse -= dt;
@@ -444,18 +448,27 @@ export class WeaponSystem {
       }
     }
 
-    // Muzzle flash decay
     if (this.muzzleLightTimer > 0) {
       this.muzzleLightTimer -= dt;
-      this.muzzleLight.intensity = Math.max(0, (this.muzzleLightTimer / 0.07) * 5.5);
+      this.muzzleLight.intensity = Math.max(0, (this.muzzleLightTimer / 0.07) * 5.2);
     } else {
       this.muzzleLight.intensity = 0;
     }
 
-    // Flame tip flicker on Torch
-    if (this.flameTip) {
-      const f = 0.85 + Math.sin(performance.now() * 0.04) * 0.25;
-      this.flameTip.scale.set(f, f * 1.25, f);
+    // Continuous idle mechanical flourishes (Torch flame + rings, Knife capacitor crystal!)
+    const torchRig = this.rigs.get('torch');
+    if (torchRig?.parts.flame) {
+      const f = 0.85 + Math.sin(performance.now() * 0.042) * 0.25 + this.torchSpinBoost * 0.35;
+      torchRig.parts.flame.scale.set(f, f * 1.25, f);
+    }
+    if (torchRig?.parts.spinCore) {
+      this.torchSpinBoost = Math.max(0, this.torchSpinBoost - dt * 2.5);
+      torchRig.parts.spinCore.rotation.z += dt * (2.5 + this.torchSpinBoost * 16);
+    }
+    const knifeRig = this.rigs.get('knife');
+    if (knifeRig?.parts.spinCore) {
+      knifeRig.parts.spinCore.rotation.y += dt * (player.superActiveTimer > 0 ? 12 : 3.5);
+      knifeRig.parts.spinCore.rotation.x += dt * 1.8;
     }
 
     if (!allowCombat || !input.isGameplayActive()) {
@@ -463,7 +476,7 @@ export class WeaponSystem {
       return;
     }
 
-    // Weapon switching (1-4 & scroll wheel)
+    // Weapon switching
     if (input.wasPressed('Digit1')) this.equip('knife');
     if (input.wasPressed('Digit2')) this.equip('frosting');
     if (input.wasPressed('Digit3')) this.equip('torch');
@@ -471,21 +484,22 @@ export class WeaponSystem {
     const wheel = input.consumeWheel();
     if (wheel !== 0) this.cycleWeapon(wheel > 0 ? 1 : -1);
 
-    // Reload
     if (input.wasPressed('KeyR')) this.startReload();
+    if (input.wasPressed('KeyQ')) this.throwSourdoughGrenade(player);
 
-    // Sourdough Grenade (Q)
-    if (input.wasPressed('KeyQ')) {
-      this.throwSourdoughGrenade(player);
-    }
-
-    // Fire cooldown & reload progress
     if (this.fireCooldown > 0) this.fireCooldown -= dt;
+
+    // Reload timer completion
     if (this.isReloading && this.currentId) {
-      this.reloadTimer -= dt * (player.superActiveTimer > 0 ? 2.2 : 1.0);
+      this.reloadTimer -= dt * (player.superActiveTimer > 0 ? 2.1 : 1.0);
       if (this.reloadTimer <= 0) {
         this.isReloading = false;
-        this.ammo[this.currentId] = WEAPON_SPECS[this.currentId].magSize;
+        const spec = WEAPON_SPECS[this.currentId];
+        if (!spec.isMelee) {
+          this.ammo[this.currentId] = spec.magSize;
+        }
+        const rig = this.rigs.get(this.currentId);
+        if (rig) this.resetRigParts(this.currentId, rig);
         this.updateDiegeticGauge(this.currentId);
       }
     }
@@ -509,25 +523,27 @@ export class WeaponSystem {
       }
     }
 
-    // Animate current weapon viewmodel (2nd-Order Spring Destiny Weight, Sway Lag, Tactical Slide Cant, Pump Rack, Multi-Stage Reload!)
     this.crosshairBloom = Math.max(0, this.crosshairBloom - dt * 3.8);
+    this.boltKick = Math.max(0, this.boltKick - dt * 9.5);
+    this.crankSpin = Math.max(0, this.crankSpin - dt * 2.2);
 
+    // Animate current weapon rig & all moving mechanical sub-parts!
     if (this.currentId) {
-      const vm = this.viewModels.get(this.currentId)!;
+      const rig = this.rigs.get(this.currentId)!;
+      const vm = rig.group;
+      const parts = rig.parts;
+
       const horizSpeed = Math.hypot(player.velocity.x, player.velocity.z);
       if (player.isGrounded && horizSpeed > 1) {
         this.bobTimer += dt * horizSpeed * 1.48;
       }
 
-      // Per-weapon weight mass (Shotgun feels chunky & heavy, Knife feels crisp & agile)
       const weight =
         this.currentId === 'shotgun' ? 1.45 : this.currentId === 'torch' ? 1.15 : this.currentId === 'frosting' ? 1.0 : 0.72;
 
-      // Smooth ADS S-curve blend
       const adsTarget = this.isAds ? 1.0 : 0.0;
       this.adsBlend = THREE.MathUtils.lerp(this.adsBlend, adsTarget, Math.min(1, dt * (15 / weight)));
 
-      // Mouse-look rotational lag sway (iconic Destiny heavy gun feel!)
       const swayScale = (1 - this.adsBlend * 0.72) * weight;
       this.swayX = THREE.MathUtils.lerp(
         this.swayX,
@@ -540,7 +556,6 @@ export class WeaponSystem {
         Math.min(1, dt * 11)
       );
 
-      // Jump / Fall / Heavy Landing vertical weapon spring inertia!
       if (player.landingImpulse > 0) {
         this.airDropVel -= player.landingImpulse * 1.35 * weight;
       }
@@ -548,7 +563,6 @@ export class WeaponSystem {
       this.airDropVel += (140 * (airTarget - this.airDropPos) - 15 * this.airDropVel) * dt;
       this.airDropPos += this.airDropVel * dt;
 
-      // 2nd-Order Spring Recoil Recovery (snappy kick + weighty settle!)
       const rStiff = 165 / weight;
       const rDamp = 18;
       this.recoilVelZ += (-rStiff * this.recoilPosZ - rDamp * this.recoilVelZ) * dt;
@@ -560,8 +574,8 @@ export class WeaponSystem {
       const hipY = -0.25;
       const hipZ = -0.49;
       const adsX = 0.0;
-      const adsY = this.currentId === 'frosting' ? -0.185 : -0.172;
-      const adsZ = -0.35;
+      const adsY = this.currentId === 'frosting' ? -0.205 : -0.172;
+      const adsZ = -0.34;
 
       const baseX = THREE.MathUtils.lerp(hipX, adsX, this.adsBlend);
       const baseY = THREE.MathUtils.lerp(hipY, adsY, this.adsBlend);
@@ -571,16 +585,127 @@ export class WeaponSystem {
       const bobX = Math.cos(this.bobTimer * 0.5) * 0.02 * bobAmp;
       const bobY = Math.abs(Math.sin(this.bobTimer)) * 0.022 * bobAmp;
 
-      // Multi-stage weighted reload choreography (tilt -> dip & swap -> crisp snap-back)
-      let reloadDipY = 0;
+      // === FULL ARTICULATED 4-STAGE MECHANICAL RELOAD ANIMATIONS ===
+      let reloadOffY = 0;
       let reloadTiltX = 0;
       let reloadTiltZ = 0;
+      let reloadSpinY = 0;
+
       if (this.isReloading) {
-        const progress = 1 - this.reloadTimer / Math.max(0.1, this.reloadDuration);
-        const curve = Math.sin(progress * Math.PI);
-        reloadDipY = -0.19 * curve;
-        reloadTiltX = -0.58 * curve;
-        reloadTiltZ = 0.42 * curve;
+        const p = THREE.MathUtils.clamp(1 - this.reloadTimer / Math.max(0.1, this.reloadDuration), 0, 1);
+
+        if (this.currentId === 'frosting') {
+          // Stage 1: Cant gun sideways so you see glass cylinder -> Left hand pulls empty cylinder down & out!
+          // Stage 2: Left hand slams fresh pink buttercream cartridge up into chamber!
+          // Stage 3: Left hand racks side pneumatic charging bolt -> settles!
+          const cant = Math.sin(Math.min(1, p / 0.85) * Math.PI);
+          reloadTiltZ = -0.58 * cant;
+          reloadTiltX = 0.14 * cant;
+          reloadOffY = -0.04 * cant;
+
+          if (parts.magazine && parts.bolt) {
+            if (p < 0.34) {
+              const t = p / 0.34;
+              parts.magazine.position.set(0, 0.105 - t * 0.28, -0.12 + t * 0.05);
+              parts.leftHand.position.set(-0.04, 0.08 - t * 0.28, -0.1);
+            } else if (p < 0.68) {
+              const t = (p - 0.34) / 0.34;
+              parts.magazine.position.set(0, 0.105 - (1 - t) * 0.28, -0.12);
+              parts.leftHand.position.set(-0.04, 0.08 - (1 - t) * 0.28, -0.1);
+              if (t > 0.82) rig.gauge.scale.set(1, 1, 1);
+            } else if (p < 0.9) {
+              const t = (p - 0.68) / 0.22;
+              const rack = Math.sin(t * Math.PI);
+              parts.magazine.position.set(0, 0.105, -0.12);
+              parts.bolt.position.z = -0.04 + rack * 0.095;
+              parts.leftHand.position.set(-0.11, 0.025, -0.04 + rack * 0.095);
+            } else {
+              this.resetRigParts('frosting', rig);
+            }
+          }
+        } else if (this.currentId === 'torch') {
+          // Stage 1: Tilt torch -> Left hand unscrews & drops empty copper butane bottle
+          // Stage 2: Left hand threads fresh copper tank up into manifold
+          // Stage 3: Left hand spins brass regulator valve wheel -> flame flares!
+          const cant = Math.sin(Math.min(1, p / 0.88) * Math.PI);
+          reloadTiltZ = -0.45 * cant;
+          reloadTiltX = 0.24 * cant;
+          if (parts.magazine && parts.wheel) {
+            if (p < 0.36) {
+              const t = p / 0.36;
+              parts.magazine.position.set(0, -0.02 - t * 0.3, -0.02);
+              parts.magazine.rotation.y = t * Math.PI * 2;
+              parts.leftHand.position.set(-0.03, -0.12 - t * 0.28, 0.02);
+            } else if (p < 0.7) {
+              const t = (p - 0.36) / 0.34;
+              parts.magazine.position.set(0, -0.02 - (1 - t) * 0.3, -0.02);
+              parts.magazine.rotation.y = (1 - t) * Math.PI * 2;
+              parts.leftHand.position.set(-0.03, -0.12 - (1 - t) * 0.28, 0.02);
+            } else if (p < 0.92) {
+              const t = (p - 0.7) / 0.22;
+              parts.magazine.position.set(0, -0.02, -0.02);
+              parts.wheel.rotation.x = t * Math.PI * 4;
+              parts.leftHand.position.set(-0.1, 0.06, 0.02);
+              this.torchSpinBoost = 1.0;
+            } else {
+              this.resetRigParts('torch', rig);
+            }
+          }
+        } else if (this.currentId === 'shotgun') {
+          // Stage 1: Left hand flips open Stainless Hopper Lid!
+          // Stage 2: Dumps fresh Canvas Flour Charge Pack into hopper & slams lid shut!
+          // Stage 3: Heavy rolling-pin pump CHK-CHK rack + side sifter crank spin!
+          const cant = Math.sin(Math.min(1, p / 0.85) * Math.PI);
+          reloadTiltZ = 0.34 * cant;
+          reloadOffY = -0.06 * cant;
+          if (parts.hopperLid && parts.magazine && parts.pump && parts.crank) {
+            if (p < 0.24) {
+              const t = p / 0.24;
+              parts.hopperLid.rotation.x = t * 1.45;
+              parts.leftHand.position.set(-0.06, 0.2 + t * 0.08, -0.12);
+            } else if (p < 0.62) {
+              const t = (p - 0.24) / 0.38;
+              parts.hopperLid.rotation.x = 1.45;
+              parts.magazine.visible = true;
+              parts.magazine.position.set(0, 0.42 - t * 0.26, -0.1);
+              parts.leftHand.position.set(-0.07, 0.38 - t * 0.22, -0.1);
+            } else if (p < 0.74) {
+              const t = (p - 0.62) / 0.12;
+              parts.magazine.visible = false;
+              parts.hopperLid.rotation.x = (1 - t) * 1.45;
+              parts.leftHand.position.set(-0.06, 0.22, -0.12);
+            } else if (p < 0.94) {
+              const t = (p - 0.74) / 0.2;
+              const rack = Math.sin(t * Math.PI);
+              parts.hopperLid.rotation.x = 0;
+              parts.pump.position.z = -0.34 + rack * 0.15;
+              parts.leftHand.position.set(-0.068, -0.078, -0.32 + rack * 0.15);
+              parts.crank.rotation.x += dt * 22;
+            } else {
+              this.resetRigParts('shotgun', rig);
+            }
+          }
+        } else if (this.currentId === 'knife') {
+          // Stylish Santoku-X Knife Flourish Spin + Plasma Capacitor Charge!
+          reloadSpinY = p * Math.PI * 2;
+          reloadOffY = Math.sin(p * Math.PI) * 0.08;
+        }
+      } else {
+        // Live non-reload mechanical motion!
+        if (this.currentId === 'frosting' && parts.bolt) {
+          parts.bolt.position.z = -0.04 + this.boltKick * 0.075;
+        }
+        if (this.currentId === 'shotgun' && parts.pump && parts.crank) {
+          if (this.pumpAnim > 0) {
+            this.pumpAnim = Math.max(0, this.pumpAnim - dt * 3.8);
+            const p = Math.sin(this.pumpAnim * Math.PI);
+            parts.pump.position.z = -0.34 + p * 0.14;
+            parts.leftHand.position.z = -0.32 + p * 0.14;
+          }
+          if (this.crankSpin > 0) {
+            parts.crank.rotation.x += dt * 18 * this.crankSpin;
+          }
+        }
       }
 
       // 3-Hit Directional Chef Knife Combo Arc!
@@ -602,44 +727,32 @@ export class WeaponSystem {
           slashRotZ = -s * 1.2;
           slashRotY = -s * 0.8;
         } else {
-          // Heavy Overhead Cleaver Finisher!
           slashY = -s * 0.22;
           slashRotX = -s * 1.45;
         }
       }
 
-      // Flour Shotgun Rolling-Pin Foregrip Pump-Action Rack!
-      if (this.pumpAnim > 0 && this.shotgunPump) {
-        this.pumpAnim = Math.max(0, this.pumpAnim - dt * 3.8);
-        const p = Math.sin(this.pumpAnim * Math.PI);
-        this.shotgunPump.position.z = -0.37 + p * 0.14;
-      }
-
-      // Destiny Tactical Slide Cant (28-degree angled badass gun tilt during slide!)
       const slideCantZ = player.isSliding ? 0.46 : 0;
       const slideOffsetX = player.isSliding ? -0.05 : 0;
-      const sprintRotY = player.isSprinting && !this.isAds && !player.isSliding ? 0.38 : 0;
-      const sprintRotX = player.isSprinting && !this.isAds && !player.isSliding ? -0.22 : 0;
-      const sprintRotZ = player.isSprinting && !this.isAds && !player.isSliding ? 0.14 : 0;
+      const sprintRotY = player.isSprinting && !this.isAds && !player.isSliding && !this.isReloading ? 0.38 : 0;
+      const sprintRotX = player.isSprinting && !this.isAds && !player.isSliding && !this.isReloading ? -0.22 : 0;
+      const sprintRotZ = player.isSprinting && !this.isAds && !player.isSliding && !this.isReloading ? 0.14 : 0;
 
       vm.position.x = baseX + bobX + this.swayX + slashX + slideOffsetX;
-      vm.position.y = baseY - bobY + this.swayY + this.airDropPos + reloadDipY + slashY;
+      vm.position.y = baseY - bobY + this.swayY + this.airDropPos + reloadOffY + slashY;
       vm.position.z = baseZ + this.recoilPosZ;
 
       vm.rotation.x =
         (this.currentId === 'knife' ? 0.18 : 0) + this.recoilPitch + sprintRotX + reloadTiltX + slashRotX;
       vm.rotation.y =
-        (this.currentId === 'knife' ? -0.22 : 0) + sprintRotY + slashRotY - this.swayX * 2.2;
+        (this.currentId === 'knife' ? -0.22 : 0) + sprintRotY + slashRotY + reloadSpinY - this.swayX * 2.2;
       vm.rotation.z =
         (this.currentId === 'knife' ? 0.12 : 0) + sprintRotZ + slideCantZ + reloadTiltZ + slashRotZ;
 
       if (this.currentId === 'knife') {
-        const edge = this.diegeticBars.get('knife');
-        if (edge) {
-          (edge.material as THREE.MeshBasicMaterial).color.setHex(
-            player.superActiveTimer > 0 ? 0xffae2b : 0x2cf4e6
-          );
-        }
+        (rig.gauge.material as THREE.MeshBasicMaterial).color.setHex(
+          player.superActiveTimer > 0 ? 0xffae2b : 0x2cf4e6
+        );
       }
     }
   }
@@ -651,7 +764,6 @@ export class WeaponSystem {
       this.updateDiegeticGauge(spec.id);
     }
 
-    // Audio & Tactile Destiny Weapon Impulse
     if (spec.id === 'knife') {
       this.swingAnim = 1.0;
       this.swingCombo++;
@@ -665,14 +777,16 @@ export class WeaponSystem {
       }
     } else if (spec.id === 'frosting') {
       this.audio.playFrostingShot();
+      this.boltKick = 1.0;
     } else if (spec.id === 'torch') {
       this.audio.playTorchBurst();
+      this.torchSpinBoost = 1.0;
     } else if (spec.id === 'shotgun') {
       this.audio.playShotgunBlast();
       this.pumpAnim = 1.0;
+      this.crankSpin = 1.0;
     }
 
-    // 2nd-Order Spring Recoil Velocity Impulses (massive shotgun kick vs crisp rifle kick)
     this.recoilVelZ += spec.id === 'shotgun' ? 2.65 : spec.isMelee ? 0.8 : 1.05;
     this.recoilPitchVel += spec.id === 'shotgun' ? 6.2 : spec.isMelee ? -2.2 : 1.95;
     this.crosshairBloom = Math.min(1.0, this.crosshairBloom + (spec.id === 'shotgun' ? 0.85 : 0.24));
@@ -704,7 +818,6 @@ export class WeaponSystem {
       this.callbacks.onWeaponFire(spec, origin, dir, isHeavyMelee);
     }
 
-    // Auto-reload if mag empty
     if (!spec.isMelee && this.ammo[spec.id] <= 0 && !infinite) {
       this.startReload();
     }
@@ -748,7 +861,6 @@ export class WeaponSystem {
       color: 0xffd58a,
       transparent: true,
       opacity: 0.78,
-      wireframe: false,
     });
     const sphere = new THREE.Mesh(geom, mat);
     sphere.position.copy(pos);
