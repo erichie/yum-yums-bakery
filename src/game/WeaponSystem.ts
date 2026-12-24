@@ -31,12 +31,12 @@ export interface WeaponSpec {
 export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
   knife: {
     id: 'knife',
-    name: "CHEF'S KNIFE (ARC-CLIP)",
+    name: "CHEF'S KNIFE",
     shortName: 'KNIFE',
     slot: 1,
     magSize: 0,
     fireRate: 0.34,
-    reloadTime: 0.75,
+    reloadTime: 0.7,
     damage: 58,
     range: 3.4,
     spread: 0,
@@ -50,12 +50,12 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
   },
   frosting: {
     id: 'frosting',
-    name: 'PASTRY PIPING BAG (CRYO-MOD)',
+    name: 'FROSTING PIPING BAG',
     shortName: 'PIPING BAG',
     slot: 2,
     magSize: 24,
     fireRate: 0.145,
-    reloadTime: 1.45,
+    reloadTime: 1.35,
     damage: 22,
     range: 55,
     spread: 0.024,
@@ -68,12 +68,12 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
   },
   torch: {
     id: 'torch',
-    name: 'CRÈME BRÛLÉE TORCH (LENS-MOD)',
+    name: 'KITCHEN BLOWTORCH',
     shortName: 'TORCH',
     slot: 3,
     magSize: 36,
     fireRate: 0.095,
-    reloadTime: 1.55,
+    reloadTime: 1.45,
     damage: 18,
     range: 32,
     spread: 0.018,
@@ -86,12 +86,12 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
   },
   shotgun: {
     id: 'shotgun',
-    name: 'FLOUR SIFTER (PULSE-MOD)',
+    name: 'FLOUR SIFTER',
     shortName: 'SIFTER',
     slot: 4,
     magSize: 6,
-    fireRate: 0.72,
-    reloadTime: 1.8,
+    fireRate: 0.68,
+    reloadTime: 1.55,
     damage: 17,
     range: 24,
     spread: 0.088,
@@ -201,16 +201,20 @@ export class WeaponSystem {
     this.muzzleLight.position.set(0.18, -0.1, -0.9);
     this.camera.add(this.muzzleLight);
 
-    // Dedicated soft first-person viewmodel fill light so wooden handles, copper collars,
-    // embossed sifter markings, and butane labels stay crisp even in moody horror corridors!
-    const vmFill = new THREE.PointLight(0xfff0dd, 1.55, 2.6, 1.2);
-    vmFill.position.set(-0.35, 0.28, -0.22);
-    this.camera.add(vmFill);
+    // Clean Studio Key + Fill lights mounted to camera so Earth kitchen items ALWAYS look bright,
+    // crisp, and true-to-color even in moody dark sci-fi corridors!
+    const vmKey = new THREE.PointLight(0xfff7eb, 2.8, 3.0, 1.0);
+    vmKey.position.set(-0.42, 0.35, -0.18);
+    this.camera.add(vmKey);
 
-    this.mountRig('knife', WeaponModels.createChefKnifeSword(), new THREE.Vector3(0.28, -0.24, -0.52));
-    this.mountRig('frosting', WeaponModels.createFrostingCannon(), new THREE.Vector3(0.28, -0.23, -0.55));
-    this.mountRig('torch', WeaponModels.createCremeBruleeTorch(), new THREE.Vector3(0.29, -0.23, -0.54));
-    this.mountRig('shotgun', WeaponModels.createFlourShotgun(), new THREE.Vector3(0.3, -0.23, -0.56));
+    const vmRim = new THREE.PointLight(0xeef6ff, 1.35, 2.8, 1.0);
+    vmRim.position.set(0.45, 0.18, -0.35);
+    this.camera.add(vmRim);
+
+    this.mountRig('knife', WeaponModels.createChefKnifeSword(), new THREE.Vector3(0.28, -0.22, -0.52));
+    this.mountRig('frosting', WeaponModels.createFrostingCannon(), new THREE.Vector3(0.26, -0.21, -0.52));
+    this.mountRig('torch', WeaponModels.createCremeBruleeTorch(), new THREE.Vector3(0.27, -0.21, -0.52));
+    this.mountRig('shotgun', WeaponModels.createFlourShotgun(), new THREE.Vector3(0.27, -0.2, -0.5));
   }
 
   private mountRig(id: WeaponId, rig: WeaponRig, pos: THREE.Vector3): void {
@@ -272,26 +276,23 @@ export class WeaponSystem {
   private resetRigParts(id: WeaponId, rig: WeaponRig): void {
     const p = rig.parts;
     if (id === 'frosting') {
-      p.magazine?.position.set(0, 0.05, -0.29);
+      p.magazine?.position.set(0, 0, 0);
       p.magazine?.rotation.set(0, 0, 0);
       p.bagBody?.scale.set(1, 1, 1);
-      p.bolt?.position.set(-0.098, 0.075, -0.32);
-      p.leftHand.position.set(-0.092, -0.02, -0.11);
-      p.leftHand.rotation.set(0.1, 0.25, 0.45);
+      p.bolt?.position.set(-0.045, 0.018, -0.31);
+      p.leftHand.position.set(-0.085, -0.05, -0.18);
+      p.leftHand.rotation.set(0.05, 0.35, 0.35);
     } else if (id === 'torch') {
-      p.magazine?.position.set(0, -0.155, 0.02);
+      p.magazine?.position.set(0, -0.12, 0);
       p.magazine?.rotation.set(0, 0, 0);
       p.leftHand.visible = false;
     } else if (id === 'shotgun') {
-      p.hopperLid?.rotation.set(0, 0, 0);
       if (p.magazine) {
         p.magazine.visible = false;
-        p.magazine.position.set(-0.04, 0.38, -0.18);
+        p.magazine.position.set(-0.08, 0.3, -0.14);
         p.magazine.rotation.set(0, 0, 0);
       }
-      p.pump?.position.set(0, -0.088, -0.24);
-      p.leftHand.position.set(-0.068, -0.105, -0.23);
-      p.leftHand.rotation.set(0.08, 0.2, 0.52);
+      p.leftHand.visible = false;
     } else if (id === 'knife') {
       p.leftHand.visible = false;
     }
@@ -304,15 +305,10 @@ export class WeaponSystem {
     const ratio = spec.magSize > 0 ? Math.max(0.04, this.ammo[id] / spec.magSize) : 1.0;
 
     if (id === 'frosting') {
-      rig.gauge.scale.set(1, ratio, 1);
-      (rig.gauge.material as THREE.MeshStandardMaterial).emissive.setHex(ratio < 0.25 ? 0xff2e55 : 0xd62474);
-      // Piping bag visibly deflates as buttercream empties!
+      rig.gauge.scale.set(ratio * 0.5 + 0.5, ratio * 0.5 + 0.5, Math.max(0.15, ratio));
       if (rig.parts.bagBody) {
-        const plump = 0.68 + ratio * 0.32;
+        const plump = 0.72 + ratio * 0.28;
         rig.parts.bagBody.scale.set(plump, plump, 1.0);
-      }
-      if (rig.parts.needle) {
-        rig.parts.needle.rotation.z = THREE.MathUtils.lerp(2.0, -2.0, ratio);
       }
     } else if (id === 'torch') {
       rig.gauge.scale.set(1, 1, ratio);
@@ -320,12 +316,11 @@ export class WeaponSystem {
     } else if (id === 'shotgun') {
       rig.gauge.scale.set(ratio, 1, 1);
       (rig.gauge.material as THREE.MeshBasicMaterial).color.setHex(ratio < 0.34 ? 0xff2e55 : 0xfff3d6);
-      rig.parts.shellPips?.forEach((pip, idx) => {
-        const active = idx < this.ammo.shotgun;
-        const m = pip.material as THREE.MeshStandardMaterial;
-        m.emissiveIntensity = active ? 0.55 : 0.02;
-        m.color.setHex(active ? 0xffd24d : 0x3b3847);
-      });
+      if (rig.parts.flourMound) {
+        // Fluffy white flour mound inside the sifter cup drops visibly as you blast shots!
+        rig.parts.flourMound.position.y = THREE.MathUtils.lerp(0.01, 0.082, ratio);
+        rig.parts.flourMound.scale.set(1.0, THREE.MathUtils.lerp(0.18, 0.48, ratio), 1.0);
+      }
     }
   }
 
@@ -582,12 +577,12 @@ export class WeaponSystem {
       this.recoilPitchVel += (-rStiff * this.recoilPitch - rDamp * this.recoilPitchVel) * dt;
       this.recoilPitch += this.recoilPitchVel * dt;
 
-      const hipX = this.currentId === 'knife' ? 0.28 : this.currentId === 'shotgun' ? 0.31 : 0.28;
-      const hipY = this.currentId === 'knife' ? -0.23 : -0.23;
-      const hipZ = this.currentId === 'knife' ? -0.52 : -0.55;
+      const hipX = this.currentId === 'knife' ? 0.27 : this.currentId === 'shotgun' ? 0.26 : 0.25;
+      const hipY = this.currentId === 'shotgun' ? -0.2 : -0.21;
+      const hipZ = this.currentId === 'shotgun' ? -0.49 : -0.52;
       const adsX = 0.0;
-      const adsY = this.currentId === 'frosting' ? -0.18 : -0.172;
-      const adsZ = -0.38;
+      const adsY = -0.17;
+      const adsZ = -0.39;
 
       const baseX = THREE.MathUtils.lerp(hipX, adsX, this.adsBlend);
       const baseY = THREE.MathUtils.lerp(hipY, adsY, this.adsBlend);
@@ -617,88 +612,75 @@ export class WeaponSystem {
           reloadOffY = -0.03 * cant;
 
           if (parts.magazine && parts.bolt) {
-            if (p < 0.36) {
-              const t = p / 0.36;
-              parts.magazine.position.set(0, 0.05 - t * 0.25, -0.29 + t * 0.14);
-              parts.magazine.rotation.z = t * Math.PI * 1.4;
-              parts.leftHand.position.set(-0.08, -0.02 - t * 0.22, -0.09 + t * 0.1);
-            } else if (p < 0.72) {
-              const t = (p - 0.36) / 0.36;
-              parts.magazine.position.set(0, 0.05 - (1 - t) * 0.25, -0.29 + (1 - t) * 0.14);
-              parts.magazine.rotation.z = (1 - t) * Math.PI * 1.4;
-              parts.leftHand.position.set(-0.08, -0.02 - (1 - t) * 0.22, -0.09 + (1 - t) * 0.1);
+            if (p < 0.4) {
+              const t = p / 0.4;
+              parts.magazine.position.set(0, -t * 0.24, t * 0.14);
+              parts.magazine.rotation.z = t * Math.PI * 1.2;
+              parts.leftHand.position.set(-0.085, -0.05 - t * 0.22, -0.18 + t * 0.1);
+            } else if (p < 0.8) {
+              const t = (p - 0.4) / 0.4;
+              parts.magazine.position.set(0, -(1 - t) * 0.24, (1 - t) * 0.14);
+              parts.magazine.rotation.z = (1 - t) * Math.PI * 1.2;
+              parts.leftHand.position.set(-0.085, -0.05 - (1 - t) * 0.22, -0.18 + (1 - t) * 0.1);
               if (parts.bagBody) parts.bagBody.scale.set(1, 1, 1);
-              if (t > 0.8) rig.gauge.scale.set(1, 1, 1);
-            } else if (p < 0.92) {
-              const t = (p - 0.72) / 0.2;
-              const snap = Math.sin(t * Math.PI);
-              parts.magazine.position.set(0, 0.05, -0.29);
-              parts.magazine.rotation.z = 0;
-              parts.bolt.position.z = -0.32 + snap * 0.045;
-              parts.leftHand.position.set(-0.1, 0.05, -0.3 + snap * 0.04);
+              if (t > 0.75) rig.gauge.scale.set(1, 1, 1);
             } else {
               this.resetRigParts('frosting', rig);
             }
           }
         } else if (this.currentId === 'torch') {
           const cant = Math.sin(Math.min(1, p / 0.88) * Math.PI);
-          reloadTiltZ = -0.42 * cant;
-          reloadTiltX = 0.22 * cant;
-          reloadOffY = 0.04 * cant; // Lift slightly so canister swap is cleanly framed above bottom HUD!
+          reloadTiltZ = -0.35 * cant;
+          reloadTiltX = 0.2 * cant;
+          reloadOffY = 0.05 * cant;
           if (parts.magazine && parts.wheel) {
             parts.leftHand.visible = true;
             if (p < 0.36) {
               const t = p / 0.36;
-              parts.magazine.position.set(0, -0.155 - t * 0.24, 0.02);
+              parts.magazine.position.set(0, -0.12 - t * 0.22, 0);
               parts.magazine.rotation.y = t * Math.PI * 1.6;
-              parts.leftHand.position.set(-0.04, -0.18 - t * 0.22, 0.04);
+              parts.leftHand.position.set(-0.04, -0.16 - t * 0.2, 0.02);
             } else if (p < 0.7) {
               const t = (p - 0.36) / 0.34;
-              parts.magazine.position.set(0, -0.155 - (1 - t) * 0.24, 0.02);
+              parts.magazine.position.set(0, -0.12 - (1 - t) * 0.22, 0);
               parts.magazine.rotation.y = (1 - t) * Math.PI * 1.6;
-              parts.leftHand.position.set(-0.04, -0.18 - (1 - t) * 0.22, 0.04);
+              parts.leftHand.position.set(-0.04, -0.16 - (1 - t) * 0.2, 0.02);
             } else if (p < 0.92) {
               const t = (p - 0.7) / 0.22;
-              parts.magazine.position.set(0, -0.155, 0.02);
+              parts.magazine.position.set(0, -0.12, 0);
               parts.magazine.rotation.y = 0;
               parts.wheel.rotation.x = t * Math.PI * 4;
-              parts.leftHand.position.set(-0.09, 0.1, 0.02);
+              parts.leftHand.position.set(-0.09, 0.06, 0.02);
               this.torchSpinBoost = 1.0;
             } else {
               this.resetRigParts('torch', rig);
             }
           }
         } else if (this.currentId === 'shotgun') {
-          const cant = Math.sin(Math.min(1, p / 0.86) * Math.PI);
-          reloadTiltZ = 0.22 * cant;
-          reloadOffY = -0.05 * cant;
-          if (parts.hopperLid && parts.magazine && parts.pump && parts.crank) {
-            if (p < 0.2) {
-              const t = p / 0.2;
-              parts.hopperLid.rotation.x = t * 1.5;
-              parts.leftHand.position.set(-0.06, 0.16 + t * 0.08, -0.16);
-            } else if (p < 0.62) {
-              const t = (p - 0.2) / 0.42;
-              parts.hopperLid.rotation.x = 1.5;
+          // EARTH FLOUR SIFTER RELOAD:
+          // Stage 1-2: Left hand lifts paper "ALL-PURPOSE FLOUR" bag & pours fresh white flour into open sifter!
+          // Stage 3: Left hand spins the red side-crank to aerate the flour!
+          const cant = Math.sin(Math.min(1, p / 0.85) * Math.PI);
+          reloadTiltX = 0.26 * cant; // Level sifter upright to receive flour!
+          if (parts.magazine && parts.crank) {
+            parts.leftHand.visible = true;
+            if (p < 0.65) {
+              const t = p / 0.65;
               parts.magazine.visible = true;
-              // Folded "PASTRY FLOUR" paper sack hovers cleanly ABOVE the open lid and tilts to pour (zero clipping!)
-              const pourTilt = Math.sin(t * Math.PI) * 1.15;
-              parts.magazine.position.set(-0.06, 0.34 - Math.sin(t * Math.PI) * 0.03, -0.18);
-              parts.magazine.rotation.set(0, 0.45, -pourTilt);
-              parts.leftHand.position.set(-0.12, 0.31, -0.18);
-            } else if (p < 0.74) {
-              const t = (p - 0.62) / 0.12;
-              parts.magazine.visible = false;
-              parts.hopperLid.rotation.x = (1 - t) * 1.5;
-              parts.leftHand.position.set(-0.06, 0.18, -0.16);
+              const pourTilt = Math.sin(t * Math.PI) * 1.2;
+              parts.magazine.position.set(-0.08, 0.28 - Math.sin(t * Math.PI) * 0.03, -0.14);
+              parts.magazine.rotation.set(0, 0.35, -pourTilt);
+              parts.leftHand.position.set(-0.14, 0.24, -0.12);
+              if (parts.flourMound && t > 0.35) {
+                const fill = Math.min(1, (t - 0.35) / 0.5);
+                parts.flourMound.position.y = THREE.MathUtils.lerp(0.01, 0.082, fill);
+                parts.flourMound.scale.set(1.0, THREE.MathUtils.lerp(0.18, 0.48, fill), 1.0);
+              }
             } else if (p < 0.94) {
-              const t = (p - 0.74) / 0.2;
-              const rack = Math.sin(t * Math.PI);
-              parts.hopperLid.rotation.x = 0;
-              parts.pump.position.z = -0.24 + rack * 0.13;
-              parts.leftHand.position.set(-0.068, -0.105, -0.23 + rack * 0.13);
-              parts.crank.rotation.x += dt * 24;
-              if (parts.agitator) parts.agitator.rotation.z += dt * 26;
+              parts.magazine.visible = false;
+              parts.leftHand.position.set(-0.18, -0.02, -0.14);
+              parts.crank.rotation.x += dt * 26;
+              if (parts.agitator) parts.agitator.rotation.y += dt * 26;
             } else {
               this.resetRigParts('shotgun', rig);
             }
@@ -710,26 +692,20 @@ export class WeaponSystem {
       } else {
         if (this.currentId === 'frosting') {
           if (parts.bolt) {
-            parts.bolt.position.z = -0.32 + this.boltKick * 0.035;
+            parts.bolt.position.z = -0.31 + this.boltKick * 0.03;
           }
           if (parts.bagBody) {
             const ratio = Math.max(0.04, this.ammo.frosting / WEAPON_SPECS.frosting.magSize);
-            const plump = 0.68 + ratio * 0.32;
+            const plump = 0.72 + ratio * 0.28;
             const squish = this.boltKick * 0.16;
-            parts.bagBody.scale.set(plump + squish * 0.6, plump - squish, 1.0 - squish * 0.3);
-            parts.leftHand.position.x = -0.092 + squish * 0.12;
+            parts.bagBody.scale.set(plump + squish * 0.5, plump - squish, 1.0 - squish * 0.25);
+            parts.leftHand.position.x = -0.085 + squish * 0.1;
           }
         }
-        if (this.currentId === 'shotgun' && parts.pump && parts.crank) {
-          if (this.pumpAnim > 0) {
-            this.pumpAnim = Math.max(0, this.pumpAnim - dt * 3.8);
-            const p = Math.sin(this.pumpAnim * Math.PI);
-            parts.pump.position.z = -0.24 + p * 0.13;
-            parts.leftHand.position.z = -0.23 + p * 0.13;
-          }
+        if (this.currentId === 'shotgun' && parts.crank) {
           if (this.crankSpin > 0) {
-            parts.crank.rotation.x += dt * 20 * this.crankSpin;
-            if (parts.agitator) parts.agitator.rotation.z += dt * 22 * this.crankSpin;
+            parts.crank.rotation.x += dt * 22 * this.crankSpin;
+            if (parts.agitator) parts.agitator.rotation.y += dt * 22 * this.crankSpin;
           }
         }
       }
@@ -768,18 +744,18 @@ export class WeaponSystem {
       vm.position.y = baseY - bobY + this.swayY + this.airDropPos + reloadOffY + slashY;
       vm.position.z = baseZ + this.recoilPosZ;
 
-      // Hero 3/4 FPS showcase angles per bakery tool (fades cleanly to 0 when ADS!)
+      // Iconic recognizable Earth-tool 3/4 side-showcase angles (fades smoothly to 0 when ADS!)
       const idleScale = 1 - this.adsBlend;
-      const baseRotX = (this.currentId === 'knife' ? -0.42 : 0) * idleScale;
+      const baseRotX = (this.currentId === 'knife' ? -0.44 : 0) * idleScale;
       const baseRotY =
         (this.currentId === 'knife'
-          ? 0.44
-          : this.currentId === 'shotgun'
-            ? 0.28
-            : this.currentId === 'frosting'
-              ? 0.22
-              : 0.2) * idleScale;
-      const baseRotZ = (this.currentId === 'knife' ? 0.36 : 0) * idleScale;
+          ? 0.52
+          : this.currentId === 'frosting'
+            ? 0.56 // 32° diagonal pastry-bag angle so you see the FULL triangular cone & silver tip!
+            : this.currentId === 'torch'
+              ? 0.42 // Crisp L-shaped upright kitchen torch side profile!
+              : 0.36) * idleScale;
+      const baseRotZ = (this.currentId === 'knife' ? 0.34 : 0) * idleScale;
 
       vm.rotation.x = baseRotX + this.recoilPitch + sprintRotX + reloadTiltX + slashRotX;
       vm.rotation.y = baseRotY + sprintRotY + slashRotY + reloadSpinY - this.swayX * 2.2;
