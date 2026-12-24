@@ -940,19 +940,32 @@ export const ModelFactory = {
     boundsMin: THREE.Vector3,
     boundsMax: THREE.Vector3,
     colors: number[],
-    size = 0.11
+    size = 0.055
   ): THREE.Points {
+    // Soft radial circular bokeh/dust sprite so particles never render as hard squares
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.4)');
+    grad.addColorStop(1, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    const sprite = new THREE.CanvasTexture(c);
+
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
-    const cObjs = colors.map((c) => new THREE.Color(c));
+    const cObjs = colors.map((h) => new THREE.Color(h));
     for (let i = 0; i < count; i++) {
       pos[i * 3] = THREE.MathUtils.lerp(boundsMin.x, boundsMax.x, Math.random());
       pos[i * 3 + 1] = THREE.MathUtils.lerp(boundsMin.y, boundsMax.y, Math.random());
       pos[i * 3 + 2] = THREE.MathUtils.lerp(boundsMin.z, boundsMax.z, Math.random());
-      const c = cObjs[i % cObjs.length];
-      col[i * 3] = c.r;
-      col[i * 3 + 1] = c.g;
-      col[i * 3 + 2] = c.b;
+      const colObj = cObjs[i % cObjs.length];
+      col[i * 3] = colObj.r;
+      col[i * 3 + 1] = colObj.g;
+      col[i * 3 + 2] = colObj.b;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -960,10 +973,12 @@ export const ModelFactory = {
     return new THREE.Points(
       geo,
       new THREE.PointsMaterial({
-        size,
+        size: size * 0.72,
+        map: sprite,
+        alphaTest: 0.02,
         vertexColors: true,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.42,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })

@@ -70,8 +70,8 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
     color: opts.color ?? 0xffffff,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 1.0,
-    roughness: opts.roughness ?? 0.45,
-    metalness: opts.metalness ?? 0.18,
+    roughness: opts.roughness ?? 0.58,
+    metalness: opts.metalness ?? 0.12,
     map: opts.map ?? null,
     bumpMap: opts.bumpMap ?? null,
     bumpScale: opts.bumpScale ?? 0.045,
@@ -79,7 +79,8 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
     opacity: opts.opacity ?? 1.0,
     side: opts.side ?? THREE.FrontSide,
     flatShading: opts.flatShading ?? false,
-    envMapIntensity: 0.95,
+    // Realistic PBR reflection balance: subtle on matte walls/wood, gleaming on true metals
+    envMapIntensity: (opts.metalness ?? 0.12) > 0.45 ? 0.82 : 0.32,
   });
 
   const rimColor = new THREE.Color(opts.rimColor ?? 0x4ef6ff);
@@ -117,10 +118,10 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
       float ratio = (luma > 0.004) ? (stylizedLuma / max(luma, 0.004)) : 1.0;
       vec3 celRgb = mix(baseRgb, baseRgb * clamp(ratio, 0.68, 1.32), 0.65);
 
-      // Rich Spider-Verse colored shadow lift (prevents crushed pitch-black surfaces)
-      vec3 shadowBounce = vec3(0.06, 0.05, 0.14);
-      float darkLift = smoothstep(0.24, 0.0, clampedLuma);
-      celRgb = max(celRgb, mix(celRgb, celRgb + shadowBounce * 0.55, darkLift));
+      // Rich Spider-Verse colored shadow lift (subtle realistic bounce without washing out shadows)
+      vec3 shadowBounce = vec3(0.045, 0.038, 0.095);
+      float darkLift = smoothstep(0.18, 0.0, clampedLuma);
+      celRgb = max(celRgb, mix(celRgb, celRgb + shadowBounce * 0.38, darkLift));
 
       // Screen-space angled Ben-Day Halftone Dots in shadow gradient band
       vec2 sc = gl_FragCoord.xy * 0.24;
@@ -209,13 +210,13 @@ function makeCanvasTexture(
 export const ProceduralTextures = {
   bakeryTile(rx = 6, ry = 6): THREE.CanvasTexture {
     return makeCanvasTexture(
-      'bakeryTile2',
+      'bakeryTile3',
       512,
       (ctx, s) => {
         const half = s / 2;
-        ctx.fillStyle = '#fbf0da';
+        ctx.fillStyle = '#d9c59e';
         ctx.fillRect(0, 0, s, s);
-        ctx.fillStyle = '#c85a4c';
+        ctx.fillStyle = '#9e4438';
         ctx.fillRect(0, 0, half, half);
         ctx.fillRect(half, half, half, half);
         // Subtle bevel sheen per tile
@@ -317,17 +318,17 @@ export const ProceduralTextures = {
 
   bakeryWallpaper(rx = 5, ry = 2): THREE.CanvasTexture {
     return makeCanvasTexture(
-      'bakeryWallpaper',
+      'bakeryWallpaper2',
       512,
       (ctx, s) => {
-        ctx.fillStyle = '#fae8cc';
+        ctx.fillStyle = '#cfb48c';
         ctx.fillRect(0, 0, s, s);
-        // Parisian striped pastel bakery wallpaper
-        ctx.fillStyle = '#f2d3b3';
+        // Grounded warm vintage Parisian bakery wallpaper
+        ctx.fillStyle = '#c0a278';
         for (let x = 0; x < s; x += 64) {
           ctx.fillRect(x, 0, 28, s);
         }
-        ctx.strokeStyle = 'rgba(200, 90, 76, 0.25)';
+        ctx.strokeStyle = 'rgba(130, 56, 46, 0.28)';
         ctx.lineWidth = 2;
         for (let x = 32; x < s; x += 64) {
           ctx.beginPath();

@@ -94,17 +94,17 @@ export class BakeryPrologue {
     // Room Shell (16m wide x 14m deep x 4.6m tall)
     const floorMat = createStylizedMaterial({
       map: ProceduralTextures.bakeryTile(7, 6),
-      roughness: 0.45,
-      rimColor: 0xffd27d,
-      rimStrength: 0.22,
+      roughness: 0.62,
+      rimColor: 0xffc77d,
+      rimStrength: 0.12,
     });
     addBox(0, -0.25, 0, 16, 0.5, 14, floorMat, true);
 
     const wallMat = createStylizedMaterial({
       map: ProceduralTextures.bakeryWallpaper(5, 2),
-      roughness: 0.65,
+      roughness: 0.82,
       rimColor: 0xffb36b,
-      rimStrength: 0.3,
+      rimStrength: 0.14,
     });
     const brickMat = createStylizedMaterial({
       map: ProceduralTextures.brickWall(4, 2),
@@ -212,8 +212,8 @@ export class BakeryPrologue {
     ovenMouth.position.set(0, 1.25, -5.12);
     this.group.add(ovenMouth);
 
-    this.ovenLight = new THREE.PointLight(0xff8429, 14.0, 18, 1.0);
-    this.ovenLight.position.set(0, 1.5, -4.4);
+    this.ovenLight = new THREE.PointLight(0xff7d29, 6.2, 13, 1.55);
+    this.ovenLight.position.set(0, 1.45, -4.5);
     this.group.add(this.ovenLight);
 
     // Station 1: Galaxy Cookie Dough Prep (Left side of center island: x = -2.1, z = -0.5)
@@ -266,30 +266,29 @@ export class BakeryPrologue {
     this.group.add(recipeBook);
     this.floatingProps.push(recipeBook);
 
-    // Cozy Hanging Pendant Lamps (decay = 1.0 for warm AAA stylized reach)
+    // Cozy Hanging Pendant Lamps (grounded natural café light pools — zero highlight blowout)
     const bulbPositions = [
       [-3.5, 3.8, -1.2],
       [3.5, 3.8, -1.2],
       [0, 3.8, 3.2],
-      [0, 3.8, -3.5],
     ];
     for (const [lx, ly, lz] of bulbPositions) {
       const lamp = new THREE.Mesh(
         new THREE.ConeGeometry(0.32, 0.25, 12),
-        createStylizedMaterial({ color: 0xe69f3c, emissive: 0xffb347, emissiveIntensity: 0.55 })
+        createStylizedMaterial({ color: 0xbf7d2c, emissive: 0xffa63a, emissiveIntensity: 0.45 })
       );
       lamp.position.set(lx, ly, lz);
       this.group.add(lamp);
-      const pt = new THREE.PointLight(0xffe2b0, 9.5, 19, 1.0);
-      pt.position.set(lx, ly - 0.35, lz);
+      const pt = new THREE.PointLight(0xffd7a1, 4.4, 14, 1.55);
+      pt.position.set(lx, ly - 0.38, lz);
       this.group.add(pt);
       this.warmLights.push(pt);
     }
 
-    // Warm Hemisphere + Directional Bakery Sunlight for crisp Spider-Verse highlights
-    const hemi = new THREE.HemisphereLight(0xfff4de, 0x704230, 1.45);
+    // Grounded Warm Café Hemisphere + Soft Key Directional Light
+    const hemi = new THREE.HemisphereLight(0xf2d9b6, 0x45271e, 0.56);
     this.group.add(hemi);
-    const sun = new THREE.DirectionalLight(0xffdfad, 1.25);
+    const sun = new THREE.DirectionalLight(0xffcfa0, 0.52);
     sun.position.set(4, 7, 6);
     this.group.add(sun);
 
@@ -637,7 +636,7 @@ export class BakeryPrologue {
   public update(dt: number): { liftFactor: number; flashWhite: number } {
     // Flicker cozy brick oven fire
     if (this.ovenLight) {
-      this.ovenLight.intensity = 4.0 + Math.sin(performance.now() * 0.014) * 0.7;
+      this.ovenLight.intensity = 5.8 + Math.sin(performance.now() * 0.014) * 0.9;
     }
     // Gently spin velvet cake turntable
     if (this.cakeMesh && this.stage !== 'abduction') {

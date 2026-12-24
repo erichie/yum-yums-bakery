@@ -15,8 +15,8 @@ const SpiderVerseCompositeShader = {
     tDiffuse: { value: null },
     uResolution: { value: new THREE.Vector2(1280, 720) },
     uTime: { value: 0 },
-    uChromatic: { value: 0.0014 },
-    uEdgeStrength: { value: 0.62 },
+    uChromatic: { value: 0.0011 },
+    uEdgeStrength: { value: 0.44 },
     uSpeedlines: { value: 0.0 },
     uDamageFlash: { value: 0.0 },
     uSuperGlow: { value: 0.0 },
@@ -71,10 +71,10 @@ const SpiderVerseCompositeShader = {
       vec3 gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
       vec3 gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br;
       float edge = length(gx) + length(gy);
-      float inkMask = smoothstep(0.32, 0.88, edge) * uEdgeStrength;
+      float inkMask = smoothstep(0.42, 0.98, edge) * uEdgeStrength;
 
-      // Deep comic ink linework
-      col = mix(col, vec3(0.04, 0.03, 0.09), clamp(inkMask, 0.0, 0.85));
+      // Crisp realistic-comic ink linework without muddying fine textures/text
+      col = mix(col, vec3(0.04, 0.03, 0.09), clamp(inkMask, 0.0, 0.72));
 
       // Comic Radial Speedlines during Destiny crouch-slide / Super Overdrive
       if (uSpeedlines > 0.01) {
@@ -125,7 +125,7 @@ export class PostProcessing {
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
 
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.42, 0.55, 0.76);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.24, 0.48, 0.94);
     this.composer.addPass(this.bloomPass);
 
     this.comicPass = new ShaderPass(SpiderVerseCompositeShader);

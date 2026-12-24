@@ -57,7 +57,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.14;
+    this.renderer.toneMappingExposure = 0.94;
 
     this.warmEnvMap = createStylizedEnvMap(this.renderer, true);
     this.shipEnvMap = createStylizedEnvMap(this.renderer, false);
@@ -785,8 +785,8 @@ export class Game {
         speedlines: this.player.speedlinesIntensity,
         damageFlash: this.player.damageFlash,
         superGlow: this.player.superActiveTimer > 0 ? 1.0 : 0.0,
-        vignette: this.mode === 'ship' ? 0.42 : 0.24,
-        bloomStrength: this.player.superActiveTimer > 0 ? 0.65 : 0.42,
+        vignette: this.mode === 'ship' ? 0.42 : 0.28,
+        bloomStrength: this.player.superActiveTimer > 0 ? 0.46 : 0.24,
       });
     }
 

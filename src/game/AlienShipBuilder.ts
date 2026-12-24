@@ -145,9 +145,9 @@ export class AlienShipBuilder {
       distance: number,
       flicker = false
     ) => {
-      // decay = 1.0 gives rich, dramatic AAA Spider-Verse lighting reach across sci-fi rooms
-      const scaledIntensity = intensity * 4.4;
-      const pt = new THREE.PointLight(color, scaledIntensity, distance * 1.45, 1.0);
+      // Grounded Prey/Dead Space sci-fi falloff (decay = 1.35) — moody yet crisp & readable
+      const scaledIntensity = intensity * 2.65;
+      const pt = new THREE.PointLight(color, scaledIntensity, distance * 1.35, 1.35);
       pt.position.set(x, y, z);
       this.group.add(pt);
       if (flicker) {
@@ -178,10 +178,10 @@ export class AlienShipBuilder {
     };
 
     // --- GLOBAL SPACE BACKDROP & LIGHTING ---
-    // Moody Prey/Dead Space sci-fi palette with crisp Spider-Verse readability
-    const hemi = new THREE.HemisphereLight(0x7c8ee6, 0x341f57, 1.38);
+    // Moody Prey/Dead Space sci-fi palette with realistic shadow contrast & comic rims
+    const hemi = new THREE.HemisphereLight(0x5b6cb8, 0x1c1236, 0.68);
     this.group.add(hemi);
-    const rimDir = new THREE.DirectionalLight(0xa8ecff, 1.05);
+    const rimDir = new THREE.DirectionalLight(0x9be2ff, 0.56);
     rimDir.position.set(14, 20, 12);
     this.group.add(rimDir);
     this.buildSpaceBackdrop();
