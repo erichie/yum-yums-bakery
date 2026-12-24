@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { createStylizedMaterial, addInkOutline } from '../engine/SpiderVerseShader';
+import { createStylizedMaterial } from '../engine/SpiderVerseShader';
 import { AudioEngine } from '../engine/AudioEngine';
 import { PhysicsWorld, DynamicBodyRecord } from '../engine/PhysicsWorld';
 import { InputManager } from '../engine/InputManager';
 import { PlayerController } from './PlayerController';
+import { ModelFactory } from './ModelFactory';
 
 export type WeaponId = 'knife' | 'frosting' | 'torch' | 'shotgun';
 
@@ -139,7 +140,7 @@ export class WeaponSystem {
   private viewModels = new Map<WeaponId, THREE.Group>();
   private diegeticBars = new Map<WeaponId, THREE.Mesh>();
   private muzzleLight: THREE.PointLight;
-  private flameTip: THREE.Mesh | null = null;
+  private flameTip: THREE.Object3D | null = null;
 
   public unlocked = new Set<WeaponId>();
   public currentId: WeaponId | null = null;
@@ -242,195 +243,44 @@ export class WeaponSystem {
     for (const g of this.viewModels.values()) g.visible = false;
   }
 
-  // --- Procedural Stylized Viewmodels with Mounted 3D Diegetic Gauges ---
+  // --- Sculpted High-Craft Viewmodels with Chef Hands & 3D Diegetic Gauges ---
 
   private buildKnifeModel(): void {
-    const g = new THREE.Group();
-    const steelMat = createStylizedMaterial({ color: 0xd9e6f2, metalness: 0.78, roughness: 0.22, rimColor: 0x2cf4e6 });
-    const handleMat = createStylizedMaterial({ color: 0x261a1b, roughness: 0.65, rimColor: 0xffae2b });
-    const brassMat = createStylizedMaterial({ color: 0xf0b23a, metalness: 0.7, roughness: 0.3 });
-
-    // Ergonomic chef handle
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.16, 0.065), handleMat);
-    handle.position.set(0, -0.1, 0.08);
-    addInkOutline(handle, 1.05);
-    g.add(handle);
-
-    // Brass bolster + alien capacitor ring
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.1), brassMat);
-    guard.position.set(0, -0.01, 0.05);
-    addInkOutline(guard, 1.05);
-    g.add(guard);
-
-    // Wide Damascus-style Chef Blade welded to plasma-edge spine
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.48, 0.12), steelMat);
-    blade.position.set(0, 0.24, 0.02);
-    blade.rotation.x = -0.14;
-    addInkOutline(blade, 1.04);
-    g.add(blade);
-
-    // Glowing diegetic plasma-edge charge strip along knife spine
-    const edgeMat = new THREE.MeshBasicMaterial({ color: 0x2cf4e6 });
-    const edgeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.44, 0.018), edgeMat);
-    edgeStrip.position.set(0, 0.24, -0.045);
-    edgeStrip.rotation.x = -0.14;
-    g.add(edgeStrip);
-    this.diegeticBars.set('knife', edgeStrip);
-
-    g.position.set(0.32, -0.26, -0.52);
-    g.rotation.set(0.18, -0.22, 0.12);
-    g.visible = false;
-    this.root.add(g);
-    this.viewModels.set('knife', g);
+    const { group, gauge } = ModelFactory.createChefKnifeSword();
+    this.diegeticBars.set('knife', gauge);
+    group.position.set(0.32, -0.26, -0.52);
+    group.rotation.set(0.18, -0.22, 0.12);
+    group.visible = false;
+    this.root.add(group);
+    this.viewModels.set('knife', group);
   }
 
   private buildFrostingGunModel(): void {
-    const g = new THREE.Group();
-    const metalMat = createStylizedMaterial({ color: 0x2f3454, metalness: 0.6, roughness: 0.35, rimColor: 0xff5da2 });
-    const brassMat = createStylizedMaterial({ color: 0xffb83c, metalness: 0.72, roughness: 0.28 });
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0xdff8ff,
-      transparent: true,
-      opacity: 0.32,
-      roughness: 0.1,
-      metalness: 0.1,
-    });
-
-    // Main pneumatic piping-gun receiver
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.42), metalMat);
-    body.position.set(0, 0, -0.1);
-    addInkOutline(body, 1.04);
-    g.add(body);
-
-    // Clear glass pressurized frosting tube on top
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.36, 14), glassMat);
-    tube.rotation.x = Math.PI / 2;
-    tube.position.set(0, 0.095, -0.1);
-    g.add(tube);
-
-    // DIEGETIC AMMO BAR: Glowing pink frosting column inside the glass chamber!
-    const icingMat = new THREE.MeshStandardMaterial({
-      color: 0xff5da2,
-      emissive: 0xff3f91,
-      emissiveIntensity: 0.85,
-      roughness: 0.25,
-    });
-    const icingCore = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.32, 12), icingMat);
-    icingCore.rotation.x = Math.PI / 2;
-    icingCore.position.set(0, 0.095, -0.1);
-    g.add(icingCore);
-    this.diegeticBars.set('frosting', icingCore);
-
-    // Star-Tip #1M Brass Piping Nozzle
-    const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 8), brassMat);
-    nozzle.rotation.x = -Math.PI / 2;
-    nozzle.position.set(0, 0.03, -0.41);
-    addInkOutline(nozzle, 1.05);
-    g.add(nozzle);
-
-    // Alien cryo-coil side rings
-    for (let i = 0; i < 2; i++) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.012, 8, 16), new THREE.MeshBasicMaterial({ color: 0x2cf4e6 }));
-      ring.position.set(0, 0.095, -0.2 + i * 0.18);
-      g.add(ring);
-    }
-
-    g.position.set(0.28, -0.25, -0.48);
-    g.visible = false;
-    this.root.add(g);
-    this.viewModels.set('frosting', g);
+    const { group, gauge } = ModelFactory.createFrostingCannon();
+    this.diegeticBars.set('frosting', gauge);
+    group.position.set(0.28, -0.25, -0.48);
+    group.visible = false;
+    this.root.add(group);
+    this.viewModels.set('frosting', group);
   }
 
   private buildTorchModel(): void {
-    const g = new THREE.Group();
-    const copperMat = createStylizedMaterial({ color: 0xc96b38, metalness: 0.72, roughness: 0.28, rimColor: 0xffae2b });
-    const darkMat = createStylizedMaterial({ color: 0x1d1f35, metalness: 0.5, roughness: 0.45, rimColor: 0x2cf4e6 });
-
-    // Culinary butane tank grip
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.3, 14), copperMat);
-    tank.position.set(0, -0.08, 0.02);
-    addInkOutline(tank, 1.04);
-    g.add(tank);
-
-    // Retrofitted plasma focusing barrel
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 0.48, 12), darkMat);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.06, -0.18);
-    addInkOutline(barrel, 1.04);
-    g.add(barrel);
-
-    // Diegetic heat/fuel bar mounted right along the top rail
-    const fuelGauge = new THREE.Mesh(
-      new THREE.BoxGeometry(0.028, 0.024, 0.34),
-      new THREE.MeshBasicMaterial({ color: 0xffae2b })
-    );
-    fuelGauge.position.set(0, 0.115, -0.15);
-    g.add(fuelGauge);
-    this.diegeticBars.set('torch', fuelGauge);
-
-    // Pilot flame cone at muzzle
-    const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.036, 0.18, 10),
-      new THREE.MeshBasicMaterial({ color: 0x3ef3ff, transparent: true, opacity: 0.85 })
-    );
-    flame.rotation.x = -Math.PI / 2;
-    flame.position.set(0, 0.06, -0.49);
-    g.add(flame);
+    const { group, gauge, flame } = ModelFactory.createCremeBruleeTorch();
+    this.diegeticBars.set('torch', gauge);
     this.flameTip = flame;
-
-    g.position.set(0.28, -0.24, -0.46);
-    g.visible = false;
-    this.root.add(g);
-    this.viewModels.set('torch', g);
+    group.position.set(0.28, -0.24, -0.46);
+    group.visible = false;
+    this.root.add(group);
+    this.viewModels.set('torch', group);
   }
 
   private buildShotgunModel(): void {
-    const g = new THREE.Group();
-    const steelMat = createStylizedMaterial({ color: 0x9aa7ba, metalness: 0.68, roughness: 0.32, rimColor: 0xfff3d6 });
-    const woodMat = createStylizedMaterial({ color: 0x8f502a, roughness: 0.6, rimColor: 0xffae2b });
-    const redMat = createStylizedMaterial({ color: 0xd93848, roughness: 0.4, rimColor: 0x2cf4e6 });
-
-    // Twin pressurized barrels
-    for (const sx of [-0.038, 0.038]) {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.56, 12), steelMat);
-      b.rotation.x = Math.PI / 2;
-      b.position.set(sx, 0.04, -0.24);
-      addInkOutline(b, 1.04);
-      g.add(b);
-    }
-
-    // Retrofitted Stainless Flour-Sifter Hopper on top!
-    const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.055, 0.14, 14), steelMat);
-    hopper.position.set(0, 0.13, -0.08);
-    addInkOutline(hopper, 1.04);
-    g.add(hopper);
-
-    // Wooden rolling-pin pump foregrip
-    const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.22, 12), woodMat);
-    pump.rotation.x = Math.PI / 2;
-    pump.position.set(0, -0.02, -0.24);
-    addInkOutline(pump, 1.04);
-    g.add(pump);
-
-    // Receiver block
-    const rec = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.24), redMat);
-    rec.position.set(0, 0.01, 0.04);
-    addInkOutline(rec, 1.04);
-    g.add(rec);
-
-    // Diegetic pressure & shell strip mounted on rear sight block
-    const shellBar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.09, 0.024, 0.022),
-      new THREE.MeshBasicMaterial({ color: 0xfff3d6 })
-    );
-    shellBar.position.set(0, 0.085, 0.11);
-    g.add(shellBar);
-    this.diegeticBars.set('shotgun', shellBar);
-
-    g.position.set(0.3, -0.27, -0.45);
-    g.visible = false;
-    this.root.add(g);
-    this.viewModels.set('shotgun', g);
+    const { group, gauge } = ModelFactory.createFlourShotgun();
+    this.diegeticBars.set('shotgun', gauge);
+    group.position.set(0.3, -0.27, -0.45);
+    group.visible = false;
+    this.root.add(group);
+    this.viewModels.set('shotgun', group);
   }
 
   private updateDiegeticGauge(id: WeaponId): void {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { createStylizedMaterial, addInkOutline } from '../engine/SpiderVerseShader';
 import { AudioEngine } from '../engine/AudioEngine';
 import { COMEDY_ALIEN_BARKS, BOSS_BARKS } from './NarrativeData';
+import { ModelFactory } from './ModelFactory';
 
 export type EnemyType = 'skitter' | 'trooper' | 'brute' | 'stalker' | 'boss';
 
@@ -29,6 +29,7 @@ export interface EnemyInstance {
   bodyMesh: THREE.Mesh;
   headMesh: THREE.Mesh;
   shieldMesh?: THREE.Mesh;
+  limbs: THREE.Object3D[];
   homePos: THREE.Vector3;
   position: THREE.Vector3;
   velocity: THREE.Vector3;
@@ -126,182 +127,59 @@ export class EnemySystem {
   }
 
   public spawn(type: EnemyType, pos: THREE.Vector3, aggroRange = 16): EnemyInstance {
-    const g = new THREE.Group();
-    g.position.copy(pos);
-
     let hp = 85;
     let speed = 4.2;
+    let g: THREE.Group;
     let bodyMesh: THREE.Mesh;
     let headMesh: THREE.Mesh;
     let shieldMesh: THREE.Mesh | undefined;
+    let limbs: THREE.Object3D[] = [];
     const hitMeshes: THREE.Object3D[] = [];
 
     if (type === 'skitter') {
       hp = 60;
       speed = 6.6;
-      const chitin = createStylizedMaterial({ color: 0x3b286b, rimColor: 0x7dff5b, roughness: 0.45 });
-      bodyMesh = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), chitin);
-      bodyMesh.scale.set(1.1, 0.72, 1.35);
-      bodyMesh.position.y = 0.48;
-      addInkOutline(bodyMesh, 1.06);
-
-      headMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.28, 10, 10),
-        createStylizedMaterial({ color: 0x7dff5b, emissive: 0x34a832, emissiveIntensity: 0.65 })
-      );
-      headMesh.position.set(0, 0.62, 0.42);
-      // Stolen Pink Cupcake Liner worn as a tiny hat!!
-      const liner = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.22, 0.14, 0.16, 10),
-        createStylizedMaterial({ color: 0xff5da2, rimColor: 0xffffff })
-      );
-      liner.position.y = 0.25;
-      headMesh.add(liner);
-
-      g.add(bodyMesh, headMesh);
+      const m = ModelFactory.createSkitterModel();
+      g = m.group;
+      bodyMesh = m.body;
+      headMesh = m.head;
+      limbs = m.limbs;
     } else if (type === 'trooper') {
       hp = 105;
       speed = 4.1;
-      const skin = createStylizedMaterial({ color: 0x2d7d69, rimColor: 0x2cf4e6, roughness: 0.45 });
-      bodyMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.85, 8, 12), skin);
-      bodyMesh.position.y = 0.95;
-      addInkOutline(bodyMesh, 1.05);
-
-      headMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.32, 12, 12),
-        createStylizedMaterial({ color: 0x43c99f, emissive: 0x165947, emissiveIntensity: 0.4, rimColor: 0xffae2b })
-      );
-      headMesh.position.set(0, 1.72, 0.05);
-      addInkOutline(headMesh, 1.06);
-
-      // Glowing eyes
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffae2b });
-      const eL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-      eL.position.set(-0.12, 0.04, 0.26);
-      const eR = eL.clone();
-      eR.position.x = 0.12;
-      headMesh.add(eL, eR);
-
-      // Comedic bright yellow Oven Mitts on its arms!!
-      const mittMat = createStylizedMaterial({ color: 0xffcc29, rimColor: 0xff5da2 });
-      for (const sx of [-0.46, 0.46]) {
-        const mitt = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.26), mittMat);
-        mitt.position.set(sx, 1.05, 0.32);
-        addInkOutline(mitt, 1.06);
-        g.add(mitt);
-      }
-      g.add(bodyMesh, headMesh);
+      const m = ModelFactory.createTrooperModel();
+      g = m.group;
+      bodyMesh = m.body;
+      headMesh = m.head;
+      limbs = m.limbs;
     } else if (type === 'brute') {
       hp = 210;
       speed = 3.1;
-      const armor = createStylizedMaterial({ color: 0x3b2247, metalness: 0.45, roughness: 0.4, rimColor: 0xff5da2 });
-      bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.55, 0.85), armor);
-      bodyMesh.position.y = 1.05;
-      addInkOutline(bodyMesh, 1.04);
-
-      headMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.35, 12, 12),
-        createStylizedMaterial({ color: 0xff5da2, emissive: 0x9c1c56, emissiveIntensity: 0.6 })
-      );
-      headMesh.position.set(0, 2.08, 0.1);
-      addInkOutline(headMesh, 1.06);
-
-      // Giant Stolen Nordic-Ware Baking Cookie Sheet held as a Riot Shield!!
-      shieldMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.25, 1.45, 0.1),
-        createStylizedMaterial({ color: 0xd0dce8, metalness: 0.85, roughness: 0.2, rimColor: 0x2cf4e6 })
-      );
-      shieldMesh.position.set(0.15, 1.1, 0.72);
-      addInkOutline(shieldMesh, 1.04);
-
-      g.add(bodyMesh, headMesh, shieldMesh);
+      const m = ModelFactory.createBruteModel();
+      g = m.group;
+      bodyMesh = m.body;
+      headMesh = m.head;
+      shieldMesh = m.shield;
+      limbs = m.limbs;
     } else if (type === 'stalker') {
       hp = 125;
       speed = 6.1;
-      const ghostMat = createStylizedMaterial({
-        color: 0x452878,
-        emissive: 0x7b4dff,
-        emissiveIntensity: 0.5,
-        transparent: true,
-        opacity: 0.46,
-        rimColor: 0x2cf4e6,
-        rimStrength: 0.9,
-      });
-      bodyMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.15, 8, 12), ghostMat);
-      bodyMesh.position.y = 1.05;
-
-      headMesh = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.34, 0),
-        createStylizedMaterial({ color: 0x2cf4e6, emissive: 0x2cf4e6, emissiveIntensity: 0.85 })
-      );
-      headMesh.position.set(0, 1.92, 0.12);
-
-      g.add(bodyMesh, headMesh);
+      const m = ModelFactory.createStalkerModel();
+      g = m.group;
+      bodyMesh = m.body;
+      headMesh = m.head;
+      limbs = m.limbs;
     } else {
-      // GRAND OVERLORD GORDON-X9 (BOSS)
       hp = 1450;
       speed = 4.6;
-      const bossArmor = createStylizedMaterial({
-        color: 0x2a1438,
-        metalness: 0.55,
-        roughness: 0.3,
-        rimColor: 0xffae2b,
-        rimStrength: 0.85,
-      });
-      bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.7, 1.5), bossArmor);
-      bodyMesh.position.y = 1.65;
-      addInkOutline(bodyMesh, 1.03);
-
-      // Glowing Core on chest
-      const chestCore = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.55, 0),
-        new THREE.MeshBasicMaterial({ color: 0xff2e55 })
-      );
-      chestCore.position.set(0, 1.8, 0.85);
-      g.add(chestCore);
-
-      // Head + Giant Glowing Holographic Executive Chef's Toque (CRIT WEAKSPOT!)
-      headMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.62, 14, 14),
-        createStylizedMaterial({ color: 0xff5da2, emissive: 0xb52465, emissiveIntensity: 0.7, rimColor: 0x2cf4e6 })
-      );
-      headMesh.position.set(0, 3.45, 0.1);
-      addInkOutline(headMesh, 1.05);
-
-      const toqueBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.68, 0.56, 0.8, 14),
-        createStylizedMaterial({
-          color: 0xfff8eb,
-          emissive: 0x2cf4e6,
-          emissiveIntensity: 0.5,
-          transparent: true,
-          opacity: 0.85,
-        })
-      );
-      toqueBase.position.y = 0.75;
-      const toquePuff = new THREE.Mesh(
-        new THREE.SphereGeometry(0.82, 14, 12),
-        createStylizedMaterial({
-          color: 0xfff8eb,
-          emissive: 0xffae2b,
-          emissiveIntensity: 0.45,
-          transparent: true,
-          opacity: 0.85,
-        })
-      );
-      toquePuff.position.y = 1.3;
-      headMesh.add(toqueBase, toquePuff);
-
-      // Giant stolen Industrial Stand-Mixer Flail arm
-      const flail = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.24, 1.4, 12),
-        createStylizedMaterial({ color: 0xe63946, rimColor: 0xffae2b })
-      );
-      flail.position.set(1.45, 1.8, 0.75);
-      flail.rotation.x = Math.PI / 3;
-      addInkOutline(flail, 1.04);
-      g.add(bodyMesh, headMesh, flail);
+      const m = ModelFactory.createBossGordonX9Model();
+      g = m.group;
+      bodyMesh = m.body;
+      headMesh = m.head;
+      limbs = m.limbs;
     }
+
+    g.position.copy(pos);
 
     const id = `enemy_${++this.idCounter}`;
     bodyMesh.userData = { enemyId: id, part: 'body' };
@@ -319,6 +197,7 @@ export class EnemySystem {
       bodyMesh,
       headMesh,
       shieldMesh,
+      limbs,
       homePos: pos.clone(),
       position: pos.clone(),
       velocity: new THREE.Vector3(),
@@ -609,8 +488,12 @@ export class EnemySystem {
         e.position.z += strafe.z * moveSpeed * 0.65 * dt;
       }
 
-      // Subtle bounce gait
+      // Subtle bounce gait + articulated limb animation!
       e.group.position.set(e.position.x, e.position.y + Math.abs(Math.sin(e.animPhase)) * 0.14, e.position.z);
+      e.limbs.forEach((limb, idx) => {
+        const swing = Math.sin(e.animPhase * (e.type === 'skitter' ? 2.2 : 1.1) + idx * Math.PI * 0.75);
+        limb.rotation.x = swing * (e.type === 'boss' ? 0.36 : 0.42);
+      });
 
       // Combat attacks
       e.attackCooldown -= dt * slowMult;

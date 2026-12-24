@@ -3,6 +3,7 @@ import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { PostProcessing } from '../engine/PostProcessing';
 import { InputManager } from '../engine/InputManager';
 import { AudioEngine } from '../engine/AudioEngine';
+import { createStylizedEnvMap } from '../engine/SpiderVerseShader';
 import { PlayerController } from './PlayerController';
 import { WeaponSystem, WeaponSpec, WeaponId } from './WeaponSystem';
 import { BakeryPrologue, Interactable } from './BakeryPrologue';
@@ -43,6 +44,9 @@ export class Game {
   private physicsAccum = 0;
   private hitstopTimer = 0;
   private titleOrbitAngle = 0;
+  private wakeUpFade = 0;
+  private warmEnvMap!: THREE.Texture;
+  private shipEnvMap!: THREE.Texture;
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     this.canvas = canvas;
@@ -53,9 +57,13 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.14;
+
+    this.warmEnvMap = createStylizedEnvMap(this.renderer, true);
+    this.shipEnvMap = createStylizedEnvMap(this.renderer, false);
 
     this.scene = new THREE.Scene();
+    this.scene.environment = this.warmEnvMap;
     this.scene.background = new THREE.Color(0x0c091c);
     this.scene.fog = new THREE.FogExp2(0x110c24, 0.018);
 
@@ -117,7 +125,7 @@ export class Game {
         this.audio.playAbductionBeam();
       },
       onAbductionComplete: () => {
-        this.hud.setScreenFlash('#ffffff', 0);
+        this.wakeUpFade = 1.0;
         this.loadShipWorld('detention');
       },
     });
@@ -236,8 +244,11 @@ export class Game {
     this.clearActiveWorlds();
     this.weapons.clearAllUnlocked();
     this.bakery.build(this.scene, this.physics);
+    this.scene.environment = this.warmEnvMap;
     this.scene.background = new THREE.Color(0x1c1329);
-    this.scene.fog = new THREE.FogExp2(0x241524, 0.02);
+    this.scene.fog = new THREE.FogExp2(0x241524, 0.016);
+    this.wakeUpFade = 0;
+    this.hud.setScreenFlash('#ffffff', 0);
 
     this.player.isInBakery = true;
     this.player.initPhysics(new THREE.Vector3(0, 0.2, 4.2), 0);
@@ -254,8 +265,12 @@ export class Game {
     this.ship.build(this.scene, this.physics);
     this.enemies.populateAlienShip();
 
-    this.scene.background = new THREE.Color(0x060512);
-    this.scene.fog = new THREE.FogExp2(0x09071a, 0.017);
+    this.scene.environment = this.shipEnvMap;
+    this.scene.background = new THREE.Color(0x09081c);
+    this.scene.fog = new THREE.FogExp2(0x0e0c26, 0.013);
+    if (this.wakeUpFade <= 0) {
+      this.hud.setScreenFlash('#ffffff', 0);
+    }
 
     this.player.isInBakery = false;
     this.player.resetVitals();
@@ -701,14 +716,22 @@ export class Game {
       // World-specific updates
       if (this.mode === 'bakery') {
         const fx = this.bakery.update(dt);
-        if (fx.liftFactor > 0) {
-          this.camera.position.y += fx.liftFactor * 2.1;
-          this.camera.rotation.z = Math.sin(now * 0.01) * fx.liftFactor * 0.14;
-        }
-        if (fx.flashWhite > 0) {
-          this.hud.setScreenFlash('#e8d6ff', Math.min(1, fx.flashWhite));
+        if (this.mode === 'bakery') {
+          if (fx.liftFactor > 0) {
+            this.camera.position.y += fx.liftFactor * 2.1;
+            this.camera.rotation.z = Math.sin(now * 0.01) * fx.liftFactor * 0.14;
+          }
+          if (fx.flashWhite > 0) {
+            this.hud.setScreenFlash('#e8d6ff', Math.min(1, fx.flashWhite));
+          }
         }
       } else {
+        if (this.wakeUpFade > 0) {
+          this.wakeUpFade = Math.max(0, this.wakeUpFade - dt * 1.15);
+          this.hud.setScreenFlash('#e8d6ff', this.wakeUpFade);
+        } else {
+          this.hud.setScreenFlash('#e8d6ff', 0);
+        }
         const shipFx = this.ship.update(dt, this.player.position);
         if (shipFx.jumpPadBoost > 0 && this.player.velocity.y < 10) {
           this.player.velocity.y = shipFx.jumpPadBoost;

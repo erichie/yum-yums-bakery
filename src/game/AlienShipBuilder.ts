@@ -4,6 +4,7 @@ import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { Interactable } from './BakeryPrologue';
 import { WeaponId } from './WeaponSystem';
 import { RECIPE_PAGES } from './NarrativeData';
+import { ModelFactory } from './ModelFactory';
 
 export interface WorldBubbleAnchor {
   id: string;
@@ -81,24 +82,26 @@ export class AlienShipBuilder {
 
     const hullMat = createStylizedMaterial({
       map: ProceduralTextures.alienHull(4, 2),
-      roughness: 0.48,
-      metalness: 0.35,
+      bumpMap: ProceduralTextures.alienHullBump(4, 2),
+      bumpScale: 0.06,
+      roughness: 0.42,
+      metalness: 0.45,
       rimColor: 0x2cf4e6,
-      rimStrength: 0.45,
+      rimStrength: 0.55,
     });
     const floorMat = createStylizedMaterial({
       map: ProceduralTextures.alienFloor(6, 6),
-      roughness: 0.55,
-      metalness: 0.3,
+      roughness: 0.48,
+      metalness: 0.38,
       rimColor: 0x7b4dff,
-      rimStrength: 0.3,
+      rimStrength: 0.38,
     });
     const darkMetalMat = createStylizedMaterial({
-      color: 0x16182c,
-      roughness: 0.42,
-      metalness: 0.55,
+      color: 0x232744,
+      roughness: 0.38,
+      metalness: 0.62,
       rimColor: 0xff5da2,
-      rimStrength: 0.42,
+      rimStrength: 0.52,
     });
     const hazardMat = createStylizedMaterial({
       map: ProceduralTextures.hazardStripe(4, 1),
@@ -176,12 +179,22 @@ export class AlienShipBuilder {
 
     // --- GLOBAL SPACE BACKDROP & LIGHTING ---
     // Moody Prey/Dead Space sci-fi palette with crisp Spider-Verse readability
-    const hemi = new THREE.HemisphereLight(0x5d6dc4, 0x261642, 1.15);
+    const hemi = new THREE.HemisphereLight(0x7c8ee6, 0x341f57, 1.38);
     this.group.add(hemi);
-    const rimDir = new THREE.DirectionalLight(0x9be7ff, 0.78);
-    rimDir.position.set(12, 18, 10);
+    const rimDir = new THREE.DirectionalLight(0xa8ecff, 1.05);
+    rimDir.position.set(14, 20, 12);
     this.group.add(rimDir);
     this.buildSpaceBackdrop();
+
+    // Floating Zero-G Spores / Dust Motes across the entire Mothership
+    const shipParticles = ModelFactory.createAmbientParticles(
+      340,
+      new THREE.Vector3(-40, 0.6, -80),
+      new THREE.Vector3(40, 9.0, 4),
+      [0x2cf4e6, 0xff5da2, 0xffae2b, 0x7dff5b],
+      0.11
+    );
+    this.group.add(shipParticles);
 
     // =========================================================================
     // WING 1: HOLDING CELL & DETENTION CORRIDOR (x: -5..5, z: +4..-20)
@@ -192,16 +205,25 @@ export class AlienShipBuilder {
     addBox(6, 2.1, -8, 0.6, 4.6, 25, hullMat, true);
     addBox(0, 2.1, 4.2, 12, 4.6, 0.6, hullMat, true);
 
-    // Holding Cell Force-Field Barrier at z = -2.6 (player wakes at x=0, z=1.2)
+    // Holding Cell Force-Field Barrier at z = -2.6 (sleek clear energy glass + neon laser bars so you see straight down the detention corridor!)
     const barrierMat = new THREE.MeshStandardMaterial({
       color: 0x2cf4e6,
-      emissive: 0x2cf4e6,
-      emissiveIntensity: 0.9,
+      emissive: 0x16808a,
+      emissiveIntensity: 0.25,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.11,
       side: THREE.DoubleSide,
+      depthWrite: false,
     });
-    this.cellBarrierMesh = addBox(0, 2.0, -2.6, 11.4, 4.0, 0.25, barrierMat, true, 'cell_barrier');
+    this.cellBarrierMesh = addBox(0, 2.0, -2.6, 11.4, 4.0, 0.16, barrierMat, true, 'cell_barrier');
+    for (let bx = -4.2; bx <= 4.2; bx += 1.4) {
+      const laserBar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.032, 0.032, 4.0, 8),
+        new THREE.MeshBasicMaterial({ color: 0x2cf4e6, transparent: true, opacity: 0.65 })
+      );
+      laserBar.position.set(bx, 0, 0);
+      this.cellBarrierMesh.add(laserBar);
+    }
 
     // Cell Power Terminal just inside cell edge (press E to short-circuit & break out!)
     const cellPanel = addBox(2.2, 1.35, -2.1, 0.55, 0.9, 0.35, hazardMat, true);
@@ -238,12 +260,26 @@ export class AlienShipBuilder {
       this.group.add(flour);
     }
 
-    // Detention corridor cover crates & moody flickering lights
+    // Detention corridor arches, security console, volumetric light shafts & moody flickering lights
+    for (const az of [-5.2, -10.5, -15.8]) {
+      const arch = ModelFactory.createSciFiCorridorArch(11.6, 4.3, az === -10.5 ? 0xff5da2 : 0x2cf4e6);
+      arch.position.set(0, 0, az);
+      this.group.add(arch);
+    }
+    const detConsole = ModelFactory.createSciFiConsole('CELL-04 LOCK', '#2cf4e6');
+    detConsole.position.set(4.5, 0, -6.2);
+    detConsole.rotation.y = -Math.PI / 2;
+    this.group.add(detConsole);
+
+    const cellShaft = ModelFactory.createVolumetricShaft(0.9, 2.2, 4.2, 0x2cf4e6, 0.1);
+    cellShaft.position.set(0, 2.1, 0.5);
+    this.group.add(cellShaft);
+
     addBox(2.8, 0.65, -13.5, 1.8, 1.3, 1.6, darkMetalMat, true);
     addBox(-2.6, 0.65, -16.5, 1.8, 1.3, 1.6, hazardMat, true);
-    addLight(0, 3.8, 0.5, 0x2cf4e6, 2.8, 12, false);
-    addLight(0, 3.8, -8.0, 0xff4757, 2.4, 14, true);
-    addLight(0, 3.8, -15.5, 0xffae2b, 2.8, 15, true);
+    addLight(0, 3.8, 0.5, 0x2cf4e6, 3.2, 14, false);
+    addLight(0, 3.8, -8.0, 0xff5da2, 2.8, 16, true);
+    addLight(0, 3.8, -15.5, 0xffae2b, 3.2, 16, true);
     addSign(0, 3.3, -19.5, 0, 'CENTRAL ATRIUM', 'M.V. EPICUREAN DECK 4', '#2cf4e6');
 
     // =========================================================================
@@ -299,10 +335,18 @@ export class AlienShipBuilder {
     addSign(10.5, 4.5, -32, -Math.PI / 2, 'HYDROPONICS', 'CRYO STORAGE & CATWALKS →', '#7dff5b');
     addSign(0, 5.8, -43.4, 0, 'GRAND GALLEY BRIDGE', 'EXECUTIVE OVERLORD GORDON-X9', '#ffae2b');
 
-    addLight(0, 6.2, -32, 0x7b4dff, 4.2, 26, false);
-    addLight(-7, 5.2, -32, 0xff5da2, 2.8, 16, false);
-    addLight(7, 5.2, -32, 0x7dff5b, 2.8, 16, false);
-    addLight(0, 4.5, -41, 0xffae2b, 3.0, 14, true);
+    addLight(0, 6.2, -32, 0x7b4dff, 4.8, 28, false);
+    addLight(-7, 5.2, -32, 0xff5da2, 3.4, 18, false);
+    addLight(7, 5.2, -32, 0x7dff5b, 3.4, 18, false);
+    addLight(0, 4.5, -41, 0xffae2b, 3.4, 16, true);
+
+    // Atrium Volumetric Skylight Beam + Holo Consoles
+    const atriumShaft = ModelFactory.createVolumetricShaft(2.2, 4.6, 8.2, 0x7b4dff, 0.1);
+    atriumShaft.position.set(0, 4.1, -32);
+    this.group.add(atriumShaft);
+    const bridgeTerm = ModelFactory.createSciFiConsole('BRIDGE SEAL', '#ffae2b');
+    bridgeTerm.position.set(3.4, 0, -42.5);
+    this.group.add(bridgeTerm);
 
     // Medkit in Atrium
     this.spawnMedkit(new THREE.Vector3(-4.5, 0.7, -24));
@@ -370,9 +414,23 @@ export class AlienShipBuilder {
     this.spawnPagePickup(3, new THREE.Vector3(-36, 1.55, -26));
     this.spawnMedkit(new THREE.Vector3(-36, 0.7, -33));
 
-    addLight(-18, 5.1, -33, 0xff5da2, 3.6, 20, false);
-    addLight(-30, 5.1, -28, 0x2cf4e6, 3.2, 18, true);
-    addLight(-32, 5.1, -38, 0x7dff5b, 3.4, 18, false);
+    // Mess Hall Sci-Fi Arches, Culinary Research Console, & Overhead Spotlight on Chaotic Mixer!
+    for (const mx of [-16, -26, -35]) {
+      const mArch = ModelFactory.createSciFiCorridorArch(21.4, 5.7, mx === -26 ? 0xff5da2 : 0x2cf4e6);
+      mArch.rotation.y = Math.PI / 2;
+      mArch.position.set(mx, 0, -33);
+      this.group.add(mArch);
+    }
+    const messConsole = ModelFactory.createSciFiConsole('MIXER LAB', '#ff5da2');
+    messConsole.position.set(-29, 0, -23.5);
+    this.group.add(messConsole);
+    const mixerShaft = ModelFactory.createVolumetricShaft(1.2, 2.6, 5.6, 0xff5da2, 0.1);
+    mixerShaft.position.set(-31, 2.8, -33);
+    this.group.add(mixerShaft);
+
+    addLight(-18, 5.1, -33, 0xff5da2, 4.2, 24, false);
+    addLight(-30, 5.1, -28, 0x2cf4e6, 3.8, 22, true);
+    addLight(-32, 5.1, -38, 0x7dff5b, 4.0, 22, false);
 
     // =========================================================================
     // WING 3 (EAST): HYDROPONICS & CRYO STORAGE (x: +11..+41, z: -20..-46)
@@ -454,9 +512,24 @@ export class AlienShipBuilder {
     this.spawnMedkit(new THREE.Vector3(32, 0.7, -33));
     this.spawnMedkit(new THREE.Vector3(34, 4.5, -38));
 
-    addLight(19, 7.6, -33, 0x7dff5b, 4.0, 22, false);
-    addLight(34, 7.8, -33, 0x2cf4e6, 4.2, 24, false);
-    addLight(28, 7.2, -41, 0xffae2b, 3.0, 18, true);
+    // Hydroponics Arches, Cryo Terminal, & Emerald Volumetric Grow-Light Shafts!
+    for (const hx of [16, 26, 36]) {
+      const hArch = ModelFactory.createSciFiCorridorArch(25.4, 9.2, hx === 36 ? 0x2cf4e6 : 0x7dff5b);
+      hArch.rotation.y = Math.PI / 2;
+      hArch.position.set(hx, 0, -33);
+      this.group.add(hArch);
+    }
+    const hydroConsole = ModelFactory.createSciFiConsole('CRYO VAULT', '#7dff5b');
+    hydroConsole.position.set(34, 4.0, -40.5);
+    hydroConsole.rotation.y = Math.PI;
+    this.group.add(hydroConsole);
+    const padShaft = ModelFactory.createVolumetricShaft(1.1, 1.8, 9.0, 0x2cf4e6, 0.11);
+    padShaft.position.set(24, 4.5, -33);
+    this.group.add(padShaft);
+
+    addLight(19, 7.6, -33, 0x7dff5b, 4.6, 26, false);
+    addLight(34, 7.8, -33, 0x2cf4e6, 4.8, 28, false);
+    addLight(28, 7.2, -41, 0xffae2b, 3.6, 22, true);
 
     // =========================================================================
     // WING 4 (NORTH): THE GRAND GALLEY BRIDGE — BOSS ARENA (x: -17..17, z: -44..-82)
@@ -515,11 +588,29 @@ export class AlienShipBuilder {
     this.spawnMedkit(new THREE.Vector3(-12, 0.7, -62));
     this.spawnMedkit(new THREE.Vector3(12, 0.7, -62));
 
-    addLight(0, 9.2, -54, 0x2cf4e6, 4.6, 34, false);
-    addLight(0, 9.2, -64, 0xff5da2, 4.6, 34, false);
-    addLight(0, 9.2, -74, 0xffae2b, 5.6, 36, false);
-    addLight(-12, 6.2, -64, 0x2cf4e6, 3.6, 26, true);
-    addLight(12, 6.2, -64, 0x7b4dff, 3.6, 26, false);
+    // Bridge Architectural Arches, Tactical Consoles, & Dramatic Boss Dais Spotlight!
+    for (const bz of [-51, -61, -71]) {
+      const bArch = ModelFactory.createSciFiCorridorArch(33, 10.8, bz === -71 ? 0xffae2b : 0x2cf4e6);
+      bArch.position.set(0, 0, bz);
+      this.group.add(bArch);
+    }
+    const helmL = ModelFactory.createSciFiConsole('GALLEY NAV', '#2cf4e6');
+    helmL.position.set(-13, 0, -56);
+    helmL.rotation.y = Math.PI * 0.35;
+    const helmR = ModelFactory.createSciFiConsole('OVEN CORE', '#ff5da2');
+    helmR.position.set(13, 0, -56);
+    helmR.rotation.y = -Math.PI * 0.35;
+    this.group.add(helmL, helmR);
+
+    const bossShaft = ModelFactory.createVolumetricShaft(2.6, 5.4, 11.0, 0xffae2b, 0.11);
+    bossShaft.position.set(0, 5.5, -73);
+    this.group.add(bossShaft);
+
+    addLight(0, 9.2, -54, 0x2cf4e6, 5.2, 36, false);
+    addLight(0, 9.2, -64, 0xff5da2, 5.2, 36, false);
+    addLight(0, 9.2, -74, 0xffae2b, 6.2, 38, false);
+    addLight(-12, 6.2, -64, 0x2cf4e6, 4.2, 28, true);
+    addLight(12, 6.2, -64, 0x7b4dff, 4.2, 28, false);
 
     scene.add(this.group);
   }
@@ -548,31 +639,41 @@ export class AlienShipBuilder {
     const stars = new THREE.Points(geo, new THREE.PointsMaterial({ size: 1.5, vertexColors: true }));
     this.group.add(stars);
 
-    // Giant Stylized Ringed Gas Giant outside the Grand Galley Bridge!
+    // Giant Textured Swirling Ringed Gas Giant outside the Grand Galley Bridge!
     this.planetMesh = new THREE.Group();
     const sphere = new THREE.Mesh(
-      new THREE.SphereGeometry(24, 28, 28),
+      new THREE.SphereGeometry(26, 36, 36),
       createStylizedMaterial({
-        color: 0x7b3fe4,
-        emissive: 0x3b126b,
-        emissiveIntensity: 0.7,
+        map: ProceduralTextures.planetSurface(),
+        emissive: 0x451a78,
+        emissiveIntensity: 0.72,
         rimColor: 0xffae2b,
-        rimStrength: 0.85,
+        rimStrength: 0.9,
       })
     );
     const rings = new THREE.Mesh(
-      new THREE.RingGeometry(30, 44, 48),
+      new THREE.RingGeometry(32, 48, 64),
       new THREE.MeshBasicMaterial({
-        color: 0xff9f43,
+        color: 0xffaa44,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.62,
+      })
+    );
+    const innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(29, 31.5, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0x2cf4e6,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.45,
       })
     );
     rings.rotation.x = Math.PI * 0.42;
     rings.rotation.y = 0.25;
-    this.planetMesh.add(sphere, rings);
-    this.planetMesh.position.set(-14, 14, -148);
+    innerRing.rotation.copy(rings.rotation);
+    this.planetMesh.add(sphere, rings, innerRing);
+    this.planetMesh.position.set(-10, 14, -142);
     this.group.add(this.planetMesh);
   }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createStylizedMaterial, addInkOutline, ProceduralTextures } from '../engine/SpiderVerseShader';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
+import { ModelFactory } from './ModelFactory';
 
 export interface Interactable {
   id: string;
@@ -100,10 +101,10 @@ export class BakeryPrologue {
     addBox(0, -0.25, 0, 16, 0.5, 14, floorMat, true);
 
     const wallMat = createStylizedMaterial({
-      color: 0xf7e3c4,
-      roughness: 0.72,
+      map: ProceduralTextures.bakeryWallpaper(5, 2),
+      roughness: 0.65,
       rimColor: 0xffb36b,
-      rimStrength: 0.25,
+      rimStrength: 0.3,
     });
     const brickMat = createStylizedMaterial({
       map: ProceduralTextures.brickWall(4, 2),
@@ -154,9 +155,44 @@ export class BakeryPrologue {
     addBox(0, 0.48, -0.5, 6.2, 0.96, 1.8, baseCabinetMat, true);
     addBox(0, 1.0, -0.5, 6.5, 0.12, 2.0, woodMat, true, true);
 
-    // Pastry Display Counter near front window
+    // Pastry Display Counter near front window — stocked with 3D croissants, donuts, macarons!
     addBox(-4.2, 0.52, 3.6, 4.2, 1.04, 1.2, baseCabinetMat, true);
     addBox(-4.2, 1.35, 3.6, 4.1, 0.65, 1.05, glassMat, false);
+    const pastries = ModelFactory.createPastryAssortment();
+    pastries.position.set(-4.2, 1.06, 3.6);
+    this.group.add(pastries);
+
+    // Hanging Copper Pots & Pans Rack over the central island!
+    const panRack = ModelFactory.createCopperPanRack();
+    panRack.position.set(0, 3.45, -0.5);
+    this.group.add(panRack);
+
+    // Volumetric Warm Skylight Shaft & Floating Flour Motes
+    const shaft = ModelFactory.createVolumetricShaft(1.5, 3.2, 4.6, 0xffe4ad, 0.08);
+    shaft.position.set(0, 2.3, -0.5);
+    this.group.add(shaft);
+    const flourDust = ModelFactory.createAmbientParticles(
+      140,
+      new THREE.Vector3(-7, 0.5, -6),
+      new THREE.Vector3(7, 4.2, 6),
+      [0xfff6e5, 0xffd27d, 0xff9ec7],
+      0.075
+    );
+    this.group.add(flourDust);
+
+    // Stylized Twilight Streetscape Outside Storefront Window!
+    const buildingMat = createStylizedMaterial({ color: 0x262044, rimColor: 0xff5da2, rimStrength: 0.45 });
+    for (const [bx, bh, bz] of [
+      [-8, 9, 16],
+      [-2, 13, 18],
+      [5, 10, 17],
+      [11, 12, 16],
+    ]) {
+      const bld = new THREE.Mesh(new THREE.BoxGeometry(4.8, bh, 4.5), buildingMat);
+      bld.position.set(bx, bh * 0.5 - 0.5, bz);
+      addInkOutline(bld, 1.02);
+      this.group.add(bld);
+    }
 
     // Chalkboard Menu on Left Wall
     const chalk = new THREE.Mesh(
@@ -642,6 +678,7 @@ export class BakeryPrologue {
       if (this.abductionTimer >= 5.2) {
         this.stage = 'done';
         this.callbacks.onAbductionComplete();
+        return { liftFactor: 0, flashWhite: 0 };
       }
 
       return {
