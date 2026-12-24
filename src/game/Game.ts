@@ -1,0 +1,767 @@
+import * as THREE from 'three';
+import { PhysicsWorld } from '../engine/PhysicsWorld';
+import { PostProcessing } from '../engine/PostProcessing';
+import { InputManager } from '../engine/InputManager';
+import { AudioEngine } from '../engine/AudioEngine';
+import { PlayerController } from './PlayerController';
+import { WeaponSystem, WeaponSpec, WeaponId } from './WeaponSystem';
+import { BakeryPrologue, Interactable } from './BakeryPrologue';
+import { AlienShipBuilder } from './AlienShipBuilder';
+import { EnemySystem } from './EnemySystem';
+import { HUD, ChapterId } from './HUD';
+import { TouchControls } from './TouchControls';
+import { RECIPE_PAGES } from './NarrativeData';
+
+type GameMode = 'title' | 'bakery' | 'ship' | 'paused' | 'gameover' | 'victory';
+
+export class Game {
+  private canvas: HTMLCanvasElement;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private post: PostProcessing;
+  private physics: PhysicsWorld;
+  private input: InputManager;
+  private audio: AudioEngine;
+  private player: PlayerController;
+  private weapons: WeaponSystem;
+  private bakery: BakeryPrologue;
+  private ship: AlienShipBuilder;
+  private enemies: EnemySystem;
+  private hud: HUD;
+  private touchControls: TouchControls;
+
+  private mode: GameMode = 'title';
+  private previousActiveMode: 'bakery' | 'ship' = 'bakery';
+  private collectedPages = new Set<number>();
+  private kills = 0;
+  private lastCheckpoint = new THREE.Vector3(0, 0.2, 1.2);
+  private lastCheckpointYaw = 0;
+
+  private raycaster = new THREE.Raycaster();
+  private lastTime = performance.now();
+  private physicsAccum = 0;
+  private hitstopTimer = 0;
+  private titleOrbitAngle = 0;
+
+  constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
+    this.canvas = canvas;
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x0c091c);
+    this.scene.fog = new THREE.FogExp2(0x110c24, 0.018);
+
+    this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.08, 280);
+    this.scene.add(this.camera);
+
+    this.post = new PostProcessing(this.renderer, this.scene, this.camera);
+    this.physics = new PhysicsWorld();
+    this.input = new InputManager(canvas);
+    this.audio = new AudioEngine();
+    this.player = new PlayerController(this.camera, this.physics, this.audio);
+
+    this.hud = new HUD(
+      hudRoot,
+      {
+        onStartChapter: (ch) => this.startChapter(ch),
+        onResume: () => this.resumeGame(),
+        onRespawn: () => this.respawnAtCheckpoint(),
+        onCloseRecipeBook: () => this.toggleRecipeBook(),
+        onToggleTouch: (enabled) => {
+          this.input.touchMode = enabled;
+          if (!enabled) this.input.touchActive = false;
+          this.hud.setTouchLayout(enabled);
+          this.touchControls.setVisible(this.mode === 'bakery' || this.mode === 'ship');
+        },
+        onSensitivityChange: (sens) => {
+          this.input.sensitivity = sens;
+        },
+        onVolumeChange: (vol) => {
+          this.audio.setVolume(vol);
+        },
+      },
+      this.input.touchMode
+    );
+
+    this.touchControls = new TouchControls(hudRoot, this.input);
+    this.hud.setTouchLayout(this.input.touchMode);
+    this.touchControls.onPausePress = () => this.pauseGame();
+    this.touchControls.onBookPress = () => this.toggleRecipeBook();
+    this.touchControls.onWeaponCycle = () => this.weapons.cycleWeapon(1);
+
+    this.weapons = new WeaponSystem(this.scene, this.camera, this.physics, this.audio, {
+      onWeaponFire: (spec, origin, dir, isHeavy) => this.handleWeaponFire(spec, origin, dir, isHeavy),
+      onGrenadeExplode: (pos, radius, dmg) => {
+        this.enemies.applyAreaDamage(pos, radius, dmg);
+        this.player.screenShake = Math.min(0.42, this.player.screenShake + 0.2);
+      },
+      onComicPopup: (text, pos, color) => this.hud.spawnComicPopup(text, pos, this.camera, color),
+    });
+
+    this.bakery = new BakeryPrologue({
+      onSubtitle: (s, t, d) => this.hud.showSubtitle(s, t, d),
+      onObjective: (o, wp, lbl) => this.hud.setObjective(o, wp, lbl),
+      onToast: (m) => this.hud.showToast(m),
+      onUnlockTool: (tool) => this.weapons.unlockWeapon(tool, true),
+      onBakingSuccess: () => this.audio.playBakingChime(),
+      onAbductionStart: () => {
+        this.audio.setMood('abduction');
+        this.audio.playAbductionBeam();
+      },
+      onAbductionComplete: () => {
+        this.hud.setScreenFlash('#ffffff', 0);
+        this.loadShipWorld('detention');
+      },
+    });
+
+    this.ship = new AlienShipBuilder({
+      onPickupWeapon: (id) => this.handleWeaponPickup(id),
+      onPickupPage: (pageId) => this.handlePagePickup(pageId),
+      onPickupMedkit: () => {
+        this.player.heal(45);
+        this.audio.playPickup(false);
+        this.hud.showToast('FRESH CROISSANT! +45 HP');
+      },
+      onCellBreakout: () => {
+        this.audio.playDoorOpen();
+        this.hud.showToast('CELL FORCE-FIELD OVERLOADED!');
+        this.hud.showSubtitle(
+          'CHEF',
+          'Hah! They kept my Chef Knife right outside the cell. Let’s go get my recipes back!',
+          5.2
+        );
+        this.updateShipObjective();
+      },
+      onBridgeDoorOpen: () => this.tryOpenBridgeDoor(),
+      onEscapeShip: () => this.triggerVictory(),
+      onSubtitle: (s, t, d) => this.hud.showSubtitle(s, t, d),
+      onToast: (m) => this.hud.showToast(m),
+    });
+
+    this.enemies = new EnemySystem(this.scene, this.audio, {
+      onPlayerDamage: (amt) => {
+        const died = this.player.takeDamage(amt);
+        if (died) this.triggerGameOver();
+      },
+      onEnemyKilled: (e) => {
+        this.kills++;
+        this.player.addSuperCharge(e.type === 'boss' ? 100 : e.type === 'brute' ? 24 : 15);
+      },
+      onBossDefeated: (pos) => {
+        this.hitstopTimer = 0.08;
+        this.ship.spawnPagePickup(7, pos.clone().add(new THREE.Vector3(0, 1.3, 0)));
+        this.ship.unlockEscapePod();
+        this.audio.setMood('horror');
+        this.hud.showToast('OVERLORD GORDON-X9 DEFEATED!');
+        this.hud.showSubtitle(
+          'CHEF',
+          'BOOM! Order up, Gordon! Grab Grandmother’s Sourdough Page #7 and hit the Escape Shuttle!',
+          6.5
+        );
+        this.hud.setObjective(
+          'Grab Page #7 & board the Bakery Escape Shuttle [E]',
+          new THREE.Vector3(12.5, 2.2, -74.2),
+          'ESCAPE SHUTTLE'
+        );
+      },
+      onSubtitle: (s, t, d) => this.hud.showSubtitle(s, t, d),
+      onComicPopup: (text, pos, color) => this.hud.spawnComicPopup(text, pos, this.camera, color),
+      onHitConfirm: (crit, kill) => {
+        this.hud.showHitmarker(crit, kill);
+        if (crit || kill) this.hitstopTimer = 0.025;
+      },
+    });
+
+    this.input.onPointerLockChange = (locked) => {
+      if (!locked && !this.input.touchMode && (this.mode === 'bakery' || this.mode === 'ship') && !this.hud.isRecipeBookOpen) {
+        this.pauseGame();
+      }
+    };
+
+    window.addEventListener('resize', () => this.onResize());
+  }
+
+  public async start(): Promise<void> {
+    await this.physics.init();
+    // Build warm cozy Bakery as live-rendered Title Screen backdrop!
+    this.bakery.build(this.scene, this.physics);
+    this.scene.background = new THREE.Color(0x1f1328);
+    this.scene.fog = new THREE.FogExp2(0x281829, 0.025);
+    this.hud.showTitle();
+    this.lastTime = performance.now();
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  private clearActiveWorlds(): void {
+    this.scene.remove(this.bakery.group);
+    this.scene.remove(this.ship.group);
+    this.weapons.clearEffects();
+    this.enemies.clear();
+    this.physics.resetWorld();
+  }
+
+  public startChapter(chapter: ChapterId): void {
+    this.audio.unlock();
+    this.hud.hideAllMenus();
+    this.hud.setScreenFlash('#ffffff', 0);
+    this.collectedPages.clear();
+    this.kills = 0;
+    this.player.resetVitals();
+
+    if (chapter === 'bakery') {
+      this.loadBakeryWorld();
+    } else {
+      this.loadShipWorld(chapter);
+    }
+
+    this.input.requestLock();
+    this.touchControls.setVisible(true);
+  }
+
+  private loadBakeryWorld(): void {
+    this.clearActiveWorlds();
+    this.weapons.clearAllUnlocked();
+    this.bakery.build(this.scene, this.physics);
+    this.scene.background = new THREE.Color(0x1c1329);
+    this.scene.fog = new THREE.FogExp2(0x241524, 0.02);
+
+    this.player.isInBakery = true;
+    this.player.initPhysics(new THREE.Vector3(0, 0.2, 4.2), 0);
+    this.mode = 'bakery';
+    this.previousActiveMode = 'bakery';
+    this.hud.setZone("ACT 1 • YUM YUM'S BAKERY");
+    this.hud.setCollectedPages(this.collectedPages);
+    this.audio.setMood('bakery');
+  }
+
+  private loadShipWorld(startWing: 'detention' | 'messhall' | 'hydroponics' | 'bridge'): void {
+    this.clearActiveWorlds();
+    this.weapons.clearAllUnlocked();
+    this.ship.build(this.scene, this.physics);
+    this.enemies.populateAlienShip();
+
+    this.scene.background = new THREE.Color(0x060512);
+    this.scene.fog = new THREE.FogExp2(0x09071a, 0.017);
+
+    this.player.isInBakery = false;
+    this.player.resetVitals();
+
+    let spawnPos = new THREE.Vector3(0, 0.2, 1.2);
+    let spawnYaw = 0;
+
+    if (startWing === 'messhall') {
+      this.ship.openHoldingCell(true);
+      this.weapons.unlockWeapon('knife', true);
+      this.collectedPages.add(1);
+      spawnPos = new THREE.Vector3(-8, 0.2, -32);
+      spawnYaw = Math.PI / 2;
+      this.hud.showSubtitle('CHEF', 'Mess Hall ahead — I hear my Stand Mixer screaming at Speed 10!', 5);
+    } else if (startWing === 'hydroponics') {
+      this.ship.openHoldingCell(true);
+      this.weapons.unlockWeapon('knife', false);
+      this.weapons.unlockWeapon('frosting', true);
+      this.collectedPages.add(1);
+      this.collectedPages.add(2);
+      spawnPos = new THREE.Vector3(9, 0.2, -32);
+      spawnYaw = -Math.PI / 2;
+    } else if (startWing === 'bridge') {
+      this.ship.openHoldingCell(true);
+      this.ship.unlockBridgeDoor();
+      this.weapons.unlockWeapon('knife', false);
+      this.weapons.unlockWeapon('frosting', true);
+      this.weapons.unlockWeapon('torch', false);
+      this.weapons.unlockWeapon('shotgun', false);
+      for (const p of [1, 2, 3, 4, 5, 6]) this.collectedPages.add(p);
+      this.player.superCharge = 100;
+      spawnPos = new THREE.Vector3(0, 0.2, -46);
+      spawnYaw = 0;
+      this.hud.showSubtitle('CHEF', 'The Grand Galley Bridge... time to settle the score with Overlord Gordon-X9!', 5);
+    } else {
+      // Detention Holding Cell start!
+      this.hud.showSubtitle(
+        'CHEF',
+        'Ugh... my head. Am I in an alien holding cell?! Wait — that power panel by the glass is sparking!',
+        6.0
+      );
+    }
+
+    this.lastCheckpoint.copy(spawnPos);
+    this.lastCheckpointYaw = spawnYaw;
+    this.player.initPhysics(spawnPos, spawnYaw);
+
+    this.mode = 'ship';
+    this.previousActiveMode = 'ship';
+    this.hud.setCollectedPages(this.collectedPages);
+    this.audio.setMood('horror');
+    this.updateShipObjective();
+  }
+
+  private handleWeaponPickup(id: WeaponId): void {
+    this.weapons.unlockWeapon(id, true);
+    this.audio.playPickup(false);
+    const messages: Record<WeaponId, { toast: string; sub: string }> = {
+      knife: {
+        toast: 'RECLAIMED: CHEF KNIFE SWORD! [1]',
+        sub: 'My Japanese chef knife — welded to an alien plasma capacitor! Right-click to dash-slash!',
+      },
+      frosting: {
+        toast: 'RETROFITTED: FROSTING CANNON MK-IV! [2]',
+        sub: 'Pressurized cryo-buttercream! Coats & slows aliens — combo with the Torch for BRÛLÉED SHATTER!',
+      },
+      torch: {
+        toast: 'RETROFITTED: CRÈME BRÛLÉE TORCH! [3]',
+        sub: 'Superheated caramelizer! Ignite frosted aliens to shatter them like crème brûlée!',
+      },
+      shotgun: {
+        toast: 'RETROFITTED: FLOUR-BLAST SIFTER 12! [4]',
+        sub: 'Twin-barrel flour scattergun! Breads aliens at point-blank range!',
+      },
+    };
+    this.hud.showToast(messages[id].toast);
+    this.hud.showSubtitle('CHEF', messages[id].sub, 5.5);
+    this.updateShipObjective();
+  }
+
+  private handlePagePickup(pageId: number): void {
+    this.collectedPages.add(pageId);
+    this.audio.playPickup(true);
+    this.hud.setCollectedPages(this.collectedPages);
+    const data = RECIPE_PAGES.find((p) => p.id === pageId);
+    this.hud.showToast(`RECIPE PAGE #${pageId} RECOVERED! (${this.collectedPages.size}/7)`);
+    if (data) {
+      this.hud.showSubtitle('RECIPE NOTE', `${data.title} — Press [TAB] to read alien research notes!`, 5.0);
+    }
+    this.updateShipObjective();
+  }
+
+  private tryOpenBridgeDoor(): void {
+    if (this.collectedPages.size < 4) {
+      this.audio.playAlienBark(0.8);
+      this.hud.showToast(`BRIDGE LOCKED — NEED ${4 - this.collectedPages.size} MORE RECIPE PAGES!`);
+      this.hud.showSubtitle(
+        'SHIP COMPUTER',
+        `Executive Galley sealed! Recover at least 4 stolen Recipe Pages from Mess Hall & Hydroponics (${this.collectedPages.size}/4).`,
+        5.0
+      );
+      return;
+    }
+    this.ship.unlockBridgeDoor();
+    this.audio.playDoorOpen();
+    this.hud.showToast('GRAND GALLEY BRIDGE UNLOCKED!');
+    this.hud.showSubtitle('CHEF', 'Time to have a word with whoever runs this flying kitchen.', 4.5);
+    this.updateShipObjective();
+  }
+
+  private updateShipObjective(): void {
+    if (this.mode !== 'ship') return;
+    if (!this.ship.cellBroken) {
+      this.hud.setObjective(
+        'Break out of the Holding Cell: Overload the sparking panel [E]',
+        new THREE.Vector3(2.2, 1.5, -2.1),
+        'CELL LOCK'
+      );
+      return;
+    }
+    if (!this.weapons.unlocked.has('knife')) {
+      this.hud.setObjective(
+        'Reclaim your Chef Knife Sword from the evidence cart',
+        new THREE.Vector3(-2.2, 1.4, -5.8),
+        'CHEF KNIFE'
+      );
+      return;
+    }
+    if (this.ship.escapeUnlocked) {
+      this.hud.setObjective(
+        'Board the Bakery Drop-Shuttle & escape to Earth! [E]',
+        new THREE.Vector3(12.5, 2.2, -74.2),
+        'ESCAPE SHUTTLE'
+      );
+      return;
+    }
+    if (this.ship.bossTriggered) {
+      this.hud.setObjective('Defeat Grand Overlord Gordon-X9 on the Grand Galley Bridge!');
+      return;
+    }
+    if (this.collectedPages.size < 4) {
+      // Guide to nearest uncollected page
+      const nextPage = this.ship.pickups.find((p) => p.kind === 'page' && !p.collected && (p.pageId ?? 99) <= 6);
+      if (nextPage) {
+        this.hud.setObjective(
+          `Explore Mess Hall (West) & Hydroponics (East) for Recipe Pages (${this.collectedPages.size}/4 to unlock Bridge)`,
+          nextPage.position,
+          `RECIPE PAGE #${nextPage.pageId}`
+        );
+        return;
+      }
+    }
+    if (!this.ship.bridgeDoorOpen) {
+      this.hud.setObjective(
+        'Return to Central Atrium & unlock the Grand Galley Bridge [E]',
+        new THREE.Vector3(3.4, 1.6, -42.6),
+        'BRIDGE CONSOLE'
+      );
+    } else {
+      this.hud.setObjective(
+        'Advance onto the Grand Galley Bridge & confront Gordon-X9!',
+        new THREE.Vector3(0, 2.0, -56),
+        'GRAND BRIDGE'
+      );
+    }
+  }
+
+  private handleWeaponFire(spec: WeaponSpec, origin: THREE.Vector3, dir: THREE.Vector3, isHeavyMelee: boolean): void {
+    // 1. Check Bakery interactive targets (Cake Frosting & Crème Brûlée Torching!)
+    if (this.mode === 'bakery') {
+      this.raycaster.set(origin, dir);
+      this.raycaster.far = spec.range;
+
+      if (spec.id === 'frosting' && this.bakery.stage === 'cake_frost') {
+        const cakeHits = this.raycaster.intersectObject(this.bakery.cakeMesh, true);
+        if (cakeHits.length > 0) {
+          this.weapons.spawnTracer(origin.clone().add(new THREE.Vector3(0.12, -0.1, 0)), cakeHits[0].point, spec.color, 0.032);
+          this.bakery.onCakeHit(cakeHits[0].point);
+          this.hud.spawnComicPopup('SWIRL!', cakeHits[0].point, this.camera, '#ff5da2');
+          return;
+        }
+      }
+      if (spec.id === 'torch' && this.bakery.stage === 'brulee_torch') {
+        const bruleeHits = this.raycaster.intersectObjects(this.bakery.bruleeMeshes, false);
+        if (bruleeHits.length > 0) {
+          const idx = bruleeHits[0].object.userData.bruleeIdx as number;
+          this.weapons.spawnTracer(origin.clone().add(new THREE.Vector3(0.12, -0.1, 0)), bruleeHits[0].point, spec.color, 0.04);
+          this.bakery.onBruleeHit(idx);
+          this.hud.spawnComicPopup('CRISP!', bruleeHits[0].point, this.camera, '#ffae2b');
+          return;
+        }
+      }
+    }
+
+    // 2. Raycast World Geometry via Rapier
+    const worldHit = this.physics.castWorldRay(origin, dir, spec.range, this.player.collider);
+    let maxHitDist = worldHit ? worldHit.distance : spec.range;
+    let endPoint = worldHit ? worldHit.point : origin.clone().addScaledVector(dir, spec.range);
+
+    // 3. Raycast Alien Enemy Hitboxes (Head / Body / Shield!)
+    let hitEnemy = false;
+    if (this.mode === 'ship') {
+      this.raycaster.set(origin, dir);
+      this.raycaster.far = maxHitDist;
+      const targets = this.enemies.getRaycastTargets();
+      const hits = this.raycaster.intersectObjects(targets, false);
+
+      if (hits.length > 0) {
+        const h = hits[0];
+        const { enemyId, part } = h.object.userData as { enemyId: string; part: 'head' | 'body' | 'shield' };
+        const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
+        const dmg = spec.damage * (isHeavyMelee ? 1.75 : 1.0) * superMult;
+        this.enemies.damageEnemy(enemyId, part, dmg, spec.id, h.point);
+        endPoint = h.point;
+        hitEnemy = true;
+      } else if (spec.isMelee) {
+        // Forgiving melee arc check for Chef Knife Sword so slashes feel ultra-responsive!
+        for (const e of this.enemies.enemies) {
+          if (!e.alive) continue;
+          const toE = e.position.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(origin);
+          const dist = toE.length();
+          if (dist < spec.range + (isHeavyMelee ? 1.0 : 0.35) && toE.normalize().dot(dir) > 0.68) {
+            const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
+            this.enemies.damageEnemy(
+              e.id,
+              'body',
+              spec.damage * (isHeavyMelee ? 1.75 : 1.0) * superMult,
+              'knife',
+              e.position.clone().add(new THREE.Vector3(0, 1.2, 0))
+            );
+            hitEnemy = true;
+            break;
+          }
+        }
+      }
+    }
+
+    // 4. Spawn Tracer & Persistent Kitchen Impact Decal on Walls!
+    if (!spec.isMelee) {
+      const muzzlePos = origin
+        .clone()
+        .addScaledVector(dir, 0.55)
+        .add(new THREE.Vector3(0, -0.1, 0));
+      this.weapons.spawnTracer(muzzlePos, endPoint, spec.color, spec.id === 'torch' ? 0.045 : 0.025);
+
+      if (!hitEnemy && worldHit) {
+        const decalColor =
+          spec.id === 'frosting'
+            ? Math.random() < 0.5
+              ? 0xff5da2
+              : 0x57f2e5
+            : spec.id === 'torch'
+              ? 0x3b1808
+              : 0xfff6e5;
+        this.weapons.spawnImpactDecal(worldHit.point, worldHit.normal, decalColor, spec.id === 'shotgun' ? 0.24 : 0.35);
+      }
+    }
+  }
+
+  private pauseGame(): void {
+    if (this.mode !== 'bakery' && this.mode !== 'ship') return;
+    this.previousActiveMode = this.mode;
+    this.mode = 'paused';
+    this.input.exitLock();
+    this.touchControls.setVisible(false);
+    this.hud.showPause(true);
+  }
+
+  private resumeGame(): void {
+    if (this.mode !== 'paused') return;
+    this.mode = this.previousActiveMode;
+    this.hud.showPause(false);
+    this.hud.setRecipeBookOpen(false);
+    this.input.requestLock();
+    this.touchControls.setVisible(true);
+  }
+
+  private toggleRecipeBook(): void {
+    if (this.mode !== 'bakery' && this.mode !== 'ship' && this.mode !== 'paused') return;
+    if (this.hud.isRecipeBookOpen) {
+      this.hud.setRecipeBookOpen(false);
+      if (this.mode === 'paused') {
+        this.resumeGame();
+      } else {
+        this.input.requestLock();
+        this.touchControls.setVisible(true);
+      }
+    } else {
+      if (this.mode === 'bakery' || this.mode === 'ship') {
+        this.previousActiveMode = this.mode;
+        this.mode = 'paused';
+      }
+      this.input.exitLock();
+      this.touchControls.setVisible(false);
+      this.hud.showPause(false);
+      this.hud.setRecipeBookOpen(true);
+    }
+  }
+
+  private triggerGameOver(): void {
+    this.mode = 'gameover';
+    this.input.exitLock();
+    this.touchControls.setVisible(false);
+    this.hud.showGameOver();
+  }
+
+  private respawnAtCheckpoint(): void {
+    this.hud.hideAllMenus();
+    this.player.resetVitals();
+    this.player.teleport(this.lastCheckpoint, this.lastCheckpointYaw);
+    this.mode = 'ship';
+    this.input.requestLock();
+    this.touchControls.setVisible(true);
+    this.hud.showToast('BACK IN THE KITCHEN!');
+  }
+
+  private triggerVictory(): void {
+    this.mode = 'victory';
+    this.audio.setMood('bakery');
+    this.audio.playOvenTimerSuper();
+    this.input.exitLock();
+    this.touchControls.setVisible(false);
+    this.hud.showVictory(this.collectedPages.size, this.kills);
+  }
+
+  private findClosestInteractable(): Interactable | null {
+    const list = this.mode === 'bakery' ? this.bakery.interactables : this.ship.interactables;
+    let best: Interactable | null = null;
+    let bestDist = Infinity;
+    const pPos = this.player.getEyePosition();
+    for (const item of list) {
+      if (!item.active) continue;
+      const d = pPos.distanceTo(item.position);
+      if (d <= item.radius && d < bestDist) {
+        best = item;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  private updateShipZoneAndTriggers(): void {
+    const p = this.player.position;
+    let zone = 'M.V. EPICUREAN • DETENTION DECK';
+    if (p.z < -44) {
+      zone = 'WING 4 • THE GRAND GALLEY BRIDGE';
+      if (!this.ship.bossTriggered && p.z < -47) {
+        this.ship.bossTriggered = true;
+        this.lastCheckpoint.set(0, 0.2, -46.5);
+        this.enemies.spawnBoss();
+        this.audio.setMood('boss');
+        this.updateShipObjective();
+      }
+    } else if (p.x < -11) {
+      zone = 'WING 2 • ALIEN MESS HALL & TEST KITCHEN';
+      this.lastCheckpoint.set(-14, 0.2, -32);
+    } else if (p.x > 11) {
+      zone = 'WING 3 • HYDROPONICS & CRYO STORAGE';
+      this.lastCheckpoint.set(14, 0.2, -32);
+    } else if (p.z < -20) {
+      zone = 'CENTRAL ATRIUM • DECK 4 HUB';
+      this.lastCheckpoint.set(0, 0.2, -23);
+    }
+    this.hud.setZone(zone);
+  }
+
+  private onResize(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+    this.post.setSize(w, h);
+  }
+
+  private loop(now: number): void {
+    requestAnimationFrame((t) => this.loop(t));
+    const rawDt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+
+    // Spider-Verse crisp micro-hitstop on crits/combos
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer -= rawDt;
+      this.post.render();
+      return;
+    }
+
+    const dt = rawDt;
+    this.audio.update(dt);
+
+    // Global menu shortcuts
+    if (this.input.wasPressed('Tab') || this.input.wasPressed('KeyJ')) {
+      this.toggleRecipeBook();
+    }
+    if (this.input.wasPressed('KeyP') || (this.input.wasPressed('Escape') && this.hud.isRecipeBookOpen)) {
+      if (this.hud.isRecipeBookOpen) this.toggleRecipeBook();
+      else if (this.mode === 'paused') this.resumeGame();
+      else if (this.mode === 'bakery' || this.mode === 'ship') this.pauseGame();
+    }
+
+    if (this.mode === 'title') {
+      // Cinematic Spider-Verse bakery orbit behind Title Screen!
+      this.titleOrbitAngle += dt * 0.24;
+      this.camera.position.set(Math.sin(this.titleOrbitAngle) * 5.6, 2.4, Math.cos(this.titleOrbitAngle) * 4.8);
+      this.camera.lookAt(0, 1.25, -1.2);
+      this.bakery.update(dt);
+      this.post.update(dt, { speedlines: 0, damageFlash: 0, superGlow: 0, vignette: 0.32, bloomStrength: 0.45 });
+      this.post.render();
+      this.input.endFrame();
+      return;
+    }
+
+    if (this.mode === 'bakery' || this.mode === 'ship') {
+      const frozen = this.mode === 'bakery' && this.bakery.stage === 'abduction';
+
+      // Oven-Timer Super Activation (F)
+      if (this.mode === 'ship' && this.input.wasPressed('KeyF')) {
+        if (this.player.activateSuper()) {
+          this.hud.showToast('🔥 DING!! 450°F HEAD CHEF OVERDRIVE!! 🔥');
+          this.enemies.applyAreaDamage(this.player.position, 8.5, 95);
+        }
+      }
+
+      // Fixed-timestep Rapier Physics + Player Controller
+      this.physicsAccum += dt;
+      const fixedStep = 1 / 60;
+      while (this.physicsAccum >= fixedStep) {
+        this.player.update(fixedStep, this.input, this.weapons.isAds, frozen);
+        this.physics.step(fixedStep);
+        this.physicsAccum -= fixedStep;
+      }
+
+      // Weapons
+      this.weapons.update(dt, this.input, this.player, !frozen);
+
+      // Interactable Check (E)
+      const closest = frozen ? null : this.findClosestInteractable();
+      this.hud.setInteractPrompt(Boolean(closest), closest?.label ?? '');
+      if (closest && this.input.wasPressed('KeyE')) {
+        closest.onInteract();
+      }
+
+      // World-specific updates
+      if (this.mode === 'bakery') {
+        const fx = this.bakery.update(dt);
+        if (fx.liftFactor > 0) {
+          this.camera.position.y += fx.liftFactor * 2.1;
+          this.camera.rotation.z = Math.sin(now * 0.01) * fx.liftFactor * 0.14;
+        }
+        if (fx.flashWhite > 0) {
+          this.hud.setScreenFlash('#e8d6ff', Math.min(1, fx.flashWhite));
+        }
+      } else {
+        const shipFx = this.ship.update(dt, this.player.position);
+        if (shipFx.jumpPadBoost > 0 && this.player.velocity.y < 10) {
+          this.player.velocity.y = shipFx.jumpPadBoost;
+          this.audio.playJump(true);
+          this.hud.spawnComicPopup('BOOST!', this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), this.camera, '#2cf4e6');
+        }
+        this.enemies.update(dt, this.player.position);
+        this.updateShipZoneAndTriggers();
+
+        // Adaptive horror <-> combat <-> boss music!
+        const boss = this.enemies.getBoss();
+        if (boss) {
+          this.audio.setMood('boss');
+        } else if (this.enemies.getActiveCombatCount() > 0) {
+          this.audio.setMood('combat');
+        } else {
+          this.audio.setMood('horror');
+        }
+      }
+
+      // Update Touch Controls button hints
+      this.touchControls.updateState({
+        showInteract: Boolean(closest),
+        interactLabel: closest?.label,
+        superReady: this.player.superCharge >= 100,
+        grenadeReady: this.player.grenadeCooldown <= 0,
+      });
+
+      // Update HUD
+      const spec = this.weapons.getCurrentSpec();
+      const boss = this.mode === 'ship' ? this.enemies.getBoss() : null;
+      this.hud.update(dt, this.camera, {
+        health: this.player.health,
+        shield: this.player.shield,
+        superCharge: this.player.superCharge,
+        superActive: this.player.superActiveTimer > 0,
+        grenadeReady: this.player.grenadeCooldown <= 0,
+        grenadeCd: this.player.grenadeCooldown,
+        weapon: spec,
+        ammo: spec ? this.weapons.ammo[spec.id] : 0,
+        isReloading: this.weapons.isReloading,
+        isAds: this.weapons.isAds,
+        unlockedWeapons: this.weapons.unlocked,
+        bossHpRatio: boss ? boss.hp / boss.maxHp : null,
+        bossPhase: boss ? boss.bossPhase : 1,
+        bubbles: this.mode === 'ship' ? this.ship.bubbles : [],
+        playerPos: this.player.position,
+      });
+
+      this.post.update(dt, {
+        speedlines: this.player.speedlinesIntensity,
+        damageFlash: this.player.damageFlash,
+        superGlow: this.player.superActiveTimer > 0 ? 1.0 : 0.0,
+        vignette: this.mode === 'ship' ? 0.42 : 0.24,
+        bloomStrength: this.player.superActiveTimer > 0 ? 0.65 : 0.42,
+      });
+    }
+
+    this.post.render();
+    this.input.endFrame();
+  }
+}

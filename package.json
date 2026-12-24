@@ -1,0 +1,22 @@
+{
+  "name": "yum-yums-bakery",
+  "version": "1.0.0",
+  "description": "Yum Yum's Bakery — Spider-Verse stylized sci-fi horror bakery FPS built on a custom Three.js + Rapier3D engine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc && vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

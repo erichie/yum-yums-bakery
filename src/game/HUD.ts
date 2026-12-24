@@ -1,0 +1,648 @@
+import * as THREE from 'three';
+import { RECIPE_PAGES } from './NarrativeData';
+import { WeaponId, WeaponSpec } from './WeaponSystem';
+import { WorldBubbleAnchor } from './AlienShipBuilder';
+
+export type ChapterId = 'bakery' | 'detention' | 'messhall' | 'hydroponics' | 'bridge';
+
+export interface HudCallbacks {
+  onStartChapter: (chapter: ChapterId) => void;
+  onResume: () => void;
+  onRespawn: () => void;
+  onCloseRecipeBook: () => void;
+  onToggleTouch: (enabled: boolean) => void;
+  onSensitivityChange: (sens: number) => void;
+  onVolumeChange: (vol: number) => void;
+}
+
+/**
+ * Minimal Dead Space-inspired HUD + Spider-Verse Comic Popups + 7-Page Recipe Book Reader + Menus
+ */
+export class HUD {
+  private root: HTMLElement;
+  private callbacks: HudCallbacks;
+
+  private titleOverlay!: HTMLDivElement;
+  private pauseOverlay!: HTMLDivElement;
+  private gameOverOverlay!: HTMLDivElement;
+  private victoryOverlay!: HTMLDivElement;
+  private recipeModal!: HTMLDivElement;
+
+  private zoneTag!: HTMLDivElement;
+  private objectiveText!: HTMLDivElement;
+  private pagesCountEl!: HTMLSpanElement;
+  private shieldFill!: HTMLDivElement;
+  private healthFill!: HTMLDivElement;
+  private superFill!: HTMLDivElement;
+  private grenadeChip!: HTMLDivElement;
+  private superChip!: HTMLDivElement;
+  private weaponNameEl!: HTMLDivElement;
+  private weaponAmmoEl!: HTMLDivElement;
+  private slotPips: HTMLDivElement[] = [];
+
+  private crosshairEl!: HTMLDivElement;
+  private hitmarkerEl!: HTMLDivElement;
+  private interactPromptEl!: HTMLDivElement;
+  private interactTextEl!: HTMLSpanElement;
+  private subtitleBox!: HTMLDivElement;
+  private subSpeaker!: HTMLSpanElement;
+  private subText!: HTMLSpanElement;
+  private toastBanner!: HTMLDivElement;
+  private screenFx!: HTMLDivElement;
+  private bossBar!: HTMLDivElement;
+  private bossFill!: HTMLDivElement;
+  private bossPhaseText!: HTMLSpanElement;
+
+  private waypointEl!: HTMLDivElement;
+  private waypointLabelEl!: HTMLDivElement;
+  private worldBubblesLayer!: HTMLDivElement;
+  private comicPopsLayer!: HTMLDivElement;
+
+  private subtitleTimer = 0;
+  private toastTimer = 0;
+  private hitmarkerTimer = 0;
+  private collectedPages = new Set<number>();
+  private selectedPageId = 1;
+  public isRecipeBookOpen = false;
+
+  private currentWaypoint: { pos: THREE.Vector3; label: string } | null = null;
+  private bubbleEls = new Map<string, HTMLDivElement>();
+
+  constructor(root: HTMLElement, callbacks: HudCallbacks, initialTouchMode: boolean) {
+    this.root = root;
+    this.callbacks = callbacks;
+    this.buildDOM(initialTouchMode);
+  }
+
+  private buildDOM(initialTouchMode: boolean): void {
+    this.root.innerHTML = `
+      <div id="screen-fx"></div>
+      <div id="world-bubbles-layer"></div>
+      <div id="comic-pops-layer"></div>
+
+      <div class="world-marker" id="waypoint-marker" style="display:none">
+        <div class="waypoint-diamond">
+          <div class="waypoint-icon"></div>
+          <div class="waypoint-label" id="waypoint-label">OBJECTIVE</div>
+        </div>
+      </div>
+
+      <div id="crosshair">
+        <div class="ch-dot"></div>
+        <div class="ch-tick" style="width:2px;height:8px;left:21px;top:6px;"></div>
+        <div class="ch-tick" style="width:2px;height:8px;left:21px;bottom:6px;"></div>
+        <div class="ch-tick" style="width:8px;height:2px;left:6px;top:21px;"></div>
+        <div class="ch-tick" style="width:8px;height:2px;right:6px;top:21px;"></div>
+      </div>
+
+      <div id="hitmarker">
+        <svg width="28" height="28" viewBox="0 0 28 28">
+          <line x1="4" y1="4" x2="10" y2="10" stroke="#fff6e5" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="24" y1="4" x2="18" y2="10" stroke="#fff6e5" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="4" y1="24" x2="10" y2="18" stroke="#fff6e5" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="24" y1="24" x2="18" y2="18" stroke="#fff6e5" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <div class="hud-top-left">
+        <div class="zone-tag" id="zone-tag">ACT 1 • YUM YUM'S BAKERY</div>
+        <div class="objective-pill">
+          <div class="objective-label">CURRENT ORDER</div>
+          <div class="objective-text" id="objective-text">Prepare morning batches</div>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="pages-badge">
+          📖 RECIPE BOOK: <span id="pages-count">0 / 7</span> <small style="opacity:0.75">[TAB]</small>
+        </div>
+      </div>
+
+      <div id="boss-bar">
+        <div class="boss-name">
+          <span>GRAND OVERLORD GORDON-X9 • GALACTIC CRITIC</span>
+          <span id="boss-phase-text">PHASE I</span>
+        </div>
+        <div class="boss-track"><div class="boss-fill" id="boss-fill" style="width:100%"></div></div>
+      </div>
+
+      <div id="interact-prompt">
+        <span class="kbd">E</span> <span id="interact-text">Interact</span>
+      </div>
+
+      <div id="subtitle-box">
+        <span class="sub-speaker" id="sub-speaker">CHEF</span>
+        <span class="sub-text" id="sub-text"></span>
+      </div>
+
+      <div id="toast-banner"></div>
+
+      <div class="hud-bottom-left">
+        <div class="rig-spine">
+          <div class="spine-bars">
+            <div class="bar-track" title="Kinetic Shield"><div class="bar-fill shield" id="shield-fill" style="width:100%"></div></div>
+            <div class="bar-track" title="Chef Grit HP"><div class="bar-fill health" id="health-fill" style="width:100%"></div></div>
+            <div class="bar-track" title="450°F Oven Super"><div class="bar-fill super" id="super-fill" style="width:35%"></div></div>
+          </div>
+        </div>
+        <div class="ability-row">
+          <div class="ability-chip ready" id="grenade-chip"><span class="kbd">Q</span> SOURDOUGH BOMB</div>
+          <div class="ability-chip" id="super-chip"><span class="kbd">F</span> 450°F SUPER</div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-right">
+        <div class="weapon-slots" id="weapon-slots">
+          <div class="slot-pip" data-slot="1">1</div>
+          <div class="slot-pip" data-slot="2">2</div>
+          <div class="slot-pip" data-slot="3">3</div>
+          <div class="slot-pip" data-slot="4">4</div>
+        </div>
+        <div class="weapon-card">
+          <div class="weapon-name" id="weapon-name">BARE HANDS</div>
+          <div class="weapon-ammo-readout" id="weapon-ammo">BAKERY MODE</div>
+        </div>
+      </div>
+
+      <!-- TITLE OVERLAY -->
+      <div class="overlay-screen" id="title-overlay">
+        <div class="title-badge">THREE.JS + RAPIER3D • SPIDER-VERSE SCI-FI HORROR FPS</div>
+        <h1 class="comic-title title-main">YUM YUM'S BAKERY</h1>
+        <p class="title-sub">
+          Bake your finest morning batches, survive an alien abduction, break out of the holding cell aboard the
+          <em>M.V. Epicurean</em>, retrofit your stolen kitchen gear into absurdly lethal weapons, and recover all 7 pages of Grandmother’s Recipe Book!
+        </p>
+        <div class="menu-actions">
+          <button class="comic-btn" id="btn-play-campaign">PLAY FULL CAMPAIGN</button>
+          <button class="comic-btn secondary" id="btn-toggle-touch-title">
+            MOBILE TOUCH: ${initialTouchMode ? 'ON' : 'OFF'}
+          </button>
+        </div>
+        <div class="chapter-grid">
+          <button class="chapter-card" data-chapter="bakery">
+            <strong>ACT 1: THE BAKERY</strong>
+            <span>Bake cookies, cake & brûlée before the saucer arrives</span>
+          </button>
+          <button class="chapter-card" data-chapter="detention">
+            <strong>ACT 2: HOLDING CELL</strong>
+            <span>Break out, grab Chef Knife Sword & explore the ship</span>
+          </button>
+          <button class="chapter-card" data-chapter="messhall">
+            <strong>ACT 3: MESS HALL</strong>
+            <span>Aliens vs Stand Mixer • Reclaim Frosting Cannon</span>
+          </button>
+          <button class="chapter-card" data-chapter="bridge">
+            <strong>FINALE: GRAND BRIDGE</strong>
+            <span>All weapons unlocked • Face Overlord Gordon-X9!</span>
+          </button>
+        </div>
+        <div class="controls-strip">
+          <span><span class="kbd">WASD</span>Move</span>
+          <span><span class="kbd">SHIFT</span>Sprint</span>
+          <span><span class="kbd">C/CTRL</span>Destiny Slide</span>
+          <span><span class="kbd">SPACE×2</span>Double-Jump / Hold Glide</span>
+          <span><span class="kbd">LMB/RMB</span>Fire / ADS / Slash</span>
+          <span><span class="kbd">1-4</span>Weapons</span>
+          <span><span class="kbd">Q</span>Sourdough Bomb</span>
+          <span><span class="kbd">F</span>450°F Super</span>
+          <span><span class="kbd">E</span>Bake / Interact</span>
+          <span><span class="kbd">TAB</span>Recipe Book</span>
+        </div>
+      </div>
+
+      <!-- PAUSE OVERLAY -->
+      <div class="overlay-screen hidden" id="pause-overlay">
+        <h2 class="comic-title" style="font-size:3.5rem;margin-bottom:14px;">KITCHEN PAUSED</h2>
+        <div class="comic-panel" style="padding:20px 26px;width:min(460px,92vw);margin-bottom:18px;">
+          <div style="margin-bottom:14px;">
+            <label style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px;">
+              <span>Mouse Sensitivity</span><span id="sens-val">2.1</span>
+            </label>
+            <input type="range" id="sens-slider" min="0.5" max="5" step="0.1" value="2.1" style="width:100%;" />
+          </div>
+          <div style="margin-bottom:14px;">
+            <label style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px;">
+              <span>Master Volume</span><span id="vol-val">72%</span>
+            </label>
+            <input type="range" id="vol-slider" min="0" max="100" step="2" value="72" style="width:100%;" />
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:700;">Landscape Touch Controls</span>
+            <button class="comic-btn secondary" id="btn-toggle-touch-pause" style="font-size:1rem;padding:6px 14px;">
+              ${initialTouchMode ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <button class="comic-btn" id="btn-resume">RESUME BAKING</button>
+          <button class="comic-btn secondary" id="btn-open-book-pause">OPEN RECIPE BOOK</button>
+          <button class="comic-btn secondary" id="btn-back-title">MAIN MENU</button>
+        </div>
+      </div>
+
+      <!-- GAME OVER OVERLAY -->
+      <div class="overlay-screen hidden" id="gameover-overlay">
+        <h2 class="comic-title" style="font-size:4rem;color:#ff2e55;margin-bottom:8px;">ORDER BURNED!</h2>
+        <p class="title-sub">The alien crew got the drop on you — dust off the apron and get back in the fight!</p>
+        <div class="menu-actions">
+          <button class="comic-btn" id="btn-respawn">RESPAWN AT DECK CHECKPOINT</button>
+          <button class="comic-btn secondary" id="btn-gameover-menu">MAIN MENU</button>
+        </div>
+      </div>
+
+      <!-- VICTORY OVERLAY -->
+      <div class="overlay-screen hidden" id="victory-overlay">
+        <div class="title-badge">GALACTIC CULINARY LEGEND</div>
+        <h2 class="comic-title title-main" style="font-size:clamp(3rem,6vw,5rem);">YUM YUM'S SAVED!</h2>
+        <p class="title-sub" id="victory-summary">
+          You defeated Grand Overlord Gordon-X9, reclaimed Grandmother’s Immortal Sourdough Starter, and blasted the drop-shuttle right back into your bakery parking lot — just in time for the morning rush!
+        </p>
+        <div class="menu-actions">
+          <button class="comic-btn" id="btn-play-again">PLAY AGAIN</button>
+          <button class="comic-btn secondary" id="btn-victory-book">READ RECIPE BOOK</button>
+        </div>
+      </div>
+
+      <!-- 7-PAGE RECIPE BOOK MODAL -->
+      <div class="recipe-modal hidden" id="recipe-modal">
+        <div class="recipe-book-frame">
+          <div class="recipe-sidebar">
+            <h3 class="comic-title" style="font-size:1.7rem;color:#ffae2b;margin-bottom:12px;">RECIPE BOOK</h3>
+            <div id="recipe-tabs"></div>
+            <button class="comic-btn secondary" id="btn-close-book" style="width:100%;margin-top:12px;font-size:1.1rem;">CLOSE [TAB]</button>
+          </div>
+          <div class="recipe-body" id="recipe-body"></div>
+        </div>
+      </div>
+    `;
+
+    this.titleOverlay = this.root.querySelector('#title-overlay')!;
+    this.pauseOverlay = this.root.querySelector('#pause-overlay')!;
+    this.gameOverOverlay = this.root.querySelector('#gameover-overlay')!;
+    this.victoryOverlay = this.root.querySelector('#victory-overlay')!;
+    this.recipeModal = this.root.querySelector('#recipe-modal')!;
+
+    this.zoneTag = this.root.querySelector('#zone-tag')!;
+    this.objectiveText = this.root.querySelector('#objective-text')!;
+    this.pagesCountEl = this.root.querySelector('#pages-count')!;
+    this.shieldFill = this.root.querySelector('#shield-fill')!;
+    this.healthFill = this.root.querySelector('#health-fill')!;
+    this.superFill = this.root.querySelector('#super-fill')!;
+    this.grenadeChip = this.root.querySelector('#grenade-chip')!;
+    this.superChip = this.root.querySelector('#super-chip')!;
+    this.weaponNameEl = this.root.querySelector('#weapon-name')!;
+    this.weaponAmmoEl = this.root.querySelector('#weapon-ammo')!;
+    this.slotPips = Array.from(this.root.querySelectorAll('.slot-pip'));
+
+    this.crosshairEl = this.root.querySelector('#crosshair')!;
+    this.hitmarkerEl = this.root.querySelector('#hitmarker')!;
+    this.interactPromptEl = this.root.querySelector('#interact-prompt')!;
+    this.interactTextEl = this.root.querySelector('#interact-text')!;
+    this.subtitleBox = this.root.querySelector('#subtitle-box')!;
+    this.subSpeaker = this.root.querySelector('#sub-speaker')!;
+    this.subText = this.root.querySelector('#sub-text')!;
+    this.toastBanner = this.root.querySelector('#toast-banner')!;
+    this.screenFx = this.root.querySelector('#screen-fx')!;
+    this.bossBar = this.root.querySelector('#boss-bar')!;
+    this.bossFill = this.root.querySelector('#boss-fill')!;
+    this.bossPhaseText = this.root.querySelector('#boss-phase-text')!;
+
+    this.waypointEl = this.root.querySelector('#waypoint-marker')!;
+    this.waypointLabelEl = this.root.querySelector('#waypoint-label')!;
+    this.worldBubblesLayer = this.root.querySelector('#world-bubbles-layer')!;
+    this.comicPopsLayer = this.root.querySelector('#comic-pops-layer')!;
+
+    // Event bindings
+    this.root.querySelector('#btn-play-campaign')!.addEventListener('click', () => {
+      this.callbacks.onStartChapter('bakery');
+    });
+
+    this.root.querySelectorAll('.chapter-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const ch = (card as HTMLElement).dataset.chapter as ChapterId;
+        this.callbacks.onStartChapter(ch);
+      });
+    });
+
+    let touchEnabled = initialTouchMode;
+    const syncTouchButtons = () => {
+      const labelTitle = `MOBILE TOUCH: ${touchEnabled ? 'ON' : 'OFF'}`;
+      this.root.querySelector('#btn-toggle-touch-title')!.textContent = labelTitle;
+      this.root.querySelector('#btn-toggle-touch-pause')!.textContent = touchEnabled ? 'ON' : 'OFF';
+    };
+    const toggleTouch = () => {
+      touchEnabled = !touchEnabled;
+      syncTouchButtons();
+      this.callbacks.onToggleTouch(touchEnabled);
+    };
+    this.root.querySelector('#btn-toggle-touch-title')!.addEventListener('click', toggleTouch);
+    this.root.querySelector('#btn-toggle-touch-pause')!.addEventListener('click', toggleTouch);
+
+    this.root.querySelector('#btn-resume')!.addEventListener('click', () => this.callbacks.onResume());
+    this.root.querySelector('#btn-open-book-pause')!.addEventListener('click', () => this.setRecipeBookOpen(true));
+    this.root.querySelector('#btn-back-title')!.addEventListener('click', () => this.showTitle());
+    this.root.querySelector('#btn-respawn')!.addEventListener('click', () => this.callbacks.onRespawn());
+    this.root.querySelector('#btn-gameover-menu')!.addEventListener('click', () => this.showTitle());
+    this.root.querySelector('#btn-play-again')!.addEventListener('click', () => this.callbacks.onStartChapter('bakery'));
+    this.root.querySelector('#btn-victory-book')!.addEventListener('click', () => this.setRecipeBookOpen(true));
+    this.root.querySelector('#btn-close-book')!.addEventListener('click', () => this.callbacks.onCloseRecipeBook());
+
+    const sensSlider = this.root.querySelector('#sens-slider') as HTMLInputElement;
+    sensSlider.addEventListener('input', () => {
+      const v = parseFloat(sensSlider.value);
+      this.root.querySelector('#sens-val')!.textContent = v.toFixed(1);
+      this.callbacks.onSensitivityChange(v * 0.001);
+    });
+
+    const volSlider = this.root.querySelector('#vol-slider') as HTMLInputElement;
+    volSlider.addEventListener('input', () => {
+      const v = parseInt(volSlider.value, 10);
+      this.root.querySelector('#vol-val')!.textContent = `${v}%`;
+      this.callbacks.onVolumeChange(v / 100);
+    });
+
+    this.renderRecipeBook();
+  }
+
+  public setTouchLayout(enabled: boolean): void {
+    this.root.classList.toggle('touch-layout', enabled);
+  }
+
+  public showTitle(): void {
+    this.titleOverlay.classList.remove('hidden');
+    this.pauseOverlay.classList.add('hidden');
+    this.gameOverOverlay.classList.add('hidden');
+    this.victoryOverlay.classList.add('hidden');
+    this.setRecipeBookOpen(false);
+  }
+
+  public hideAllMenus(): void {
+    this.titleOverlay.classList.add('hidden');
+    this.pauseOverlay.classList.add('hidden');
+    this.gameOverOverlay.classList.add('hidden');
+    this.victoryOverlay.classList.add('hidden');
+    this.setRecipeBookOpen(false);
+  }
+
+  public showPause(show: boolean): void {
+    this.pauseOverlay.classList.toggle('hidden', !show);
+  }
+
+  public showGameOver(): void {
+    this.gameOverOverlay.classList.remove('hidden');
+  }
+
+  public showVictory(pagesCount: number, kills: number): void {
+    this.root.querySelector('#victory-summary')!.textContent = `You defeated Grand Overlord Gordon-X9, neutralized ${kills} confused alien crewmen, recovered ${pagesCount}/7 Recipe Book pages, and dropped your bakery shuttle straight back onto Main Street!`;
+    this.victoryOverlay.classList.remove('hidden');
+  }
+
+  public setZone(zone: string): void {
+    this.zoneTag.textContent = zone;
+  }
+
+  public setObjective(text: string, waypoint?: THREE.Vector3, waypointLabel?: string): void {
+    this.objectiveText.textContent = text;
+    if (waypoint) {
+      this.currentWaypoint = { pos: waypoint.clone(), label: waypointLabel ?? 'OBJECTIVE' };
+    } else {
+      this.currentWaypoint = null;
+      this.waypointEl.style.display = 'none';
+    }
+  }
+
+  public setCollectedPages(pages: Set<number>): void {
+    this.collectedPages = new Set(pages);
+    this.pagesCountEl.textContent = `${pages.size} / 7`;
+    if (pages.size > 0 && !pages.has(this.selectedPageId)) {
+      this.selectedPageId = Math.max(...Array.from(pages));
+    }
+    this.renderRecipeBook();
+  }
+
+  public setRecipeBookOpen(open: boolean): void {
+    this.isRecipeBookOpen = open;
+    this.recipeModal.classList.toggle('hidden', !open);
+    if (open) this.renderRecipeBook();
+  }
+
+  private renderRecipeBook(): void {
+    const tabsEl = this.root.querySelector('#recipe-tabs')!;
+    const bodyEl = this.root.querySelector('#recipe-body')!;
+    tabsEl.innerHTML = '';
+
+    for (const page of RECIPE_PAGES) {
+      const unlocked = this.collectedPages.has(page.id);
+      const btn = document.createElement('button');
+      btn.className = `recipe-tab ${unlocked ? '' : 'locked'} ${this.selectedPageId === page.id ? 'active' : ''}`;
+      btn.textContent = unlocked ? `#${page.id} ${page.title.replace(/^Page \d+: /, '')}` : `#${page.id} ??? (${page.wing})`;
+      if (unlocked) {
+        btn.addEventListener('click', () => {
+          this.selectedPageId = page.id;
+          this.renderRecipeBook();
+        });
+      }
+      tabsEl.appendChild(btn);
+    }
+
+    const activePage = RECIPE_PAGES.find((p) => p.id === this.selectedPageId);
+    if (!activePage || !this.collectedPages.has(activePage.id)) {
+      bodyEl.innerHTML = `
+        <h2 style="font-family:'Bangers',cursive;font-size:2.2rem;letter-spacing:0.05em;">LOST RECIPE PAGES</h2>
+        <p style="margin-top:12px;font-size:1.05rem;">Explore the 4 wings of the <em>M.V. Epicurean</em> to recover Grandmother's 7 stolen recipe pages. Each page unlocks hilarious chef notes and intercepted alien research logs!</p>
+      `;
+      return;
+    }
+
+    bodyEl.innerHTML = `
+      <div style="display:inline-block;padding:4px 10px;background:${activePage.accentColor};color:#0a0914;font-weight:700;font-size:0.78rem;border:2px solid #0a0914;margin-bottom:8px;">
+        RECOVERED IN ${activePage.wing.toUpperCase()}
+      </div>
+      <h2 style="font-family:'Bangers',cursive;font-size:2.3rem;letter-spacing:0.04em;color:#140e24;">${activePage.title}</h2>
+      <p style="font-style:italic;color:#55486e;margin-bottom:14px;">${activePage.subtitle}</p>
+      <h4 style="text-transform:uppercase;font-size:0.82rem;letter-spacing:0.12em;margin-bottom:6px;">Ingredients</h4>
+      <ul style="margin-left:20px;line-height:1.7;font-weight:600;">
+        ${activePage.ingredients.map((i) => `<li>${i}</li>`).join('')}
+      </ul>
+      <div class="recipe-handwriting">Chef's Margin Note: ${activePage.chefNote}</div>
+      <div class="alien-scribble">${activePage.alienLog}</div>
+    `;
+  }
+
+  public showSubtitle(speaker: string, text: string, duration = 4.5): void {
+    this.subSpeaker.textContent = speaker;
+    this.subText.textContent = text;
+    this.subtitleBox.classList.add('visible');
+    this.subtitleTimer = duration;
+  }
+
+  public showToast(msg: string, duration = 2.6): void {
+    this.toastBanner.textContent = msg;
+    this.toastBanner.classList.add('visible');
+    this.toastTimer = duration;
+  }
+
+  public showHitmarker(crit: boolean, kill: boolean): void {
+    this.hitmarkerEl.classList.remove('crit', 'kill', 'active');
+    void this.hitmarkerEl.offsetWidth;
+    this.hitmarkerEl.classList.add('active');
+    if (kill) this.hitmarkerEl.classList.add('kill');
+    else if (crit) this.hitmarkerEl.classList.add('crit');
+    this.hitmarkerTimer = 0.16;
+  }
+
+  public setInteractPrompt(visible: boolean, label = ''): void {
+    this.interactPromptEl.classList.toggle('visible', visible);
+    if (visible) this.interactTextEl.textContent = label;
+  }
+
+  public setScreenFlash(color: string, opacity: number): void {
+    this.screenFx.style.background = color;
+    this.screenFx.style.opacity = String(opacity);
+  }
+
+  public spawnComicPopup(text: string, worldPos: THREE.Vector3, camera: THREE.Camera, color = '#ffae2b'): void {
+    const p = worldPos.clone().project(camera);
+    if (p.z > 1) return;
+    const x = (p.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-p.y * 0.5 + 0.5) * window.innerHeight;
+    const el = document.createElement('div');
+    el.className = 'comic-pop';
+    el.textContent = text;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.color = color;
+    this.comicPopsLayer.appendChild(el);
+    setTimeout(() => el.remove(), 750);
+  }
+
+  public update(
+    dt: number,
+    camera: THREE.Camera,
+    state: {
+      health: number;
+      shield: number;
+      superCharge: number;
+      superActive: boolean;
+      grenadeReady: boolean;
+      grenadeCd: number;
+      weapon: WeaponSpec | null;
+      ammo: number;
+      isReloading: boolean;
+      isAds: boolean;
+      unlockedWeapons: Set<WeaponId>;
+      bossHpRatio: number | null;
+      bossPhase: number;
+      bubbles: WorldBubbleAnchor[];
+      playerPos: THREE.Vector3;
+    }
+  ): void {
+    // Vitals & abilities
+    this.shieldFill.style.width = `${Math.max(0, state.shield)}%`;
+    this.healthFill.style.width = `${Math.max(0, state.health)}%`;
+    this.superFill.style.width = `${state.superActive ? 100 : Math.max(0, state.superCharge)}%`;
+
+    this.grenadeChip.classList.toggle('ready', state.grenadeReady);
+    this.grenadeChip.innerHTML = state.grenadeReady
+      ? `<span class="kbd">Q</span> SOURDOUGH BOMB`
+      : `<span class="kbd">Q</span> ${state.grenadeCd.toFixed(1)}s`;
+
+    const superReady = state.superCharge >= 100;
+    this.superChip.classList.toggle('ready', superReady || state.superActive);
+    this.superChip.innerHTML = state.superActive
+      ? `🔥 450°F OVERDRIVE!`
+      : superReady
+        ? `<span class="kbd">F</span> 450°F READY!`
+        : `<span class="kbd">F</span> ${Math.floor(state.superCharge)}%`;
+
+    // Weapon info
+    if (state.weapon) {
+      this.weaponNameEl.textContent = state.weapon.name;
+      if (state.weapon.isMelee) {
+        this.weaponAmmoEl.textContent = 'MELEE • RMB LUNGE';
+      } else if (state.isReloading) {
+        this.weaponAmmoEl.textContent = 'RELOADING...';
+      } else if (state.superActive) {
+        this.weaponAmmoEl.textContent = '∞ / OVERDRIVE';
+      } else {
+        this.weaponAmmoEl.textContent = `${state.ammo} / ${state.weapon.magSize}`;
+      }
+    } else {
+      this.weaponNameEl.textContent = 'CHEF HANDS';
+      this.weaponAmmoEl.textContent = 'PRESS [E] TO INTERACT';
+    }
+
+    const order: WeaponId[] = ['knife', 'frosting', 'torch', 'shotgun'];
+    this.slotPips.forEach((pip, i) => {
+      const id = order[i];
+      pip.classList.toggle('unlocked', state.unlockedWeapons.has(id));
+      pip.classList.toggle('active', state.weapon?.id === id);
+    });
+
+    this.crosshairEl.style.transform = `translate(-50%, -50%) scale(${state.isAds ? 0.68 : 1.0})`;
+
+    // Boss bar
+    if (state.bossHpRatio !== null) {
+      this.bossBar.classList.add('visible');
+      this.bossFill.style.width = `${Math.max(0, state.bossHpRatio * 100)}%`;
+      this.bossPhaseText.textContent = state.bossPhase === 3 ? 'PHASE III • ENRAGED' : state.bossPhase === 2 ? 'PHASE II • SUPERNOVA' : 'PHASE I';
+    } else {
+      this.bossBar.classList.remove('visible');
+    }
+
+    // Timers
+    if (this.subtitleTimer > 0) {
+      this.subtitleTimer -= dt;
+      if (this.subtitleTimer <= 0) this.subtitleBox.classList.remove('visible');
+    }
+    if (this.toastTimer > 0) {
+      this.toastTimer -= dt;
+      if (this.toastTimer <= 0) this.toastBanner.classList.remove('visible');
+    }
+    if (this.hitmarkerTimer > 0) {
+      this.hitmarkerTimer -= dt;
+      if (this.hitmarkerTimer <= 0) this.hitmarkerEl.classList.remove('active');
+    }
+
+    // 3D Projected Objective Waypoint
+    if (this.currentWaypoint) {
+      const wp = this.currentWaypoint.pos.clone().project(camera);
+      const dist = Math.round(state.playerPos.distanceTo(this.currentWaypoint.pos));
+      if (wp.z < 1) {
+        const x = Math.max(46, Math.min(window.innerWidth - 46, (wp.x * 0.5 + 0.5) * window.innerWidth));
+        const y = Math.max(46, Math.min(window.innerHeight - 66, (-wp.y * 0.5 + 0.5) * window.innerHeight));
+        this.waypointEl.style.display = 'block';
+        this.waypointEl.style.left = `${x}px`;
+        this.waypointEl.style.top = `${y}px`;
+        this.waypointLabelEl.textContent = `${this.currentWaypoint.label} (${dist}m)`;
+      } else {
+        this.waypointEl.style.display = 'none';
+      }
+    }
+
+    // 3D Projected Comedic Alien Speech Bubbles (visible when nearby!)
+    const activeIds = new Set<string>();
+    for (const b of state.bubbles) {
+      if (!b.active) continue;
+      const dist = state.playerPos.distanceTo(b.position);
+      if (dist > 15) continue;
+      const p = b.position.clone().project(camera);
+      if (p.z > 1) continue;
+      activeIds.add(b.id);
+      let el = this.bubbleEls.get(b.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'world-marker alien-bubble';
+        el.textContent = b.text;
+        this.worldBubblesLayer.appendChild(el);
+        this.bubbleEls.set(b.id, el);
+      }
+      el.style.display = 'block';
+      el.style.left = `${(p.x * 0.5 + 0.5) * window.innerWidth}px`;
+      el.style.top = `${(-p.y * 0.5 + 0.5) * window.innerHeight}px`;
+    }
+    for (const [id, el] of this.bubbleEls.entries()) {
+      if (!activeIds.has(id)) el.style.display = 'none';
+    }
+  }
+}

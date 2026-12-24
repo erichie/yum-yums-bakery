@@ -1,0 +1,827 @@
+:root {
+  --ink: #0a0914;
+  --cream: #fff6e5;
+  --frosting: #ff5da2;
+  --cyan: #2cf4e6;
+  --amber: #ffae2b;
+  --crimson: #ff2e55;
+  --violet: #7b4dff;
+  --lime: #7dff5b;
+  --panel-bg: rgba(11, 10, 24, 0.86);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #07060f;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  color: var(--cream);
+}
+
+#game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+#hud-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* Spider-Verse Comic Halftone Backdrop Utility */
+.comic-panel {
+  background: var(--panel-bg);
+  border: 3px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink), -2px -2px 0 rgba(44, 244, 230, 0.45);
+  position: relative;
+}
+
+.comic-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+
+.comic-title {
+  font-family: 'Bangers', cursive;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow:
+    3px 3px 0 var(--ink),
+    -2px -2px 0 var(--frosting),
+    4px 0 0 var(--cyan);
+}
+
+.comic-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  font-family: 'Bangers', cursive;
+  font-size: 1.55rem;
+  letter-spacing: 0.08em;
+  padding: 12px 28px;
+  color: var(--ink);
+  background: var(--amber);
+  border: 3px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink), -2px -2px 0 var(--cyan);
+  transform: skewX(-6deg);
+  transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.comic-btn:hover {
+  background: var(--frosting);
+  color: var(--cream);
+  transform: skewX(-6deg) translate(-2px, -2px) scale(1.03);
+  box-shadow: 8px 8px 0 var(--ink), -3px -3px 0 var(--cyan);
+}
+
+.comic-btn.secondary {
+  background: var(--cream);
+  font-size: 1.2rem;
+  padding: 9px 20px;
+}
+
+.comic-btn.secondary:hover {
+  background: var(--cyan);
+  color: var(--ink);
+}
+
+/* Title / Menu Overlay */
+.overlay-screen {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(18, 12, 34, 0.42), rgba(7, 5, 16, 0.88) 78%);
+  backdrop-filter: blur(4px);
+  z-index: 40;
+  padding: 24px;
+}
+
+.overlay-screen.hidden {
+  display: none !important;
+}
+
+.title-badge {
+  background: var(--frosting);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 5px 16px;
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  transform: rotate(-2deg);
+  margin-bottom: 10px;
+}
+
+.title-main {
+  font-size: clamp(3.4rem, 7.5vw, 6.2rem);
+  line-height: 0.94;
+  text-align: center;
+  color: var(--cream);
+  margin-bottom: 10px;
+}
+
+.title-sub {
+  max-width: 680px;
+  text-align: center;
+  font-size: 1.05rem;
+  line-height: 1.45;
+  color: #e6dcf7;
+  margin-bottom: 24px;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+.menu-actions {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 22px;
+}
+
+.chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  width: min(760px, 95vw);
+  margin-top: 8px;
+}
+
+.chapter-card {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 10px 12px;
+  background: rgba(15, 13, 30, 0.88);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  color: var(--cream);
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.chapter-card:hover {
+  transform: translate(-2px, -2px);
+  border-color: var(--cyan);
+}
+
+.chapter-card strong {
+  display: block;
+  font-family: 'Bangers', cursive;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+}
+
+.chapter-card span {
+  font-size: 0.78rem;
+  color: #c8bddf;
+}
+
+.controls-strip {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  justify-content: center;
+  max-width: 820px;
+  font-size: 0.8rem;
+  color: #d6ccef;
+}
+
+.kbd {
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border: 2px solid var(--ink);
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  margin-right: 4px;
+}
+
+/* Crosshair & Destiny Hitmarker */
+#crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.ch-tick {
+  position: absolute;
+  background: rgba(255, 246, 229, 0.92);
+  box-shadow: 0 0 0 1.5px rgba(10, 9, 20, 0.85);
+  transition: transform 0.06s ease-out;
+}
+
+.ch-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--cyan);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+#hitmarker {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%) scale(0.7);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 16;
+  transition: opacity 0.14s ease-out, transform 0.08s ease-out;
+}
+
+#hitmarker.active {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.05);
+}
+
+#hitmarker.crit svg line {
+  stroke: #ffcf33 !important;
+  stroke-width: 3.4 !important;
+}
+
+#hitmarker.kill svg line {
+  stroke: #ff2e55 !important;
+  stroke-width: 3.6 !important;
+}
+
+/* Minimal Diegetic-Style Corner Indicators */
+.hud-top-left {
+  position: fixed;
+  top: 18px;
+  left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 350px;
+}
+
+.objective-pill {
+  padding: 8px 14px;
+  border-left: 5px solid var(--amber);
+  background: rgba(11, 10, 24, 0.76);
+  border-top: 2px solid var(--ink);
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.objective-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+  text-transform: uppercase;
+}
+
+.objective-text {
+  font-weight: 700;
+  font-size: 0.96rem;
+  color: var(--cream);
+  margin-top: 2px;
+}
+
+.zone-tag {
+  font-family: 'Bangers', cursive;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+.hud-top-right {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.pages-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  background: rgba(11, 10, 24, 0.8);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.pages-badge span {
+  color: var(--amber);
+}
+
+/* Diegetic RIG Spine Health + Ability Strip (Bottom Left) */
+.hud-bottom-left {
+  position: fixed;
+  bottom: 22px;
+  left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rig-spine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(10, 9, 20, 0.78);
+  padding: 8px 12px;
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.spine-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 196px;
+}
+
+.bar-track {
+  height: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1.5px solid var(--ink);
+  overflow: hidden;
+  position: relative;
+}
+
+.bar-fill {
+  height: 100%;
+  transition: width 0.09s ease-out;
+}
+
+.bar-fill.shield {
+  background: linear-gradient(90deg, #1ad3ff, #65ffea);
+}
+
+.bar-fill.health {
+  background: linear-gradient(90deg, #ff3e6c, #ff8f42);
+}
+
+.bar-fill.super {
+  background: linear-gradient(90deg, #ff9900, #ffe14d);
+}
+
+.ability-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ability-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  background: rgba(10, 9, 20, 0.8);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 0.78rem;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.ability-chip.ready {
+  border-color: var(--amber);
+  box-shadow: 3px 3px 0 var(--ink), 0 0 10px rgba(255, 174, 43, 0.4);
+}
+
+/* Weapon Strip (Bottom Right) — minimal since weapon itself has 3D diegetic gauges */
+.hud-bottom-right {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.weapon-card {
+  padding: 8px 14px;
+  background: rgba(10, 9, 20, 0.76);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  text-align: right;
+  min-width: 195px;
+}
+
+.weapon-name {
+  font-family: 'Bangers', cursive;
+  font-size: 1.35rem;
+  letter-spacing: 0.06em;
+  color: var(--cream);
+}
+
+.weapon-ammo-readout {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.weapon-slots {
+  display: flex;
+  gap: 5px;
+}
+
+.slot-pip {
+  width: 32px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(10, 9, 20, 0.72);
+  border: 2px solid var(--ink);
+  color: #9e93b8;
+}
+
+.slot-pip.unlocked {
+  color: var(--cream);
+}
+
+.slot-pip.active {
+  background: var(--frosting);
+  color: var(--ink);
+  transform: translateY(-2px);
+}
+
+/* Interact Prompt */
+#interact-prompt {
+  position: fixed;
+  top: 58%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  background: rgba(10, 9, 20, 0.9);
+  border: 2.5px solid var(--cyan);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  z-index: 18;
+}
+
+#interact-prompt.visible {
+  display: flex;
+}
+
+/* Subtitle / Dialogue / Alien Bark Bar */
+#subtitle-box {
+  position: fixed;
+  bottom: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(680px, 90vw);
+  padding: 10px 18px;
+  background: rgba(10, 9, 20, 0.88);
+  border: 2.5px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink), -2px -2px 0 var(--frosting);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  z-index: 20;
+}
+
+#subtitle-box.visible {
+  opacity: 1;
+}
+
+.sub-speaker {
+  font-family: 'Bangers', cursive;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  margin-right: 8px;
+}
+
+.sub-text {
+  font-size: 0.96rem;
+  color: var(--cream);
+}
+
+/* Boss Health Bar */
+#boss-bar {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, 82vw);
+  padding: 10px 14px;
+  background: rgba(12, 8, 24, 0.9);
+  border: 3px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink), -2px -2px 0 var(--crimson);
+  display: none;
+  z-index: 22;
+}
+
+#boss-bar.visible {
+  display: block;
+}
+
+.boss-name {
+  font-family: 'Bangers', cursive;
+  font-size: 1.35rem;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  display: flex;
+  justify-content: space-between;
+}
+
+.boss-track {
+  height: 14px;
+  margin-top: 6px;
+  background: #1d1531;
+  border: 2px solid var(--ink);
+  overflow: hidden;
+}
+
+.boss-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff2e55, #ff9922, #ffe14d);
+  transition: width 0.12s ease-out;
+}
+
+/* Spider-Verse Comic Onomatopoeia Popups */
+.comic-pop {
+  position: fixed;
+  pointer-events: none;
+  font-family: 'Bangers', cursive;
+  font-size: 2.1rem;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+  text-shadow: 3px 3px 0 var(--ink), -2px -2px 0 var(--frosting);
+  transform: translate(-50%, -50%) scale(0.4) rotate(-8deg);
+  animation: comicPopAnim 0.72s cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
+  z-index: 19;
+  white-space: nowrap;
+}
+
+@keyframes comicPopAnim {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35) rotate(-12deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -62%) scale(1.18) rotate(5deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -78%) scale(1.0) rotate(-3deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -96%) scale(0.85) rotate(2deg);
+  }
+}
+
+/* 3D Projected Waypoint & World Speech Bubbles */
+.world-marker {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 14;
+}
+
+.waypoint-diamond {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.waypoint-icon {
+  width: 16px;
+  height: 16px;
+  background: var(--amber);
+  border: 2.5px solid var(--ink);
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px rgba(255, 174, 43, 0.75);
+}
+
+.waypoint-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(10, 9, 20, 0.82);
+  padding: 2px 6px;
+  border: 1.5px solid var(--ink);
+  color: var(--cream);
+  white-space: nowrap;
+}
+
+.alien-bubble {
+  padding: 6px 10px;
+  background: #fff9eb;
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  border-radius: 10px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 0.78rem;
+  max-width: 230px;
+  text-align: center;
+}
+
+/* Damage / Super / Abduction Screen Flash */
+#screen-fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  transition: opacity 0.15s ease;
+}
+
+/* Recipe Book Modal */
+.recipe-modal {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 5, 16, 0.85);
+  backdrop-filter: blur(5px);
+  z-index: 50;
+  padding: 20px;
+}
+
+.recipe-modal.hidden {
+  display: none !important;
+}
+
+.recipe-book-frame {
+  width: min(920px, 95vw);
+  max-height: 86vh;
+  background: #f9eed4;
+  color: #1f172a;
+  border: 4px solid var(--ink);
+  box-shadow: 10px 10px 0 var(--ink), -3px -3px 0 var(--frosting);
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  overflow: hidden;
+}
+
+.recipe-sidebar {
+  background: #231936;
+  color: var(--cream);
+  padding: 18px 14px;
+  border-right: 4px solid var(--ink);
+  overflow-y: auto;
+}
+
+.recipe-tab {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 2px solid var(--ink);
+  background: #33264d;
+  color: var(--cream);
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.recipe-tab.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.recipe-tab.active {
+  background: var(--amber);
+  color: var(--ink);
+}
+
+.recipe-body {
+  padding: 24px 28px;
+  overflow-y: auto;
+  background-image:
+    radial-gradient(rgba(31, 23, 42, 0.06) 1px, transparent 1px),
+    repeating-linear-gradient(transparent, transparent 29px, rgba(66, 108, 168, 0.14) 30px);
+  background-size: 10px 10px, 100% 30px;
+}
+
+.recipe-handwriting {
+  font-family: 'Caveat', cursive;
+  font-size: 1.45rem;
+  color: #5b2333;
+  margin-top: 12px;
+}
+
+.alien-scribble {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: rgba(123, 77, 255, 0.13);
+  border: 2px dashed #5d2ed6;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  color: #2b1263;
+}
+
+/* Toast Notification */
+#toast-banner {
+  position: fixed;
+  top: 86px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-16px);
+  padding: 10px 22px;
+  background: var(--amber);
+  color: var(--ink);
+  font-family: 'Bangers', cursive;
+  font-size: 1.55rem;
+  letter-spacing: 0.07em;
+  border: 3px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink), -2px -2px 0 var(--cyan);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 30;
+}
+
+#toast-banner.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Zero-Overlap Mobile / Touch Controls HUD Layout */
+#hud-root.touch-layout .hud-bottom-left {
+  bottom: 174px;
+  left: 18px;
+}
+
+#hud-root.touch-layout .ability-row {
+  display: none;
+}
+
+#hud-root.touch-layout .hud-bottom-right {
+  bottom: auto;
+  top: 104px;
+  right: 16px;
+}
+
+#hud-root.touch-layout .weapon-card {
+  padding: 5px 10px;
+  min-width: 150px;
+}
+
+#hud-root.touch-layout .weapon-name {
+  font-size: 1.02rem;
+}
+
+#hud-root.touch-layout .weapon-ammo-readout {
+  font-size: 0.92rem;
+}
+
+#hud-root.touch-layout .weapon-slots {
+  display: none;
+}
