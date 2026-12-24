@@ -105,6 +105,8 @@ function makeSifterCupTexture(): THREE.CanvasTexture {
   ctx.fillText("YUM YUM'S SIFTER", 120, 40);
 
   const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.offset.x = 0.22;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -133,6 +135,8 @@ function makeButaneLabelTexture(): THREE.CanvasTexture {
   }
 
   const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.offset.x = 0.22;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -721,6 +725,7 @@ export const WeaponModels = {
       roughness: 0.22,
       rimColor: 0xfff5e0,
       rimStrength: 0.48,
+      side: THREE.DoubleSide,
     });
     const chromeMat = createStylizedMaterial({
       map: ProceduralTextures.damascusSteel(),
@@ -737,15 +742,14 @@ export const WeaponModels = {
     const redWoodMat = createStylizedMaterial({ color: 0xd12e40, roughness: 0.4, rimColor: 0xfff3d6 });
     const brassMat = createStylizedMaterial({ color: 0xf4be47, metalness: 0.88, roughness: 0.2 });
 
-    // Graduated 3-Cup Stainless Bakery Flour Sifter Cup
+    // Graduated 3-Cup Stainless Bakery Flour Sifter Cup (100% concentric with rims & mesh!)
     const sifterCup = new THREE.Mesh(
       new THREE.CylinderGeometry(0.114, 0.108, 0.34, 24, 1, true),
       sifterSteelMat
     );
     sifterCup.rotation.x = Math.PI / 2;
-    sifterCup.rotation.z = 0.55; // Orient "1 CUP / 2 CUP / 3 CUP" & "YUM YUM'S SIFTER" toward 3/4 view!
     sifterCup.position.set(0, 0.055, -0.22);
-    addInkOutline(sifterCup, 1.03);
+    addInkOutline(sifterCup, 1.028);
     g.add(sifterCup);
 
     for (const zr of [-0.39, -0.05]) {
