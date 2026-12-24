@@ -4,6 +4,16 @@ import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { InputManager } from '../engine/InputManager';
 import { AudioEngine } from '../engine/AudioEngine';
 
+/**
+ * Destiny-Grade FPS Movement Controller
+ * Features:
+ * - Weighted grounded acceleration & crisp counter-strafing
+ * - Spring-damped heavy landing dip + impact thud scaled by fall velocity
+ * - Subtle strafe camera roll + rhythmic sprint stride bob
+ * - Explosive Destiny Crouch-Slide with momentum preservation & slide-jump carry
+ * - Directional Baker's Lift / Double-Jump Glide (feather/cancel/re-engage while fuel lasts!)
+ * - Auto ledge-mantle clamber with camera nod
+ */
 export class PlayerController {
   public camera: THREE.PerspectiveCamera;
   public position = new THREE.Vector3(0, 1.6, 0);
@@ -24,12 +34,13 @@ export class PlayerController {
   // Chef abilities
   public grenadeCooldown = 0;
   public readonly grenadeMaxCooldown = 7.5;
-  public superCharge = 35; // 0..100
+  public superCharge = 35;
   public superActiveTimer = 0;
   public readonly superDuration = 10.0;
 
   // Movement state
   public isGrounded = false;
+  public wasGrounded = false;
   public isSprinting = false;
   public isSliding = false;
   public isCrouching = false;
@@ -37,22 +48,37 @@ export class PlayerController {
   public isMantling = false;
   public isInBakery = true;
   public speedlinesIntensity = 0;
+  public lastLookDeltaX = 0;
+  public lastLookDeltaY = 0;
+  public landingImpulse = 0; // exposed to WeaponSystem for heavy viewmodel drop!
 
   private coyoteTimer = 0;
   private jumpBufferTimer = 0;
   private airJumpsUsed = 0;
   private glideFuel = 1.0;
   private slideTimer = 0;
+  private slideCooldown = 0;
   private slideDir = new THREE.Vector3();
   private mantleTimer = 0;
   private mantleTargetY = 0;
+  private peakFallSpeed = 0;
+
+  // 2nd-order spring for heavy landing camera dip & FOV punch
+  private landDipPos = 0;
+  private landDipVel = 0;
+  private fovPunch = 0;
+  private strafeRoll = 0;
 
   private eyeHeight = 1.62;
   private bobPhase = 0;
   private footstepAccum = 0;
   public screenShake = 0;
+
+  // Damped spring camera recoil (true Destiny kick & recovery)
   private recoilPitch = 0;
+  private recoilPitchVel = 0;
   private recoilYaw = 0;
+  private recoilYawVel = 0;
 
   public body!: RAPIER.RigidBody;
   public collider!: RAPIER.Collider;
@@ -89,12 +115,16 @@ export class PlayerController {
     this.isSliding = false;
     this.isGliding = false;
     this.isMantling = false;
+    this.peakFallSpeed = 0;
+    this.landDipPos = 0;
+    this.landDipVel = 0;
   }
 
-  public addRecoil(pitchKick: number, yawKick: number, shake = 0.08): void {
-    this.recoilPitch += pitchKick;
-    this.recoilYaw += yawKick;
-    this.screenShake = Math.min(0.45, this.screenShake + shake);
+  public addRecoil(pitchKick: number, yawKick: number, shake = 0.08, fovKick = 0.0): void {
+    this.recoilPitchVel += pitchKick * 18;
+    this.recoilYawVel += yawKick * 16;
+    this.screenShake = Math.min(0.48, this.screenShake + shake);
+    this.fovPunch = Math.min(6.0, this.fovPunch + fovKick);
   }
 
   public addSuperCharge(amount: number): void {
@@ -107,20 +137,21 @@ export class PlayerController {
     this.superCharge = 0;
     this.superActiveTimer = this.superDuration;
     this.shield = this.maxShield;
-    this.health = Math.min(this.maxHealth, this.health + 35);
+    this.health = Math.min(this.maxHealth, this.health + 40);
     this.grenadeCooldown = 0;
-    this.screenShake = 0.32;
+    this.screenShake = 0.36;
+    this.fovPunch = 6.0;
     this.audio.playOvenTimerSuper();
     return true;
   }
 
   public takeDamage(amount: number): boolean {
     if (this.superActiveTimer > 0) {
-      amount *= 0.45; // Damage resistance during 450F Overdrive
+      amount *= 0.45;
     }
     this.timeSinceDamaged = 0;
     this.damageFlash = Math.min(1.0, this.damageFlash + 0.65);
-    this.screenShake = Math.min(0.4, this.screenShake + 0.16);
+    this.screenShake = Math.min(0.45, this.screenShake + 0.18);
     this.audio.playPlayerHurt();
 
     if (this.shield > 0) {
@@ -155,17 +186,19 @@ export class PlayerController {
   }
 
   public getEyePosition(): THREE.Vector3 {
-    return new THREE.Vector3(this.position.x, this.position.y + this.eyeHeight, this.position.z);
+    return new THREE.Vector3(this.position.x, this.position.y + this.eyeHeight + this.landDipPos, this.position.z);
   }
 
   public update(dt: number, input: InputManager, isAds: boolean, frozen = false): void {
-    // Vitals & timers
+    this.landingImpulse = 0;
     this.timeSinceDamaged += dt;
     this.damageFlash = Math.max(0, this.damageFlash - dt * 2.4);
-    this.screenShake = Math.max(0, this.screenShake - dt * 2.8);
+    this.screenShake = Math.max(0, this.screenShake - dt * 2.9);
+    this.fovPunch = THREE.MathUtils.lerp(this.fovPunch, 0, Math.min(1, dt * 11));
+    if (this.slideCooldown > 0) this.slideCooldown = Math.max(0, this.slideCooldown - dt);
 
-    if (this.timeSinceDamaged > 3.8 && this.shield < this.maxShield) {
-      this.shield = Math.min(this.maxShield, this.shield + 28 * dt);
+    if (this.timeSinceDamaged > 3.6 && this.shield < this.maxShield) {
+      this.shield = Math.min(this.maxShield, this.shield + 32 * dt);
     }
 
     if (this.grenadeCooldown > 0) {
@@ -175,30 +208,42 @@ export class PlayerController {
     if (this.superActiveTimer > 0) {
       this.superActiveTimer = Math.max(0, this.superActiveTimer - dt);
     } else if (!this.isInBakery) {
-      this.superCharge = Math.min(100, this.superCharge + dt * 1.4);
+      this.superCharge = Math.min(100, this.superCharge + dt * 1.45);
     }
 
     // Look input
     const look = input.consumeLook();
-    const adsSens = isAds ? 0.62 : 1.0;
+    const adsSens = isAds ? 0.58 : 1.0;
     if (!frozen && input.isGameplayActive()) {
-      this.yaw -= look.dx * adsSens;
-      this.pitch -= look.dy * adsSens;
+      this.lastLookDeltaX = look.dx * adsSens;
+      this.lastLookDeltaY = look.dy * adsSens;
+      this.yaw -= this.lastLookDeltaX;
+      this.pitch -= this.lastLookDeltaY;
+    } else {
+      this.lastLookDeltaX = 0;
+      this.lastLookDeltaY = 0;
     }
 
-    // Apply spring recoil
-    this.pitch += this.recoilPitch * dt * 14;
-    this.yaw += this.recoilYaw * dt * 14;
-    this.recoilPitch = THREE.MathUtils.lerp(this.recoilPitch, 0, Math.min(1, dt * 12));
-    this.recoilYaw = THREE.MathUtils.lerp(this.recoilYaw, 0, Math.min(1, dt * 12));
+    // 2nd-Order Spring Camera Recoil (crisp upward kick + natural Destiny settle!)
+    const recoilStiff = 125;
+    const recoilDamp = 16;
+    this.recoilPitchVel += (-recoilStiff * this.recoilPitch - recoilDamp * this.recoilPitchVel) * dt;
+    this.recoilPitch += this.recoilPitchVel * dt;
+    this.recoilYawVel += (-recoilStiff * this.recoilYaw - recoilDamp * this.recoilYawVel) * dt;
+    this.recoilYaw += this.recoilYawVel * dt;
     this.pitch = Math.max(-Math.PI * 0.48, Math.min(Math.PI * 0.48, this.pitch));
 
+    // 2nd-Order Spring for Heavy Landing Dip
+    const landStiff = 150;
+    const landDamp = 15;
+    this.landDipVel += (-landStiff * this.landDipPos - landDamp * this.landDipVel) * dt;
+    this.landDipPos += this.landDipVel * dt;
+
     if (frozen || !this.body || !this.controller) {
-      this.updateCameraTransform(dt, isAds);
+      this.updateCameraTransform(dt, isAds, 0);
       return;
     }
 
-    // Movement input vector in horizontal plane (desktop WASD + mobile virtual thumbstick)
     const axes = input.getMoveAxes();
     const forwardInput = axes.forward;
     const rightInput = axes.right;
@@ -215,36 +260,52 @@ export class PlayerController {
 
     const superMult = this.superActiveTimer > 0 ? 1.24 : 1.0;
 
-    // Sprint & Destiny Crouch-Slide
-    if (crouchJustPressed && this.isGrounded && (this.isSprinting || this.velocity.length() > 7.2) && !this.isSliding) {
+    // Explosive Destiny Crouch-Slide!
+    if (
+      crouchJustPressed &&
+      this.isGrounded &&
+      this.slideCooldown <= 0 &&
+      (this.isSprinting || Math.hypot(this.velocity.x, this.velocity.z) > 6.8) &&
+      !this.isSliding
+    ) {
       this.isSliding = true;
-      this.slideTimer = 0.62;
+      this.slideTimer = 0.66;
+      this.slideCooldown = 0.9;
       this.slideDir.copy(wishDir.lengthSq() > 0.01 ? wishDir : forwardXZ).normalize();
-      this.velocity.x = this.slideDir.x * 14.8 * superMult;
-      this.velocity.z = this.slideDir.z * 14.8 * superMult;
+      this.velocity.x = this.slideDir.x * 15.8 * superMult;
+      this.velocity.z = this.slideDir.z * 15.8 * superMult;
+      this.landDipVel -= 2.4;
+      this.fovPunch = 4.2;
       this.audio.playSlide();
     }
 
     if (this.isSliding) {
       this.slideTimer -= dt;
-      // Smooth slide deceleration
-      this.velocity.x *= Math.max(0.5, 1 - dt * 2.1);
-      this.velocity.z *= Math.max(0.5, 1 - dt * 2.1);
-      if (this.slideTimer <= 0 || !this.isGrounded) {
+      // Smooth weighty slide friction + subtle steering control
+      const decay = Math.exp(-2.35 * dt);
+      this.velocity.x *= decay;
+      this.velocity.z *= decay;
+      if (wishDir.lengthSq() > 0.01) {
+        this.velocity.x += wishDir.x * 4.0 * dt;
+        this.velocity.z += wishDir.z * 4.0 * dt;
+      }
+      if (this.slideTimer <= 0 || !this.isGrounded || Math.hypot(this.velocity.x, this.velocity.z) < 4.5) {
         this.isSliding = false;
       }
     } else {
       this.isCrouching = wantCrouch && this.isGrounded;
-      this.isSprinting = wantSprint && forwardInput > 0 && !isAds && !this.isCrouching;
+      this.isSprinting = wantSprint && forwardInput > 0.15 && !isAds && !this.isCrouching;
       const baseSpeed = this.isCrouching
         ? 3.8
         : this.isSprinting
-          ? 10.4
+          ? 10.6
           : isAds
-            ? 4.6
-            : 6.8;
+            ? 4.7
+            : 7.0;
       const targetSpeed = baseSpeed * superMult;
-      const accel = this.isGrounded ? 16.0 : 6.8;
+      // Weighty acceleration + crisp Destiny stopping friction!
+      const isStopping = wishDir.lengthSq() < 0.01;
+      const accel = this.isGrounded ? (isStopping ? 15.5 : 11.5) : 5.6;
       this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, wishDir.x * targetSpeed, Math.min(1, dt * accel));
       this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, wishDir.z * targetSpeed, Math.min(1, dt * accel));
     }
@@ -257,6 +318,9 @@ export class PlayerController {
       this.isGliding = false;
     } else {
       this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+      if (this.velocity.y < this.peakFallSpeed) {
+        this.peakFallSpeed = this.velocity.y;
+      }
     }
 
     if (input.wasPressed('Space')) {
@@ -265,58 +329,76 @@ export class PlayerController {
       this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
     }
 
-    // Jump & Destiny Baker's Double-Jump / Glide
+    // Jump + True Destiny Directional Lift/Glide (can cancel & re-feather mid-air!)
     if (this.jumpBufferTimer > 0) {
       if (this.coyoteTimer > 0) {
-        // Primary jump (carrying slide momentum if jumping out of a slide!)
-        this.velocity.y = 8.4;
+        this.velocity.y = 8.9;
         if (this.isSliding) {
+          // Iconic Destiny Slide-Jump momentum launch!
           this.isSliding = false;
-          this.velocity.x *= 1.12;
-          this.velocity.z *= 1.12;
+          this.velocity.x *= 1.15;
+          this.velocity.z *= 1.15;
         }
         this.isGrounded = false;
         this.coyoteTimer = 0;
         this.jumpBufferTimer = 0;
+        this.landDipVel += 1.4;
         this.audio.playJump(false);
-      } else if (this.airJumpsUsed === 0 && !this.isInBakery) {
-        // Destiny Lift / Double-Jump boost!
-        this.airJumpsUsed = 1;
-        this.velocity.y = Math.max(this.velocity.y * 0.3, 0) + 8.6;
-        if (wishDir.lengthSq() > 0.01) {
-          this.velocity.x += wishDir.x * 2.4;
-          this.velocity.z += wishDir.z * 2.4;
+      } else if (!this.isInBakery && this.glideFuel > 0.12) {
+        if (this.airJumpsUsed === 0) {
+          // Initial Destiny Baker's Jet-Lift burst (directional forward + upward!)
+          this.airJumpsUsed = 1;
+          this.velocity.y = Math.max(this.velocity.y * 0.25, 0) + 9.1;
+          if (wishDir.lengthSq() > 0.01) {
+            this.velocity.x += wishDir.x * 3.4;
+            this.velocity.z += wishDir.z * 3.4;
+          }
+          this.isGliding = true;
+          this.jumpBufferTimer = 0;
+          this.fovPunch = 2.8;
+          this.audio.playJump(true);
+        } else {
+          // Toggle / re-feather glide mid-air like Destiny Lift/Glide!
+          this.isGliding = !this.isGliding;
+          if (this.isGliding) {
+            this.velocity.y = Math.max(this.velocity.y, 1.8);
+            this.audio.playJump(true);
+          }
+          this.jumpBufferTimer = 0;
         }
-        this.isGliding = true;
-        this.jumpBufferTimer = 0;
-        this.audio.playJump(true);
       }
     }
 
-    // Hold Space in mid-air to Glide (Destiny Warlock/Titan Lift feel)
-    if (!this.isGrounded && this.airJumpsUsed > 0 && input.isDown('Space') && this.glideFuel > 0 && this.velocity.y < 1.2) {
-      this.isGliding = true;
-      this.glideFuel = Math.max(0, this.glideFuel - dt * 0.82);
-      this.velocity.y = Math.max(this.velocity.y - 6.5 * dt, -1.6);
+    // Feathering glide physics vs crisp gravity drop
+    if (!this.isGrounded && this.airJumpsUsed > 0 && (this.isGliding || input.isDown('Space')) && this.glideFuel > 0) {
+      if (input.isDown('Space') || this.isGliding) {
+        this.isGliding = true;
+        this.glideFuel = Math.max(0, this.glideFuel - dt * 0.68);
+        this.velocity.y = Math.max(this.velocity.y - 7.0 * dt, -1.25);
+        if (wishDir.lengthSq() > 0.01) {
+          this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, wishDir.x * 9.5, Math.min(1, dt * 4.5));
+          this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, wishDir.z * 9.5, Math.min(1, dt * 4.5));
+        }
+      }
     } else {
       this.isGliding = false;
-      this.velocity.y -= 22.5 * dt;
+      this.velocity.y -= 24.5 * dt;
     }
 
-    // Auto-Mantle / Ledge Vault Check when airborne & pressing forward toward a ledge
-    if (!this.isGrounded && !this.isMantling && forwardInput > 0 && this.velocity.y > -6.5) {
+    // Auto-Mantle / Ledge Vault with camera clamber nod
+    if (!this.isGrounded && !this.isMantling && forwardInput > 0 && this.velocity.y > -7.5) {
       const chestOrigin = new THREE.Vector3(this.position.x, this.position.y + 1.15, this.position.z);
-      const headOrigin = new THREE.Vector3(this.position.x, this.position.y + 2.05, this.position.z);
-      const chestHit = this.physics.castWorldRay(chestOrigin, forwardXZ, 0.78, this.collider);
-      const headHit = this.physics.castWorldRay(headOrigin, forwardXZ, 0.95, this.collider);
+      const headOrigin = new THREE.Vector3(this.position.x, this.position.y + 2.08, this.position.z);
+      const chestHit = this.physics.castWorldRay(chestOrigin, forwardXZ, 0.82, this.collider);
+      const headHit = this.physics.castWorldRay(headOrigin, forwardXZ, 0.98, this.collider);
       if (chestHit && !headHit) {
-        // Found a vaultable ledge!
         this.isMantling = true;
-        this.mantleTimer = 0.22;
-        this.mantleTargetY = this.position.y + 1.15;
-        this.velocity.y = 7.4;
-        this.velocity.x = forwardXZ.x * 4.5;
-        this.velocity.z = forwardXZ.z * 4.5;
+        this.mantleTimer = 0.24;
+        this.mantleTargetY = this.position.y + 1.2;
+        this.velocity.y = 7.8;
+        this.velocity.x = forwardXZ.x * 4.8;
+        this.velocity.z = forwardXZ.z * 4.8;
+        this.landDipVel -= 1.8;
         this.audio.playJump(false);
       }
     }
@@ -344,30 +426,46 @@ export class PlayerController {
     this.body.setNextKinematicTranslation({ x: nextX, y: nextY, z: nextZ });
     this.position.set(nextX, nextY - 0.92, nextZ);
 
+    this.wasGrounded = this.isGrounded;
     this.isGrounded = this.controller.computedGrounded();
+
+    // HEAVY LANDING IMPACT!
+    if (this.isGrounded && !this.wasGrounded) {
+      const impactMag = Math.min(1.0, Math.max(0, (-this.peakFallSpeed - 3.5) / 14.0));
+      if (impactMag > 0.08) {
+        this.landDipVel -= 2.8 + impactMag * 5.2;
+        this.landingImpulse = 0.35 + impactMag * 0.9;
+        this.screenShake = Math.min(0.32, this.screenShake + impactMag * 0.12);
+        this.audio.playFootstep(!this.isInBakery);
+        if (impactMag > 0.45) {
+          this.audio.playSlide();
+        }
+      }
+      this.peakFallSpeed = 0;
+    }
+
     if (this.isGrounded && this.velocity.y < 0) {
       this.velocity.y = -0.8;
     }
 
-    // Footsteps & head bob
+    // Weighty footsteps & stride bob
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     if (this.isGrounded && horizSpeed > 1.2 && !this.isSliding) {
-      this.bobPhase += dt * horizSpeed * 1.45;
+      this.bobPhase += dt * horizSpeed * 1.48;
       this.footstepAccum += dt * horizSpeed;
-      if (this.footstepAccum > 2.85) {
+      if (this.footstepAccum > 2.75) {
         this.footstepAccum = 0;
         this.audio.playFootstep(!this.isInBakery);
       }
     }
 
-    // Speedlines intensity for Spider-Verse shader pass
     const targetSpeedlines =
       this.isSliding
         ? 0.95
         : this.superActiveTimer > 0
           ? 0.65
-          : this.isSprinting && horizSpeed > 8.5
-            ? 0.25
+          : this.isSprinting && horizSpeed > 8.6
+            ? 0.28
             : 0.0;
     this.speedlinesIntensity = THREE.MathUtils.lerp(
       this.speedlinesIntensity,
@@ -375,44 +473,58 @@ export class PlayerController {
       Math.min(1, dt * 8)
     );
 
-    this.updateCameraTransform(dt, isAds);
+    this.updateCameraTransform(dt, isAds, rightInput);
   }
 
-  private updateCameraTransform(dt: number, isAds: boolean): void {
-    const targetEye = this.isSliding ? 0.88 : this.isCrouching ? 1.12 : 1.62;
+  private updateCameraTransform(dt: number, isAds: boolean, rightInput: number): void {
+    const targetEye = this.isSliding ? 0.8 : this.isCrouching ? 1.12 : 1.62;
     this.eyeHeight = THREE.MathUtils.lerp(this.eyeHeight, targetEye, Math.min(1, dt * 13));
 
-    const targetFov = isAds
-      ? 56
+    const baseFov = isAds
+      ? 54
       : this.isSliding
-        ? 86
+        ? 88
         : this.superActiveTimer > 0
           ? 84
           : this.isSprinting
-            ? 80
+            ? 81
             : 74;
-    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
-      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 11));
+    const targetFov = baseFov + this.fovPunch;
+    if (Math.abs(this.camera.fov - targetFov) > 0.04) {
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 12));
       this.camera.updateProjectionMatrix();
     }
 
-    const targetRoll = this.isSliding ? -0.075 : 0;
-    this.roll = THREE.MathUtils.lerp(this.roll, targetRoll, Math.min(1, dt * 10));
+    // Destiny Strafe Roll + Slide Dutch Angle
+    const targetRoll = this.isSliding ? -0.088 : -rightInput * (isAds ? 0.008 : 0.022);
+    this.strafeRoll = THREE.MathUtils.lerp(this.strafeRoll, targetRoll, Math.min(1, dt * 10));
+    this.roll = this.strafeRoll;
 
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
-    const bobAmp = this.isGrounded && !this.isSliding && horizSpeed > 1.0 ? (isAds ? 0.012 : 0.042) : 0;
+    const bobAmp =
+      this.isGrounded && !this.isSliding && horizSpeed > 1.0
+        ? isAds
+          ? 0.01
+          : this.isSprinting
+            ? 0.062
+            : 0.038
+        : 0;
     const bobY = Math.sin(this.bobPhase) * bobAmp;
-    const bobX = Math.cos(this.bobPhase * 0.5) * bobAmp * 0.6;
+    const bobX = Math.cos(this.bobPhase * 0.5) * bobAmp * 0.65;
 
     const shakeX = (Math.random() - 0.5) * this.screenShake * 0.16;
     const shakeY = (Math.random() - 0.5) * this.screenShake * 0.16;
 
     this.camera.position.set(
       this.position.x + bobX + shakeX,
-      this.position.y + this.eyeHeight + bobY + shakeY,
+      this.position.y + this.eyeHeight + this.landDipPos + bobY + shakeY,
       this.position.z
     );
     this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.set(this.pitch, this.yaw, this.roll);
+    this.camera.rotation.set(
+      Math.max(-Math.PI * 0.48, Math.min(Math.PI * 0.48, this.pitch + this.recoilPitch)),
+      this.yaw + this.recoilYaw,
+      this.roll
+    );
   }
 }

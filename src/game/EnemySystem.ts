@@ -55,6 +55,7 @@ export interface EnemySystemCallbacks {
   onBossDefeated: (pos: THREE.Vector3) => void;
   onSubtitle: (speaker: string, text: string, duration?: number) => void;
   onComicPopup: (text: string, worldPos: THREE.Vector3, color?: string) => void;
+  onDamageNumber: (amount: number, crit: boolean, worldPos: THREE.Vector3) => void;
   onHitConfirm: (crit: boolean, kill: boolean) => void;
 }
 
@@ -287,6 +288,18 @@ export class EnemySystem {
     }
 
     e.hp -= dmg;
+    this.callbacks.onDamageNumber(Math.round(dmg), isCrit, hitPoint);
+
+    // Physical knockback kick on heavy hits (Shotgun & Knife feel HUGE!)
+    if (e.type !== 'boss' && (weaponId === 'shotgun' || weaponId === 'knife' || weaponId === 'grenade')) {
+      const kb = weaponId === 'shotgun' ? 0.55 : weaponId === 'knife' ? 0.45 : 0.85;
+      const away = e.position.clone().sub(hitPoint);
+      away.y = 0;
+      if (away.lengthSq() > 0.001) {
+        away.normalize();
+        e.position.addScaledVector(away, kb);
+      }
+    }
 
     // Boss phase transitions!
     if (e.type === 'boss') {

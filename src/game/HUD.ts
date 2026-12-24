@@ -501,6 +501,24 @@ export class HUD {
     this.screenFx.style.opacity = String(opacity);
   }
 
+  public spawnDamageNumber(amount: number, crit: boolean, worldPos: THREE.Vector3, camera: THREE.Camera): void {
+    const p = worldPos.clone().project(camera);
+    if (p.z > 1) return;
+    const jitterX = (Math.random() - 0.5) * 28;
+    const x = (p.x * 0.5 + 0.5) * window.innerWidth + jitterX;
+    const y = (-p.y * 0.5 + 0.5) * window.innerHeight - 10;
+    const el = document.createElement('div');
+    el.className = 'comic-pop';
+    el.textContent = crit ? `${amount}!` : `${amount}`;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.fontSize = crit ? '1.85rem' : '1.35rem';
+    el.style.color = crit ? '#ffe03d' : '#fff6e5';
+    el.style.textShadow = crit ? '2px 2px 0 #0a0914, 0 0 10px rgba(255,224,61,0.75)' : '2px 2px 0 #0a0914';
+    this.comicPopsLayer.appendChild(el);
+    setTimeout(() => el.remove(), 620);
+  }
+
   public spawnComicPopup(text: string, worldPos: THREE.Vector3, camera: THREE.Camera, color = '#ffae2b'): void {
     const p = worldPos.clone().project(camera);
     if (p.z > 1) return;
@@ -530,6 +548,8 @@ export class HUD {
       ammo: number;
       isReloading: boolean;
       isAds: boolean;
+      crosshairBloom: number;
+      onTarget: boolean;
       unlockedWeapons: Set<WeaponId>;
       bossHpRatio: number | null;
       bossPhase: number;
@@ -579,7 +599,12 @@ export class HUD {
       pip.classList.toggle('active', state.weapon?.id === id);
     });
 
-    this.crosshairEl.style.transform = `translate(-50%, -50%) scale(${state.isAds ? 0.68 : 1.0})`;
+    const chScale = (state.isAds ? 0.65 : 1.0) + state.crosshairBloom * 0.52;
+    this.crosshairEl.style.transform = `translate(-50%, -50%) scale(${chScale.toFixed(2)})`;
+    const dot = this.crosshairEl.querySelector('.ch-dot') as HTMLElement | null;
+    if (dot) {
+      dot.style.background = state.onTarget ? '#ff2e55' : '#2cf4e6';
+    }
 
     // Boss bar
     if (state.bossHpRatio !== null) {

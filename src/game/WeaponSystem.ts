@@ -141,6 +141,7 @@ export class WeaponSystem {
   private diegeticBars = new Map<WeaponId, THREE.Mesh>();
   private muzzleLight: THREE.PointLight;
   private flameTip: THREE.Object3D | null = null;
+  private shotgunPump: THREE.Object3D | null = null;
 
   public unlocked = new Set<WeaponId>();
   public currentId: WeaponId | null = null;
@@ -152,15 +153,25 @@ export class WeaponSystem {
   };
 
   public isAds = false;
+  public adsBlend = 0;
+  public crosshairBloom = 0;
   public isReloading = false;
   private reloadTimer = 0;
+  private reloadDuration = 1.0;
   private fireCooldown = 0;
+  private pumpAnim = 0;
   private swingAnim = 0;
   private swingCombo = 0;
-  private recoilOffsetZ = 0;
-  private recoilRotX = 0;
+
+  // 2nd-order spring physics for authentic Destiny weapon weight, sway, and recoil kick!
+  private recoilPosZ = 0;
+  private recoilVelZ = 0;
+  private recoilPitch = 0;
+  private recoilPitchVel = 0;
   private swayX = 0;
   private swayY = 0;
+  private airDropPos = 0;
+  private airDropVel = 0;
   private bobTimer = 0;
   private muzzleLightTimer = 0;
 
@@ -221,7 +232,10 @@ export class WeaponSystem {
     this.hideAllModels();
     const vm = this.viewModels.get(id);
     if (vm) vm.visible = true;
-    this.recoilRotX = -0.35; // snappy equip raise animation
+    // Heavy draw-up inertia
+    this.recoilPitch = -0.52;
+    this.recoilPitchVel = 3.2;
+    this.airDropPos = -0.12;
     this.updateDiegeticGauge(id);
   }
 
@@ -277,6 +291,10 @@ export class WeaponSystem {
   private buildShotgunModel(): void {
     const { group, gauge } = ModelFactory.createFlourShotgun();
     this.diegeticBars.set('shotgun', gauge);
+    // Find the rolling-pin pump child for animated rack motion between shots
+    this.shotgunPump = group.children.find(
+      (c) => c instanceof THREE.Mesh && c.position.y < -0.01 && c.position.z < -0.2
+    ) ?? null;
     group.position.set(0.3, -0.27, -0.45);
     group.visible = false;
     this.root.add(group);
@@ -307,6 +325,7 @@ export class WeaponSystem {
     if (spec.isMelee || this.ammo[this.currentId] >= spec.magSize) return;
     this.isReloading = true;
     this.reloadTimer = spec.reloadTime;
+    this.reloadDuration = spec.reloadTime;
     this.audio.playReload();
   }
 
@@ -490,67 +509,130 @@ export class WeaponSystem {
       }
     }
 
-    // Animate current weapon viewmodel (Destiny sway, ADS centering, recoil, reload dip, melee slash)
+    // Animate current weapon viewmodel (2nd-Order Spring Destiny Weight, Sway Lag, Tactical Slide Cant, Pump Rack, Multi-Stage Reload!)
+    this.crosshairBloom = Math.max(0, this.crosshairBloom - dt * 3.8);
+
     if (this.currentId) {
       const vm = this.viewModels.get(this.currentId)!;
       const horizSpeed = Math.hypot(player.velocity.x, player.velocity.z);
       if (player.isGrounded && horizSpeed > 1) {
-        this.bobTimer += dt * horizSpeed * 1.45;
+        this.bobTimer += dt * horizSpeed * 1.48;
       }
 
-      const baseX = this.isAds ? 0.0 : this.currentId === 'knife' ? 0.32 : 0.28;
-      const baseY = this.isAds ? -0.175 : -0.25;
-      const baseZ = this.isAds ? -0.36 : -0.48;
+      // Per-weapon weight mass (Shotgun feels chunky & heavy, Knife feels crisp & agile)
+      const weight =
+        this.currentId === 'shotgun' ? 1.45 : this.currentId === 'torch' ? 1.15 : this.currentId === 'frosting' ? 1.0 : 0.72;
 
-      const bobX = Math.cos(this.bobTimer * 0.5) * (this.isAds ? 0.004 : 0.018);
-      const bobY = Math.abs(Math.sin(this.bobTimer)) * (this.isAds ? 0.004 : 0.02);
+      // Smooth ADS S-curve blend
+      const adsTarget = this.isAds ? 1.0 : 0.0;
+      this.adsBlend = THREE.MathUtils.lerp(this.adsBlend, adsTarget, Math.min(1, dt * (15 / weight)));
 
-      this.recoilOffsetZ = THREE.MathUtils.lerp(this.recoilOffsetZ, 0, Math.min(1, dt * 15));
-      this.recoilRotX = THREE.MathUtils.lerp(this.recoilRotX, 0, Math.min(1, dt * 13));
+      // Mouse-look rotational lag sway (iconic Destiny heavy gun feel!)
+      const swayScale = (1 - this.adsBlend * 0.72) * weight;
+      this.swayX = THREE.MathUtils.lerp(
+        this.swayX,
+        THREE.MathUtils.clamp(-player.lastLookDeltaX * 1.5 * swayScale, -0.09, 0.09),
+        Math.min(1, dt * 11)
+      );
+      this.swayY = THREE.MathUtils.lerp(
+        this.swayY,
+        THREE.MathUtils.clamp(player.lastLookDeltaY * 1.3 * swayScale, -0.07, 0.07),
+        Math.min(1, dt * 11)
+      );
 
+      // Jump / Fall / Heavy Landing vertical weapon spring inertia!
+      if (player.landingImpulse > 0) {
+        this.airDropVel -= player.landingImpulse * 1.35 * weight;
+      }
+      const airTarget = player.isGrounded ? 0 : THREE.MathUtils.clamp(-player.velocity.y * 0.006, -0.06, 0.05);
+      this.airDropVel += (140 * (airTarget - this.airDropPos) - 15 * this.airDropVel) * dt;
+      this.airDropPos += this.airDropVel * dt;
+
+      // 2nd-Order Spring Recoil Recovery (snappy kick + weighty settle!)
+      const rStiff = 165 / weight;
+      const rDamp = 18;
+      this.recoilVelZ += (-rStiff * this.recoilPosZ - rDamp * this.recoilVelZ) * dt;
+      this.recoilPosZ += this.recoilVelZ * dt;
+      this.recoilPitchVel += (-rStiff * this.recoilPitch - rDamp * this.recoilPitchVel) * dt;
+      this.recoilPitch += this.recoilPitchVel * dt;
+
+      const hipX = this.currentId === 'knife' ? 0.33 : 0.29;
+      const hipY = -0.25;
+      const hipZ = -0.49;
+      const adsX = 0.0;
+      const adsY = this.currentId === 'frosting' ? -0.185 : -0.172;
+      const adsZ = -0.35;
+
+      const baseX = THREE.MathUtils.lerp(hipX, adsX, this.adsBlend);
+      const baseY = THREE.MathUtils.lerp(hipY, adsY, this.adsBlend);
+      const baseZ = THREE.MathUtils.lerp(hipZ, adsZ, this.adsBlend);
+
+      const bobAmp = (1 - this.adsBlend * 0.82) * (player.isSprinting ? 1.55 : 1.0);
+      const bobX = Math.cos(this.bobTimer * 0.5) * 0.02 * bobAmp;
+      const bobY = Math.abs(Math.sin(this.bobTimer)) * 0.022 * bobAmp;
+
+      // Multi-stage weighted reload choreography (tilt -> dip & swap -> crisp snap-back)
       let reloadDipY = 0;
-      let reloadTilt = 0;
+      let reloadTiltX = 0;
+      let reloadTiltZ = 0;
       if (this.isReloading) {
-        reloadDipY = -0.18;
-        reloadTilt = -0.65;
+        const progress = 1 - this.reloadTimer / Math.max(0.1, this.reloadDuration);
+        const curve = Math.sin(progress * Math.PI);
+        reloadDipY = -0.19 * curve;
+        reloadTiltX = -0.58 * curve;
+        reloadTiltZ = 0.42 * curve;
       }
 
+      // 3-Hit Directional Chef Knife Combo Arc!
       let slashX = 0;
+      let slashY = 0;
       let slashRotZ = 0;
       let slashRotY = 0;
+      let slashRotX = 0;
       if (this.swingAnim > 0) {
-        this.swingAnim = Math.max(0, this.swingAnim - dt * 4.5);
+        this.swingAnim = Math.max(0, this.swingAnim - dt * 4.8);
         const s = Math.sin(this.swingAnim * Math.PI);
-        const dirSign = this.swingCombo % 2 === 0 ? 1 : -1;
-        slashX = -s * 0.36 * dirSign;
-        slashRotZ = s * 1.25 * dirSign;
-        slashRotY = s * 0.85 * dirSign;
+        const comboStep = this.swingCombo % 3;
+        if (comboStep === 0) {
+          slashX = -s * 0.42;
+          slashRotZ = s * 1.35;
+          slashRotY = s * 0.95;
+        } else if (comboStep === 1) {
+          slashX = s * 0.25 - 0.15 * s;
+          slashRotZ = -s * 1.2;
+          slashRotY = -s * 0.8;
+        } else {
+          // Heavy Overhead Cleaver Finisher!
+          slashY = -s * 0.22;
+          slashRotX = -s * 1.45;
+        }
       }
 
-      const sprintRotY = player.isSprinting && !this.isAds ? 0.34 : 0;
-      const sprintRotX = player.isSprinting && !this.isAds ? -0.18 : 0;
+      // Flour Shotgun Rolling-Pin Foregrip Pump-Action Rack!
+      if (this.pumpAnim > 0 && this.shotgunPump) {
+        this.pumpAnim = Math.max(0, this.pumpAnim - dt * 3.8);
+        const p = Math.sin(this.pumpAnim * Math.PI);
+        this.shotgunPump.position.z = -0.37 + p * 0.14;
+      }
 
-      vm.position.x = THREE.MathUtils.lerp(vm.position.x, baseX + bobX + slashX, Math.min(1, dt * 16));
-      vm.position.y = THREE.MathUtils.lerp(vm.position.y, baseY - bobY + reloadDipY, Math.min(1, dt * 16));
-      vm.position.z = THREE.MathUtils.lerp(vm.position.z, baseZ + this.recoilOffsetZ, Math.min(1, dt * 18));
+      // Destiny Tactical Slide Cant (28-degree angled badass gun tilt during slide!)
+      const slideCantZ = player.isSliding ? 0.46 : 0;
+      const slideOffsetX = player.isSliding ? -0.05 : 0;
+      const sprintRotY = player.isSprinting && !this.isAds && !player.isSliding ? 0.38 : 0;
+      const sprintRotX = player.isSprinting && !this.isAds && !player.isSliding ? -0.22 : 0;
+      const sprintRotZ = player.isSprinting && !this.isAds && !player.isSliding ? 0.14 : 0;
 
-      vm.rotation.x = THREE.MathUtils.lerp(
-        vm.rotation.x,
-        (this.currentId === 'knife' ? 0.18 : 0) + this.recoilRotX + sprintRotX + reloadTilt,
-        Math.min(1, dt * 16)
-      );
-      vm.rotation.y = THREE.MathUtils.lerp(
-        vm.rotation.y,
-        (this.currentId === 'knife' ? -0.22 : 0) + sprintRotY + slashRotY,
-        Math.min(1, dt * 16)
-      );
-      vm.rotation.z = THREE.MathUtils.lerp(
-        vm.rotation.z,
-        (this.currentId === 'knife' ? 0.12 : 0) + slashRotZ,
-        Math.min(1, dt * 16)
-      );
+      vm.position.x = baseX + bobX + this.swayX + slashX + slideOffsetX;
+      vm.position.y = baseY - bobY + this.swayY + this.airDropPos + reloadDipY + slashY;
+      vm.position.z = baseZ + this.recoilPosZ;
 
-      // Update Knife glow pulse during Super Overdrive
+      vm.rotation.x =
+        (this.currentId === 'knife' ? 0.18 : 0) + this.recoilPitch + sprintRotX + reloadTiltX + slashRotX;
+      vm.rotation.y =
+        (this.currentId === 'knife' ? -0.22 : 0) + sprintRotY + slashRotY - this.swayX * 2.2;
+      vm.rotation.z =
+        (this.currentId === 'knife' ? 0.12 : 0) + sprintRotZ + slideCantZ + reloadTiltZ + slashRotZ;
+
       if (this.currentId === 'knife') {
         const edge = this.diegeticBars.get('knife');
         if (edge) {
@@ -569,16 +651,17 @@ export class WeaponSystem {
       this.updateDiegeticGauge(spec.id);
     }
 
-    // Audio & Viewmodel animation
+    // Audio & Tactile Destiny Weapon Impulse
     if (spec.id === 'knife') {
       this.swingAnim = 1.0;
       this.swingCombo++;
       this.audio.playKnifeSlash(isHeavyMelee);
+      this.spawnSlashArc(player, isHeavyMelee);
       if (isHeavyMelee) {
-        // Destiny Sword Dash-Lunge!
         const fwd = player.getForward();
-        player.velocity.x += fwd.x * 8.5;
-        player.velocity.z += fwd.z * 8.5;
+        player.velocity.x += fwd.x * 11.2;
+        player.velocity.z += fwd.z * 11.2;
+        player.velocity.y = Math.max(player.velocity.y, 2.2);
       }
     } else if (spec.id === 'frosting') {
       this.audio.playFrostingShot();
@@ -586,15 +669,19 @@ export class WeaponSystem {
       this.audio.playTorchBurst();
     } else if (spec.id === 'shotgun') {
       this.audio.playShotgunBlast();
+      this.pumpAnim = 1.0;
     }
 
-    this.recoilOffsetZ = spec.id === 'shotgun' ? 0.14 : spec.isMelee ? 0.06 : 0.055;
-    this.recoilRotX = spec.id === 'shotgun' ? 0.34 : spec.isMelee ? -0.18 : 0.1;
+    // 2nd-Order Spring Recoil Velocity Impulses (massive shotgun kick vs crisp rifle kick)
+    this.recoilVelZ += spec.id === 'shotgun' ? 2.65 : spec.isMelee ? 0.8 : 1.05;
+    this.recoilPitchVel += spec.id === 'shotgun' ? 6.2 : spec.isMelee ? -2.2 : 1.95;
+    this.crosshairBloom = Math.min(1.0, this.crosshairBloom + (spec.id === 'shotgun' ? 0.85 : 0.24));
 
     player.addRecoil(
-      spec.recoilPitch * (this.isAds ? 0.65 : 1),
+      spec.recoilPitch * (this.isAds ? 0.62 : 1.0),
       (Math.random() - 0.5) * spec.recoilYaw,
-      spec.id === 'shotgun' ? 0.14 : 0.04
+      spec.id === 'shotgun' ? 0.18 : 0.045,
+      spec.id === 'shotgun' ? 3.2 : spec.id === 'frosting' ? 0.55 : 0.25
     );
 
     if (!spec.isMelee) {
@@ -621,6 +708,38 @@ export class WeaponSystem {
     if (!spec.isMelee && this.ammo[spec.id] <= 0 && !infinite) {
       this.startReload();
     }
+  }
+
+  private spawnSlashArc(player: PlayerController, heavy: boolean): void {
+    const geom = new THREE.RingGeometry(0.45, heavy ? 1.15 : 0.82, 18, 1, -Math.PI * 0.38, Math.PI * 0.76);
+    const mat = new THREE.MeshBasicMaterial({
+      color: heavy ? 0xffae2b : 0x2cf4e6,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const arc = new THREE.Mesh(geom, mat);
+    const pos = player.getEyePosition().addScaledVector(player.getForward(), 1.15);
+    arc.position.copy(pos);
+    arc.quaternion.copy(this.camera.quaternion);
+    arc.rotateX(Math.PI * 0.42);
+    arc.rotateZ((this.swingCombo % 2 === 0 ? 1 : -1) * 0.35);
+    this.scene.add(arc);
+
+    const start = performance.now();
+    const anim = () => {
+      const t = (performance.now() - start) / 170;
+      if (t >= 1) {
+        this.scene.remove(arc);
+        geom.dispose();
+        mat.dispose();
+        return;
+      }
+      arc.scale.setScalar(1 + t * (heavy ? 1.45 : 0.85));
+      mat.opacity = (1 - t) * 0.85;
+      requestAnimationFrame(anim);
+    };
+    requestAnimationFrame(anim);
   }
 
   private spawnDoughShockwave(pos: THREE.Vector3): void {

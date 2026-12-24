@@ -182,6 +182,7 @@ export class Game {
       },
       onSubtitle: (s, t, d) => this.hud.showSubtitle(s, t, d),
       onComicPopup: (text, pos, color) => this.hud.spawnComicPopup(text, pos, this.camera, color),
+      onDamageNumber: (amt, crit, pos) => this.hud.spawnDamageNumber(amt, crit, pos, this.camera),
       onHitConfirm: (crit, kill) => {
         this.hud.showHitmarker(crit, kill);
         if (crit || kill) this.hitstopTimer = 0.025;
@@ -760,6 +761,14 @@ export class Game {
         grenadeReady: this.player.grenadeCooldown <= 0,
       });
 
+      // Check if Destiny reticle is aimed directly at an enemy (red target lock dot!)
+      let onTarget = false;
+      if (this.mode === 'ship') {
+        this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
+        this.raycaster.far = 48;
+        onTarget = this.raycaster.intersectObjects(this.enemies.getRaycastTargets(), false).length > 0;
+      }
+
       // Update HUD
       const spec = this.weapons.getCurrentSpec();
       const boss = this.mode === 'ship' ? this.enemies.getBoss() : null;
@@ -774,6 +783,8 @@ export class Game {
         ammo: spec ? this.weapons.ammo[spec.id] : 0,
         isReloading: this.weapons.isReloading,
         isAds: this.weapons.isAds,
+        crosshairBloom: this.weapons.crosshairBloom,
+        onTarget,
         unlockedWeapons: this.weapons.unlocked,
         bossHpRatio: boss ? boss.hp / boss.maxHp : null,
         bossPhase: boss ? boss.bossPhase : 1,
