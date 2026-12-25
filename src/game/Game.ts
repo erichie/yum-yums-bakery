@@ -704,6 +704,24 @@ export class Game {
         this.physicsAccum -= fixedStep;
       }
 
+      // Check if reticle is over an enemy (or Bakery interactive cake/brûlée target!)
+      // Powers both the red reticle target-lock AND the mobile drag-to-stick Auto-Fire!
+      let onTarget = false;
+      if (this.mode === 'ship') {
+        this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
+        this.raycaster.far = 48;
+        onTarget = this.raycaster.intersectObjects(this.enemies.getRaycastTargets(), false).length > 0;
+      } else if (this.mode === 'bakery') {
+        this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
+        this.raycaster.far = 16;
+        if (this.bakery.stage === 'cake_frost') {
+          onTarget = this.raycaster.intersectObject(this.bakery.cakeMesh, true).length > 0;
+        } else if (this.bakery.stage === 'brulee_torch') {
+          onTarget = this.raycaster.intersectObjects(this.bakery.bruleeMeshes, false).length > 0;
+        }
+      }
+      this.input.autoFireTrigger = this.input.autoFireArmed && onTarget;
+
       // Weapons
       this.weapons.update(dt, this.input, this.player, !frozen);
 
@@ -761,15 +779,7 @@ export class Game {
         grenadeReady: this.player.grenadeCooldown <= 0,
       });
 
-      // Check if Destiny reticle is aimed directly at an enemy (red target lock dot!)
-      let onTarget = false;
-      if (this.mode === 'ship') {
-        this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
-        this.raycaster.far = 48;
-        onTarget = this.raycaster.intersectObjects(this.enemies.getRaycastTargets(), false).length > 0;
-      }
-
-      // Update HUD
+      // Update HUD (reuses onTarget computed right before weapons update!)
       const spec = this.weapons.getCurrentSpec();
       const boss = this.mode === 'ship' ? this.enemies.getBoss() : null;
       this.hud.update(dt, this.camera, {

@@ -211,12 +211,15 @@ export class PlayerController {
       this.superCharge = Math.min(100, this.superCharge + dt * 1.45);
     }
 
-    // Look input
+    // Look input (Mouse + True Dual-Stick Right Aim Stick rate with smooth precision curve!)
     const look = input.consumeLook();
     const adsSens = isAds ? 0.58 : 1.0;
     if (!frozen && input.isGameplayActive()) {
-      this.lastLookDeltaX = look.dx * adsSens;
-      this.lastLookDeltaY = look.dy * adsSens;
+      const stickCurve = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 1.48);
+      const stickYaw = stickCurve(input.virtualLookX) * 2.85 * dt;
+      const stickPitch = stickCurve(input.virtualLookY) * 2.05 * dt;
+      this.lastLookDeltaX = (look.dx + stickYaw) * adsSens;
+      this.lastLookDeltaY = (look.dy + stickPitch) * adsSens;
       this.yaw -= this.lastLookDeltaX;
       this.pitch -= this.lastLookDeltaY;
     } else {
@@ -248,8 +251,9 @@ export class PlayerController {
     const forwardInput = axes.forward;
     const rightInput = axes.right;
     const wantSprint = input.isDown('ShiftLeft') || input.isDown('ShiftRight') || input.virtualSprint;
-    const wantCrouch = input.isDown('ControlLeft') || input.isDown('KeyC');
+    const wantCrouch = input.isDown('ControlLeft') || input.isDown('KeyC') || input.virtualCrouchToggled;
     const crouchJustPressed = input.wasPressed('ControlLeft') || input.wasPressed('KeyC');
+    const mobileSlidePressed = input.wasPressed('MobileSlide');
 
     const forwardXZ = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const rightXZ = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
@@ -260,14 +264,15 @@ export class PlayerController {
 
     const superMult = this.superActiveTimer > 0 ? 1.24 : 1.0;
 
-    // Explosive Destiny Crouch-Slide!
-    if (
-      crouchJustPressed &&
+    // Explosive Destiny Crouch-Slide! (Desktop: sprint+crouch; Mobile: dedicated SLIDE button works anytime!)
+    const canSlide =
       this.isGrounded &&
       this.slideCooldown <= 0 &&
-      (this.isSprinting || Math.hypot(this.velocity.x, this.velocity.z) > 6.8) &&
-      !this.isSliding
-    ) {
+      !this.isSliding &&
+      (mobileSlidePressed || (crouchJustPressed && (this.isSprinting || Math.hypot(this.velocity.x, this.velocity.z) > 6.8)));
+
+    if (canSlide) {
+      input.virtualCrouchToggled = false;
       this.isSliding = true;
       this.slideTimer = 0.66;
       this.slideCooldown = 0.9;

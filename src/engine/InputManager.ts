@@ -13,7 +13,12 @@ export class InputManager {
 
   public virtualMoveX = 0; // -1..1 (right)
   public virtualMoveY = 0; // -1..1 (forward)
+  public virtualLookX = 0; // -1..1 (right stick yaw rate)
+  public virtualLookY = 0; // -1..1 (right stick pitch rate)
   public virtualSprint = false;
+  public virtualCrouchToggled = false;
+  public autoFireArmed = false; // true when player dragged FIRE into the right aim stick
+  public autoFireTrigger = false; // true when autoFireArmed AND reticle is over a valid target
   private virtualButtons = new Set<string>();
   private virtualJustPressed = new Set<string>();
 
@@ -111,6 +116,10 @@ export class InputManager {
       this.virtualButtons.clear();
       this.virtualMoveX = 0;
       this.virtualMoveY = 0;
+      this.virtualLookX = 0;
+      this.virtualLookY = 0;
+      this.autoFireArmed = false;
+      this.autoFireTrigger = false;
       this.lastFallbackMouse = null;
     });
 
@@ -200,13 +209,14 @@ export class InputManager {
   }
 
   public isMouseDown(button: number): boolean {
-    if (button === 0 && this.virtualButtons.has('Fire')) return true;
+    if (button === 0 && (this.virtualButtons.has('Fire') || this.autoFireTrigger)) return true;
     if (button === 2 && this.virtualButtons.has('Ads')) return true;
     return this.mouseButtons.has(button);
   }
 
   public wasMousePressed(button: number): boolean {
-    if (button === 0 && this.virtualJustPressed.has('Fire')) return true;
+    if (button === 0 && (this.virtualJustPressed.has('Fire') || this.autoFireTrigger)) return true;
+    if (button === 2 && this.virtualButtons.has('Ads') && this.virtualJustPressed.has('Ads')) return true;
     if (button === 2 && this.virtualJustPressed.has('Ads')) return true;
     return this.mouseJustPressed.has(button);
   }
