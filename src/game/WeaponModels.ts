@@ -1,14 +1,82 @@
 import * as THREE from 'three';
-import { createStylizedMaterial, addInkOutline } from '../engine/SpiderVerseShader';
+import { createStylizedMaterial } from '../engine/SpiderVerseShader';
+
+// ============================================================================
+// Shared Articulated Hand & Weapon Rig Contracts (§2 of SPEC.md)
+// ============================================================================
+
+export interface FingerJointAngles {
+  /** Inward curl around local X axis (radians, positive = curls toward palm, 0 = straight) */
+  mcpCurl: number;
+  pipCurl: number;
+  dipCurl: number;
+  /** Lateral finger spread around local Z/Y (radians, positive = away from middle finger / splay) */
+  splay: number;
+}
+
+export interface ThumbPose {
+  /** Carpometacarpal pitch (forward/across palm) & opposition yaw/roll */
+  cmcPitch: number;
+  cmcOppose: number;
+  mcpCurl: number;
+  ipCurl: number;
+}
+
+export interface HandPose {
+  /** Position of hand root (wrist center) in weapon-rig local space */
+  pos: [number, number, number];
+  /** Euler XYZ rotation of hand root in weapon-rig local space */
+  rot: [number, number, number];
+  /** [index, middle, ring, pinky] */
+  fingers: [FingerJointAngles, FingerJointAngles, FingerJointAngles, FingerJointAngles];
+  thumb: ThumbPose;
+  /** Optional wrist flexion (pitch) & radial/ulnar deviation (yaw) */
+  wristPitch?: number;
+  wristYaw?: number;
+  visible?: boolean;
+}
+
+export interface FingerRig {
+  mcp: THREE.Group;
+  pip: THREE.Group;
+  dip: THREE.Group;
+}
+
+export interface ThumbRig {
+  /** Static anatomical opposition mount (holds ~48° opposition plane; never overwritten by applyHandPose) */
+  base: THREE.Group;
+  cmc: THREE.Group;
+  mcp: THREE.Group;
+  ip: THREE.Group;
+}
+
+export interface ChefHandRig {
+  side: 'left' | 'right';
+  root: THREE.Group;
+  /** Child of root, angled downward/outward (-Y, +s*X) so forearm & sleeve stay clear of near-plane */
+  forearmPivot: THREE.Group;
+  /** Sibling of forearmPivot under root; wristPitch/wristYaw bend ONLY the hand without twisting the sleeve */
+  wristPivot: THREE.Group;
+  palm: THREE.Group;
+  thumb: ThumbRig;
+  /** [index, middle, ring, pinky] — children of wristPivot */
+  fingers: [FingerRig, FingerRig, FingerRig, FingerRig];
+}
 
 export interface WeaponRigParts {
   leftHand: THREE.Group;
   rightHand: THREE.Group;
+  leftHandRig?: ChefHandRig;
+  rightHandRig?: ChefHandRig;
+  bladePivot?: THREE.Group;
   magazine?: THREE.Object3D;
   bagBody?: THREE.Object3D;
   flourMound?: THREE.Object3D;
+  flourPour?: THREE.Object3D;
   bolt?: THREE.Object3D;
   pump?: THREE.Object3D;
+  trigger?: THREE.Object3D;
+  safetyLatch?: THREE.Object3D;
   hopperLid?: THREE.Object3D;
   crank?: THREE.Object3D;
   agitator?: THREE.Object3D;
@@ -17,6 +85,7 @@ export interface WeaponRigParts {
   needle?: THREE.Object3D;
   flame?: THREE.Group;
   shellPips?: THREE.Mesh[];
+  defaultPoses?: { right: HandPose; left: HandPose };
 }
 
 export interface WeaponRig {
@@ -25,78 +94,152 @@ export interface WeaponRig {
   parts: WeaponRigParts;
 }
 
+// ============================================================================
+// Material, Geometry & Balanced Spider-Verse Ink Outline Helpers
+// ============================================================================
+
 /**
  * Clean, bright Earth-item material helper:
- * Keeps low-to-moderate metalness so silver steel, white cloth, wood, plastic,
- * and painted red labels stay bright, natural, and instantly recognizable
- * even inside dark blue/violet alien spaceship corridors!
+ * Keeps low-to-moderate metalness and capped envMapIntensity (<= 0.34, or <= 0.38 for
+ * polished steel/brass) so alien ship neon reflections never tint skin, cloth, or wood.
  */
 function earthMat(opts: {
   color: THREE.ColorRepresentation;
   roughness?: number;
   metalness?: number;
   map?: THREE.Texture | null;
+  bumpMap?: THREE.Texture | null;
+  bumpScale?: number;
   transparent?: boolean;
   opacity?: number;
   side?: THREE.Side;
   emissive?: THREE.ColorRepresentation;
   emissiveIntensity?: number;
+  envMapIntensity?: number;
+  depthWrite?: boolean;
+  rimStrength?: number;
+  halftoneStrength?: number;
 }): THREE.MeshStandardMaterial {
   const m = createStylizedMaterial({
     color: opts.color,
     roughness: opts.roughness ?? 0.48,
     metalness: opts.metalness ?? 0.12,
     map: opts.map ?? null,
+    bumpMap: opts.bumpMap ?? null,
+    bumpScale: opts.bumpScale ?? 0.02,
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1.0,
     side: opts.side ?? THREE.FrontSide,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 0.0,
     rimColor: 0xfff4e0,
-    rimStrength: 0.16,
-    halftoneStrength: 0.14,
+    rimStrength: opts.rimStrength ?? 0.15,
+    halftoneStrength: opts.halftoneStrength ?? 0.14,
   });
-  m.envMapIntensity = 0.22; // Prevent neon ship walls from tinting Earth items blue/purple!
+  m.envMapIntensity = Math.min(0.38, opts.envMapIntensity ?? 0.24);
+  if (opts.depthWrite !== undefined) {
+    m.depthWrite = opts.depthWrite;
+  }
   return m;
 }
 
-// --- Clean, High-Contrast Everyday Earth Kitchen Textures ---
+/**
+ * Balanced inverted-hull comic ink outline computed from geometry bounding box
+ * so thin or elongated meshes (palm, knife blade, knife handle, bag) expand
+ * uniformly in meters without tip spikes or Z-fighting.
+ */
+function addBalancedInkOutline(
+  mesh: THREE.Mesh,
+  padMeters = 0.002,
+  color: THREE.ColorRepresentation = 0x090714
+): THREE.Mesh {
+  const geo = mesh.geometry;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const bb = geo.boundingBox!;
+  const sx = Math.max(0.004, bb.max.x - bb.min.x);
+  const sy = Math.max(0.004, bb.max.y - bb.min.y);
+  const sz = Math.max(0.004, bb.max.z - bb.min.z);
+
+  const outlineMat = new THREE.MeshBasicMaterial({
+    color,
+    side: THREE.BackSide,
+  });
+  const outline = new THREE.Mesh(geo, outlineMat);
+  outline.scale.set(1 + (padMeters * 2) / sx, 1 + (padMeters * 2) / sy, 1 + (padMeters * 2) / sz);
+  outline.raycast = () => {};
+  mesh.add(outline);
+  return outline;
+}
+
+/**
+ * Centers any LatheGeometry along its Y axis around (0, 0, 0) before positioning/outlining.
+ */
+function makeCenteredLathe(
+  points: [number, number][],
+  radialSegments = 16
+): { geo: THREE.LatheGeometry; height: number } {
+  const vecs = points.map(([r, y]) => new THREE.Vector2(r, y));
+  const geo = new THREE.LatheGeometry(vecs, radialSegments);
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [, y] of points) {
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const height = maxY - minY;
+  geo.translate(0, -(minY + maxY) * 0.5, 0);
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  return { geo, height };
+}
+
+// ============================================================================
+// Crisp Procedural Earth Kitchen & Bakery CanvasTextures
+// ============================================================================
 
 function makeSifterLabelTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 256;
   const ctx = c.getContext('2d')!;
-  // Bright clean brushed Earth stainless steel
   const g = ctx.createLinearGradient(0, 0, 512, 0);
-  g.addColorStop(0, '#dde4ec');
-  g.addColorStop(0.3, '#f6f9fc');
-  g.addColorStop(0.6, '#cfd8e2');
-  g.addColorStop(1, '#e8eef5');
+  g.addColorStop(0, '#d8e0e9');
+  g.addColorStop(0.28, '#f5f8fc');
+  g.addColorStop(0.55, '#c7d1dc');
+  g.addColorStop(0.8, '#eef3f8');
+  g.addColorStop(1, '#d8e0e9');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Clean crisp measurement lines & "FLOUR" stamp repeated around cup
-  ctx.strokeStyle = '#2d3748';
-  ctx.lineWidth = 4;
-  for (const y of [82, 142, 202]) {
+  // Subtle horizontal brushed-steel micro-lines
+  ctx.strokeStyle = 'rgba(110, 125, 145, 0.16)';
+  ctx.lineWidth = 1;
+  for (let y = 4; y < 256; y += 5) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(512, y);
     ctx.stroke();
   }
-  ctx.fillStyle = '#1f2937';
-  ctx.font = 'bold 24px sans-serif';
+
+  // Embossed measurement lines & "FLOUR / 1-2-3 CUP" stamp
+  ctx.strokeStyle = '#2d3748';
+  ctx.lineWidth = 3.5;
+  for (const y of [84, 142, 200]) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
   ctx.textAlign = 'center';
   for (const x of [128, 384]) {
     ctx.fillStyle = '#c53030';
     ctx.font = 'bold 34px Georgia, serif';
     ctx.fillText('FLOUR', x, 54);
     ctx.fillStyle = '#1f2937';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('3 CUP', x, 75);
-    ctx.fillText('2 CUP', x, 135);
-    ctx.fillText('1 CUP', x, 195);
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillText('3 CUP', x, 76);
+    ctx.fillText('2 CUP', x, 134);
+    ctx.fillText('1 CUP', x, 192);
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -107,29 +250,28 @@ function makeSifterLabelTexture(): THREE.CanvasTexture {
 
 function makeButaneCanTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
+  c.width = 1024;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
-  // Classic bright red & cream kitchen torch bottle
-  ctx.fillStyle = '#d6362c';
-  ctx.fillRect(0, 0, 512, 256);
-  ctx.fillStyle = '#fff5e0';
-  ctx.fillRect(0, 58, 512, 138);
+  ctx.fillStyle = '#d1342a';
+  ctx.fillRect(0, 0, 1024, 512);
+  ctx.fillStyle = '#faf0d7';
+  ctx.fillRect(0, 104, 1024, 304);
   ctx.fillStyle = '#1e1b26';
-  ctx.fillRect(0, 52, 512, 6);
-  ctx.fillRect(0, 196, 512, 6);
+  ctx.fillRect(0, 92, 1024, 12);
+  ctx.fillRect(0, 408, 1024, 12);
 
-  for (const cx of [128, 384]) {
+  for (const cx of [256, 768]) {
     ctx.fillStyle = '#1e1b26';
-    ctx.font = 'bold 28px sans-serif';
+    ctx.font = 'bold 46px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('KITCHEN', cx, 102);
-    ctx.fillStyle = '#d6362c';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.fillText('TORCH', cx, 148);
-    ctx.fillStyle = '#474054';
-    ctx.font = 'bold 18px monospace';
-    ctx.fillText('BUTANE FUEL', cx, 180);
+    ctx.fillText('KITCHEN', cx, 186);
+    ctx.fillStyle = '#d1342a';
+    ctx.font = 'bold 74px sans-serif';
+    ctx.fillText('TORCH', cx, 272);
+    ctx.fillStyle = '#3d3749';
+    ctx.font = 'bold 30px monospace';
+    ctx.fillText('BUTANE FUEL', cx, 342);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
@@ -144,16 +286,67 @@ function makeFlourSackTexture(): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#f5e8cc';
   ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = '#d1343e';
-  ctx.fillRect(0, 20, 256, 30);
-  ctx.fillRect(0, 206, 256, 22);
+  ctx.fillStyle = '#cf323c';
+  ctx.fillRect(0, 22, 256, 26);
+  ctx.fillRect(0, 208, 256, 22);
+  ctx.strokeStyle = '#3b2e2a';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(10, 56, 236, 142);
   ctx.fillStyle = '#241d29';
-  ctx.font = 'bold 30px Georgia, serif';
+  ctx.font = 'bold 25px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillText('ALL-PURPOSE', 128, 108);
-  ctx.fillStyle = '#d1343e';
-  ctx.font = 'bold 48px Georgia, serif';
-  ctx.fillText('FLOUR', 128, 162);
+  ctx.fillStyle = '#cf323c';
+  ctx.font = 'bold 46px Georgia, serif';
+  ctx.fillText('FLOUR', 128, 160);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makePakkawoodTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#2e221e';
+  ctx.fillRect(0, 0, 256, 256);
+  const tones = ['#3d2c26', '#241a17', '#4a352d', '#332520'];
+  for (let i = 0; i < 42; i++) {
+    ctx.strokeStyle = tones[i % tones.length];
+    ctx.lineWidth = 3 + (i % 4);
+    const x = (i * 11) % 256;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.bezierCurveTo(x + 9, 85, x - 9, 170, x, 256);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeDamascusBladeTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, 256, 256);
+  g.addColorStop(0, '#eef5fc');
+  g.addColorStop(0.5, '#c2d1e0');
+  g.addColorStop(1, '#e6f0f9');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = 'rgba(54, 76, 102, 0.24)';
+  ctx.lineWidth = 2.5;
+  for (let i = -24; i < 280; i += 13) {
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.bezierCurveTo(80, i + 11, 176, i - 11, 256, i);
+    ctx.stroke();
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -162,6 +355,8 @@ function makeFlourSackTexture(): THREE.CanvasTexture {
 let texSifter: THREE.CanvasTexture | null = null;
 let texButane: THREE.CanvasTexture | null = null;
 let texFlourSack: THREE.CanvasTexture | null = null;
+let texPakkawood: THREE.CanvasTexture | null = null;
+let texDamascus: THREE.CanvasTexture | null = null;
 
 function getSifterTex() {
   return (texSifter ??= makeSifterLabelTexture());
@@ -172,345 +367,1175 @@ function getButaneTex() {
 function getFlourSackTex() {
   return (texFlourSack ??= makeFlourSackTexture());
 }
+function getPakkawoodTex() {
+  return (texPakkawood ??= makePakkawoodTexture());
+}
+function getDamascusTex() {
+  return (texDamascus ??= makeDamascusBladeTexture());
+}
+
+// ============================================================================
+// R1 — Sculpted Anatomical Chef Hands & Forearms (§3 of SPEC.md)
+// ============================================================================
+
+const _tmpVec = new THREE.Vector3();
+const _tmpEuler = new THREE.Euler(0, 0, 0, 'XYZ');
+const _tmpQuat = new THREE.Quaternion();
+
+function createPhalanxMesh(
+  length: number,
+  baseRadius: number,
+  tipRadius: number,
+  skinMat: THREE.MeshStandardMaterial,
+  creaseMat: THREE.MeshStandardMaterial,
+  nailMat?: THREE.MeshStandardMaterial
+): THREE.Group {
+  const holder = new THREE.Group();
+
+  // Slightly tapered organic phalanx profile with soft palmar bulge & rounded caps
+  const midR = THREE.MathUtils.lerp(baseRadius, tipRadius, 0.48) * 0.96;
+  const { geo } = makeCenteredLathe(
+    [
+      [0.001, 0],
+      [baseRadius * 0.92, length * 0.08],
+      [baseRadius, length * 0.2],
+      [midR, length * 0.55],
+      [tipRadius * 0.98, length * 0.86],
+      [tipRadius * 0.65, length * 0.96],
+      [0.001, length],
+    ],
+    10
+  );
+  // Subtle dorsal-palmar flattening
+  const posAttr = geo.attributes.position;
+  for (let i = 0; i < posAttr.count; i++) {
+    posAttr.setZ(i, posAttr.getZ(i) * 0.9);
+  }
+  geo.computeVertexNormals();
+
+  const seg = new THREE.Mesh(geo, skinMat);
+  seg.rotation.x = -Math.PI / 2; // Extends along -Z
+  seg.position.set(0, 0, -length * 0.5);
+  holder.add(seg);
+
+  // Subtle skin-crease accent flush at joint line
+  const crease = new THREE.Mesh(
+    new THREE.TorusGeometry(baseRadius * 0.85, baseRadius * 0.055, 6, 10),
+    creaseMat
+  );
+  crease.position.set(0, 0, -0.0015);
+  holder.add(crease);
+
+  // Rounded trimmed fingernail on distal phalanges
+  if (nailMat) {
+    const nailGeo = new THREE.SphereGeometry(tipRadius * 0.84, 10, 8);
+    nailGeo.scale(0.88, 0.34, 1.38);
+    const nail = new THREE.Mesh(nailGeo, nailMat);
+    nail.position.set(0, tipRadius * 0.72, -length * 0.62);
+    holder.add(nail);
+  }
+
+  return holder;
+}
 
 /**
- * Clean Human Baker Hand + Crisp White Chef Coat Sleeve
+ * Builds a fully articulated anatomical chef hand + forearm + folded French cuff
+ * following the exact parenting & sign convention in SPEC.md §2.
  */
-export function createDetailedChefHand(side: 'left' | 'right'): THREE.Group {
-  const g = new THREE.Group();
+export function createArticulatedChefHand(side: 'left' | 'right'): ChefHandRig {
   const s = side === 'right' ? 1 : -1;
 
-  const jacketMat = earthMat({ color: 0xf5f2eb, roughness: 0.78, metalness: 0.0 });
-  const redTrimMat = earthMat({ color: 0xc92c3e, roughness: 0.5, metalness: 0.0 });
-  const skinMat = earthMat({ color: 0xe3a885, roughness: 0.6, metalness: 0.0 });
+  const skinMat = earthMat({
+    color: 0xe4a784,
+    roughness: 0.58,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
+    rimStrength: 0.1,
+    halftoneStrength: 0.08,
+  });
+  const creaseMat = earthMat({
+    color: 0xdda07e,
+    roughness: 0.62,
+    metalness: 0.0,
+    envMapIntensity: 0.16,
+    rimStrength: 0.1,
+    halftoneStrength: 0.08,
+  });
+  const knuckleMat = earthMat({
+    color: 0xd99674,
+    roughness: 0.6,
+    metalness: 0.0,
+    envMapIntensity: 0.16,
+    rimStrength: 0.1,
+    halftoneStrength: 0.08,
+  });
+  const nailMat = earthMat({
+    color: 0xf6dfd3,
+    roughness: 0.28,
+    metalness: 0.04,
+    envMapIntensity: 0.24,
+  });
+  const jacketMat = earthMat({
+    color: 0xf4f1ea,
+    roughness: 0.78,
+    metalness: 0.0,
+    envMapIntensity: 0.2,
+  });
+  const cuffTrimMat = earthMat({
+    color: 0xc92c3e,
+    roughness: 0.5,
+    metalness: 0.0,
+    envMapIntensity: 0.2,
+  });
+  const buttonMat = earthMat({
+    color: 0xfaf7ef,
+    roughness: 0.3,
+    metalness: 0.05,
+    envMapIntensity: 0.26,
+  });
 
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.062, 0.26, 14), jacketMat);
-  sleeve.rotation.x = Math.PI / 2;
-  sleeve.position.set(0, -0.01, 0.17);
-  addInkOutline(sleeve, 1.028);
-  g.add(sleeve);
+  const root = new THREE.Group();
 
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.053, 0.048, 14), jacketMat);
-  cuff.rotation.x = Math.PI / 2;
-  cuff.position.set(0, -0.01, 0.055);
-  const piping = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.006, 8, 16), redTrimMat);
-  piping.position.set(0, -0.01, 0.032);
-  g.add(cuff, piping);
+  // --- Forearm & Tailored Chef Coat Sleeve (angled downward/outward, bounded <= 0.22m behind wrist) ---
+  const forearmPivot = new THREE.Group();
+  forearmPivot.rotation.set(-0.34, s * 0.24, 0);
+  root.add(forearmPivot);
 
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.054, 0.088), skinMat);
-  palm.position.set(0, -0.012, -0.025);
-  addInkOutline(palm, 1.035);
-  g.add(palm);
+  // 1. Exposed lower wrist & forearm (z = 0.000 to +0.044)
+  const { geo: wristGeo } = makeCenteredLathe(
+    [
+      [0.001, 0.0],
+      [0.025, 0.004],
+      [0.0275, 0.02],
+      [0.0305, 0.042],
+      [0.001, 0.044],
+    ],
+    16
+  );
+  const wristMesh = new THREE.Mesh(wristGeo, skinMat);
+  wristMesh.rotation.x = Math.PI / 2;
+  wristMesh.scale.set(1.08, 1.0, 0.78); // slightly flattened dorsoventrally
+  wristMesh.position.set(0, -0.002, 0.021);
+  forearmPivot.add(wristMesh);
+
+  // 2. Folded Chef-Coat French Cuff (z = +0.033 to +0.083)
+  const { geo: cuffGeo } = makeCenteredLathe(
+    [
+      [0.033, 0.0],
+      [0.044, 0.005],
+      [0.046, 0.018],
+      [0.0435, 0.026], // subtle fabric crease groove
+      [0.0475, 0.034],
+      [0.0465, 0.046],
+      [0.036, 0.05],
+    ],
+    18
+  );
+  const cuffMesh = new THREE.Mesh(cuffGeo, jacketMat);
+  cuffMesh.rotation.x = Math.PI / 2;
+  cuffMesh.scale.set(1.06, 1.0, 0.84);
+  cuffMesh.position.set(0, -0.003, 0.058);
+  addBalancedInkOutline(cuffMesh, 0.0016);
+  forearmPivot.add(cuffMesh);
+
+  // Red chef piping around front cuff lip (z = +0.035)
+  const piping = new THREE.Mesh(new THREE.TorusGeometry(0.0435, 0.0042, 8, 18), cuffTrimMat);
+  piping.scale.set(1.06, 0.84, 1.0);
+  piping.position.set(0, -0.003, 0.035);
+  forearmPivot.add(piping);
+
+  // Two small convex chef buttons on outer (+s * X) cuff edge
+  for (const bz of [0.047, 0.066]) {
+    const btnGeo = new THREE.SphereGeometry(0.0055, 10, 8);
+    btnGeo.scale(0.45, 1.0, 1.0);
+    const btn = new THREE.Mesh(btnGeo, buttonMat);
+    btn.position.set(s * 0.047, -0.004, bz);
+    forearmPivot.add(btn);
+  }
+
+  // 3. Upper Forearm Cotton-Twill Sleeve (z = +0.078 to +0.180, well inside <= 0.22m for near-plane safety)
+  const { geo: sleeveGeo } = makeCenteredLathe(
+    [
+      [0.036, 0.0],
+      [0.044, 0.012],
+      [0.049, 0.044],
+      [0.054, 0.082],
+      [0.056, 0.098],
+      [0.001, 0.102],
+    ],
+    18
+  );
+  // Subtle longitudinal cloth fold modulation
+  const sPos = sleeveGeo.attributes.position;
+  for (let i = 0; i < sPos.count; i++) {
+    const vx = sPos.getX(i);
+    const vz = sPos.getZ(i);
+    const theta = Math.atan2(vz, vx);
+    const fold = 1 + Math.sin(theta * 3) * 0.045;
+    sPos.setX(i, vx * fold * 1.04);
+    sPos.setZ(i, vz * fold * 0.86);
+  }
+  sleeveGeo.computeVertexNormals();
+  sleeveGeo.computeBoundingBox();
+
+  const sleeveMesh = new THREE.Mesh(sleeveGeo, jacketMat);
+  sleeveMesh.rotation.x = Math.PI / 2;
+  sleeveMesh.position.set(0, -0.004, 0.128);
+  addBalancedInkOutline(sleeveMesh, 0.0018);
+  forearmPivot.add(sleeveMesh);
+
+  // --- Articulated Hand Assembly (child of root, independent of forearmPivot) ---
+  const wristPivot = new THREE.Group();
+  root.add(wristPivot);
+
+  // Sculpted Anatomical Palm centered around (0, 0, -0.038)
+  const palm = new THREE.Group();
+  palm.position.set(0, 0, -0.038);
+  wristPivot.add(palm);
+
+  const palmGeo = new THREE.SphereGeometry(0.036, 16, 12);
+  const pAttr = palmGeo.attributes.position;
+  for (let i = 0; i < pAttr.count; i++) {
+    const x = pAttr.getX(i);
+    const y = pAttr.getY(i);
+    const z = pAttr.getZ(i);
+    // tz = 0 at -Z (knuckles), tz = 1 at +Z (wrist heel)
+    const tz = THREE.MathUtils.clamp((z / 0.036 + 1) * 0.5, 0, 1);
+    const widthScale = THREE.MathUtils.lerp(1.06, 0.72, tz);
+    const thickScale = THREE.MathUtils.lerp(0.33, 0.42, tz);
+    const nx = x * widthScale;
+    // Slight convex dorsal arch across metacarpals & gently cupped palmar hollow
+    const arch = (1 - Math.min(1, (nx / 0.038) ** 2)) * 0.0032;
+    const ny = y * thickScale + arch;
+    const nz = z * 1.18;
+    pAttr.setXYZ(i, nx, ny, nz);
+  }
+  palmGeo.computeVertexNormals();
+  palmGeo.computeBoundingBox();
+
+  const palmMesh = new THREE.Mesh(palmGeo, skinMat);
+  addBalancedInkOutline(palmMesh, 0.0018);
+  palm.add(palmMesh);
+
+  // Thenar Eminence (meaty radial thumb pad on palmar -Y, -s*X side)
+  const thenarGeo = new THREE.SphereGeometry(0.0155, 12, 10);
+  thenarGeo.scale(0.92, 0.68, 1.38);
+  const thenar = new THREE.Mesh(thenarGeo, skinMat);
+  thenar.position.set(-s * 0.018, -0.007, 0.011);
+  thenar.rotation.y = s * 0.25;
+  palm.add(thenar);
+
+  // Hypothenar Pad (ulnar pinky-side heel pad on palmar -Y, +s*X side)
+  const hypoGeo = new THREE.SphereGeometry(0.0125, 10, 8);
+  hypoGeo.scale(0.78, 0.65, 1.52);
+  const hypo = new THREE.Mesh(hypoGeo, skinMat);
+  hypo.position.set(s * 0.021, -0.005, 0.012);
+  palm.add(hypo);
+
+  // 4 Dorsal MCP Knuckle Prominences along curved metacarpal arch
+  const mcpConfigs: { x: number; y: number; z: number; len: number; r: number }[] = [
+    { x: -s * 0.025, y: 0.001, z: -0.077, len: 0.075, r: 0.0085 }, // Index (0.90)
+    { x: -s * 0.008, y: 0.003, z: -0.081, len: 0.083, r: 0.0088 }, // Middle (1.00)
+    { x: s * 0.01, y: 0.001, z: -0.078, len: 0.077, r: 0.0082 }, // Ring (0.93)
+    { x: s * 0.026, y: -0.002, z: -0.071, len: 0.062, r: 0.0072 }, // Pinky (0.74)
+  ];
+
+  const fingersList: FingerRig[] = [];
+  for (const cfg of mcpConfigs) {
+    const knuck = new THREE.Mesh(new THREE.SphereGeometry(cfg.r * 0.96, 10, 8), knuckleMat);
+    knuck.scale.set(1.05, 0.78, 1.15);
+    knuck.position.set(cfg.x, cfg.y + 0.003, cfg.z + 0.039);
+    palm.add(knuck);
+
+    const proxLen = cfg.len * 0.48;
+    const midLen = cfg.len * 0.3;
+    const distLen = cfg.len * 0.22;
+
+    const mcp = new THREE.Group();
+    mcp.position.set(cfg.x, cfg.y, cfg.z);
+    mcp.add(createPhalanxMesh(proxLen, cfg.r, cfg.r * 0.9, skinMat, creaseMat));
+
+    const pip = new THREE.Group();
+    pip.position.set(0, 0, -proxLen);
+    pip.add(createPhalanxMesh(midLen, cfg.r * 0.88, cfg.r * 0.78, skinMat, creaseMat));
+    mcp.add(pip);
+
+    const dip = new THREE.Group();
+    dip.position.set(0, 0, -midLen);
+    dip.add(createPhalanxMesh(distLen, cfg.r * 0.76, cfg.r * 0.64, skinMat, creaseMat, nailMat));
+    pip.add(dip);
+
+    wristPivot.add(mcp);
+    fingersList.push({ mcp, pip, dip });
+  }
+
+  // Articulated Opposable Thumb (base holds static opposition plane; cmc/mcp/ip posed dynamically)
+  const thumbBase = new THREE.Group();
+  thumbBase.position.set(-s * 0.028, -0.008, -0.018);
+  thumbBase.rotation.set(0.12, s * 0.28, s * 0.65);
+  wristPivot.add(thumbBase);
+
+  const thumbCmc = new THREE.Group();
+  thumbBase.add(thumbCmc);
+  thumbCmc.add(createPhalanxMesh(0.034, 0.0108, 0.0096, skinMat, creaseMat));
+
+  const thumbMcp = new THREE.Group();
+  thumbMcp.position.set(0, 0, -0.033);
+  thumbCmc.add(thumbMcp);
+  thumbMcp.add(createPhalanxMesh(0.027, 0.0095, 0.0088, skinMat, creaseMat));
+
+  const thumbIp = new THREE.Group();
+  thumbIp.position.set(0, 0, -0.026);
+  thumbMcp.add(thumbIp);
+  thumbIp.add(createPhalanxMesh(0.023, 0.0087, 0.0074, skinMat, creaseMat, nailMat));
+
+  return {
+    side,
+    root,
+    forearmPivot,
+    wristPivot,
+    palm,
+    thumb: { base: thumbBase, cmc: thumbCmc, mcp: thumbMcp, ip: thumbIp },
+    fingers: fingersList as [FingerRig, FingerRig, FingerRig, FingerRig],
+  };
+}
+
+/**
+ * Preserved companion factory returning `rig.root` with `rig.root.userData.handRig = rig`.
+ */
+export function createDetailedChefHand(side: 'left' | 'right'): THREE.Group {
+  const rig = createArticulatedChefHand(side);
+  rig.root.userData.handRig = rig;
+  return rig.root;
+}
+
+/**
+ * Applies (or smoothly blends by `blend` in [0, 1]) an authored HandPose to a ChefHandRig.
+ * Never overwrites `thumb.base` static opposition plane.
+ */
+export function applyHandPose(handRig: ChefHandRig, pose: HandPose, blend = 1): void {
+  const b = THREE.MathUtils.clamp(blend, 0, 1);
+  const s = handRig.side === 'right' ? 1 : -1;
+
+  if (pose.visible !== undefined) {
+    handRig.root.visible = pose.visible;
+  }
+
+  _tmpVec.set(pose.pos[0], pose.pos[1], pose.pos[2]);
+  _tmpEuler.set(pose.rot[0], pose.rot[1], pose.rot[2], 'XYZ');
+  _tmpQuat.setFromEuler(_tmpEuler);
+
+  if (b >= 0.9999) {
+    handRig.root.position.copy(_tmpVec);
+    handRig.root.quaternion.copy(_tmpQuat);
+    handRig.wristPivot.rotation.set(pose.wristPitch ?? 0, pose.wristYaw ?? 0, 0);
+  } else {
+    handRig.root.position.lerp(_tmpVec, b);
+    handRig.root.quaternion.slerp(_tmpQuat, b);
+    handRig.wristPivot.rotation.x = THREE.MathUtils.lerp(
+      handRig.wristPivot.rotation.x,
+      pose.wristPitch ?? 0,
+      b
+    );
+    handRig.wristPivot.rotation.y = THREE.MathUtils.lerp(
+      handRig.wristPivot.rotation.y,
+      pose.wristYaw ?? 0,
+      b
+    );
+  }
 
   for (let i = 0; i < 4; i++) {
-    const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, 0.036, 4, 8), skinMat);
-    finger.position.set(-0.024 + i * 0.016, -0.02, -0.076);
-    finger.rotation.x = 0.65;
-    g.add(finger);
+    const f = pose.fingers[i];
+    const rig = handRig.fingers[i];
+    const tx = -f.mcpCurl;
+    const ty = -s * f.splay;
+    if (b >= 0.9999) {
+      rig.mcp.rotation.set(tx, ty, 0);
+      rig.pip.rotation.x = -f.pipCurl;
+      rig.dip.rotation.x = -f.dipCurl;
+    } else {
+      rig.mcp.rotation.x = THREE.MathUtils.lerp(rig.mcp.rotation.x, tx, b);
+      rig.mcp.rotation.y = THREE.MathUtils.lerp(rig.mcp.rotation.y, ty, b);
+      rig.mcp.rotation.z = 0;
+      rig.pip.rotation.x = THREE.MathUtils.lerp(rig.pip.rotation.x, -f.pipCurl, b);
+      rig.dip.rotation.x = THREE.MathUtils.lerp(rig.dip.rotation.x, -f.dipCurl, b);
+    }
   }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.038, 4, 8), skinMat);
-  thumb.position.set(-s * 0.04, 0.014, -0.038);
-  thumb.rotation.set(0.35, 0, s * 0.65);
-  g.add(thumb);
 
-  return g;
+  const t = pose.thumb;
+  const cmcX = -t.cmcPitch;
+  const cmcY = s * t.cmcOppose;
+  if (b >= 0.9999) {
+    handRig.thumb.cmc.rotation.set(cmcX, cmcY, 0);
+    handRig.thumb.mcp.rotation.x = -t.mcpCurl;
+    handRig.thumb.ip.rotation.x = -t.ipCurl;
+  } else {
+    handRig.thumb.cmc.rotation.x = THREE.MathUtils.lerp(handRig.thumb.cmc.rotation.x, cmcX, b);
+    handRig.thumb.cmc.rotation.y = THREE.MathUtils.lerp(handRig.thumb.cmc.rotation.y, cmcY, b);
+    handRig.thumb.cmc.rotation.z = 0;
+    handRig.thumb.mcp.rotation.x = THREE.MathUtils.lerp(handRig.thumb.mcp.rotation.x, -t.mcpCurl, b);
+    handRig.thumb.ip.rotation.x = THREE.MathUtils.lerp(handRig.thumb.ip.rotation.x, -t.ipCurl, b);
+  }
 }
+
+// ============================================================================
+// Helper for Building Ergonomic Gripped Finger Sets
+// ============================================================================
+
+function makeFingers(
+  index: [number, number, number, number],
+  middle: [number, number, number, number],
+  ring: [number, number, number, number],
+  pinky: [number, number, number, number]
+): [FingerJointAngles, FingerJointAngles, FingerJointAngles, FingerJointAngles] {
+  return [
+    { mcpCurl: index[0], pipCurl: index[1], dipCurl: index[2], splay: index[3] },
+    { mcpCurl: middle[0], pipCurl: middle[1], dipCurl: middle[2], splay: middle[3] },
+    { mcpCurl: ring[0], pipCurl: ring[1], dipCurl: ring[2], splay: ring[3] },
+    { mcpCurl: pinky[0], pipCurl: pinky[1], dipCurl: pinky[2], splay: pinky[3] },
+  ];
+}
+
+// ============================================================================
+// R2 — Four Realistic Earth Bakery Weapons + Subtle Alien Tech (< 8%)
+// ============================================================================
 
 export const WeaponModels = {
   // =========================================================================
-  // 1. BASIC EARTH CHEF'S KNIFE (+ 1 tiny duct-taped alien battery on handle!)
-  // Clean bright silver triangular kitchen blade + matte black riveted handle.
+  // 1. CHEF'S KNIFE (8-inch French/Gyuto Forged Chef's Knife)
+  // Grip Anchor (rig-local):
+  //   bladePivot at (0, -0.08, 0.05) — handle spans y ∈ [-0.155, -0.005], z ∈ [0.033, 0.067], x ∈ [-0.012, 0.012]
+  //   Right hand wraps handle at pos=(0.018, -0.082, 0.095), rot=(0.06, -0.14, -1.48)
   // =========================================================================
   createChefKnifeSword(): WeaponRig {
     const g = new THREE.Group();
 
-    const brightSteel = earthMat({ color: 0xecf2f8, metalness: 0.34, roughness: 0.24 });
-    const blackHandle = earthMat({ color: 0x2a2930, metalness: 0.05, roughness: 0.62 });
-    const silverRivet = earthMat({ color: 0xf4f7fa, metalness: 0.4, roughness: 0.22 });
-    const ductTape = earthMat({ color: 0x9aa4b0, metalness: 0.15, roughness: 0.55 });
+    const damascusBlade = earthMat({
+      color: 0xffffff,
+      map: getDamascusTex(),
+      metalness: 0.38,
+      roughness: 0.24,
+      envMapIntensity: 0.36,
+    });
+    const brightSteel = earthMat({
+      color: 0xecf2f8,
+      metalness: 0.38,
+      roughness: 0.18,
+      envMapIntensity: 0.38,
+    });
+    const pakkawood = earthMat({
+      color: 0xffffff,
+      map: getPakkawoodTex(),
+      metalness: 0.04,
+      roughness: 0.52,
+      envMapIntensity: 0.16,
+    });
+    const brassRivet = earthMat({
+      color: 0xe3b959,
+      metalness: 0.38,
+      roughness: 0.25,
+      envMapIntensity: 0.34,
+    });
+    const slateTech = earthMat({ color: 0x2d3652, metalness: 0.34, roughness: 0.36 });
 
-    // Classic Black Ergonomic Kitchen Knife Handle + 3 Bright Silver Rivets
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.175, 0.048), blackHandle);
-    handle.position.set(0, -0.1, 0.06);
-    addInkOutline(handle, 1.035);
-    g.add(handle);
+    // Local bladePivot centered around the right-hand grip center for clean reload flourishes
+    const bladePivot = new THREE.Group();
+    bladePivot.position.set(0, -0.08, 0.05);
+    g.add(bladePivot);
 
-    for (let i = 0; i < 3; i++) {
-      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.038, 10), silverRivet);
-      r.rotation.z = Math.PI / 2;
-      r.position.set(0, -0.145 + i * 0.045, 0.06);
-      g.add(r);
+    // 1. Contoured Pakkawood Full-Tang Handle (0.155m tall, centered at (0, 0, 0) in bladePivot)
+    // Shape X -> -Z after rotation.y = PI/2 (so +shapeX is belly/front -Z, 0 is flat spine +Z)
+    const handleShape = new THREE.Shape();
+    handleShape.moveTo(0, -0.077);
+    handleShape.lineTo(0.036, -0.077); // hooked pommel butt
+    handleShape.quadraticCurveTo(0.029, -0.045, 0.031, -0.005); // ergonomic palm swell
+    handleShape.quadraticCurveTo(0.033, 0.042, 0.027, 0.078); // finger guard curve
+    handleShape.lineTo(0, 0.078);
+    handleShape.quadraticCurveTo(-0.004, 0.0, 0, -0.077);
+
+    const handleGeo = new THREE.ExtrudeGeometry(handleShape, {
+      depth: 0.018,
+      bevelEnabled: true,
+      bevelThickness: 0.003,
+      bevelSize: 0.003,
+      bevelSegments: 2,
+    });
+    handleGeo.center();
+    const handle = new THREE.Mesh(handleGeo, pakkawood);
+    handle.rotation.y = Math.PI / 2;
+    addBalancedInkOutline(handle, 0.0018);
+    bladePivot.add(handle);
+
+    // Exposed Full-Tang Steel Spine & Belly Strip + 3 Flush Domed Brass Rivets
+    const tangCore = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.152, 0.032), brightSteel);
+    bladePivot.add(tangCore);
+
+    for (const ry of [-0.048, 0.0, 0.046]) {
+      const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.025, 10), brassRivet);
+      rivet.rotation.z = Math.PI / 2;
+      rivet.position.set(0, ry, 0.0);
+      bladePivot.add(rivet);
     }
 
-    // Simple Steel Bolster
-    const bolster = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.028, 0.072), brightSteel);
-    bolster.position.set(0, 0.0, 0.044);
-    addInkOutline(bolster, 1.03);
-    g.add(bolster);
+    // 2. Forged Tapered Bolster & Finger Heel Choil (y = +0.076 to +0.104)
+    const bolsterGeo = new THREE.CylinderGeometry(0.012, 0.014, 0.028, 12);
+    bolsterGeo.scale(0.85, 1.0, 1.38);
+    bolsterGeo.computeBoundingBox();
+    const bolster = new THREE.Mesh(bolsterGeo, brightSteel);
+    bolster.position.set(0, 0.088, 0.002);
+    addBalancedInkOutline(bolster, 0.0016);
+    bladePivot.add(bolster);
 
-    // Classic Iconic Triangular Earth Chef's Knife Blade!
-    const shape = new THREE.Shape();
-    shape.moveTo(0, 0);
-    shape.lineTo(0.115, 0.0); // wide heel
-    shape.quadraticCurveTo(0.105, 0.24, 0.01, 0.45); // classic curved chef edge
-    shape.lineTo(0.0, 0.47); // pointy tip
-    shape.lineTo(0.0, 0.0); // straight flat spine
+    // 3. Bevel-Ground 8-Inch French/Gyuto Chef's Blade (0.23m length, 0.058m heel, spine >= 0.005m)
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(0, 0);
+    bladeShape.lineTo(0.058, 0.006); // crisp heel & choil
+    bladeShape.quadraticCurveTo(0.054, 0.125, 0.008, 0.215); // classic curved chef edge
+    bladeShape.lineTo(0.0, 0.23); // needle tip
+    bladeShape.lineTo(0.0, 0.0); // straight flat spine
 
-    const bladeGeo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.008,
+    const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+      depth: 0.0042,
       bevelEnabled: true,
-      bevelThickness: 0.0025,
-      bevelSize: 0.0025,
+      bevelThickness: 0.0012,
+      bevelSize: 0.0012,
       bevelSegments: 2,
     });
     bladeGeo.center();
-    const blade = new THREE.Mesh(bladeGeo, brightSteel);
+    const blade = new THREE.Mesh(bladeGeo, damascusBlade);
     blade.rotation.y = Math.PI / 2;
-    blade.position.set(0, 0.245, 0.015);
-    addInkOutline(blade, 1.022);
-    g.add(blade);
+    // Align straight spine flush with bolster spine (z ≈ +0.014)
+    blade.position.set(0, 0.212, -0.012);
+    addBalancedInkOutline(blade, 0.0018);
+    bladePivot.add(blade);
 
-    // === TINY JURY-RIGGED ALIEN MOD: 1 little glowing battery duct-taped to the bolster! ===
-    const tapeWrap = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.032, 0.056), ductTape);
-    tapeWrap.position.set(-0.004, 0.025, 0.056);
-    const tinyCell = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.014, 0.014, 0.046, 10),
-      earthMat({ color: 0x384366, metalness: 0.35 })
-    );
-    tinyCell.position.set(-0.024, 0.025, 0.056);
-    const spinCore = new THREE.Mesh(
-      new THREE.SphereGeometry(0.011, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
-    );
-    spinCore.position.set(-0.024, 0.052, 0.056);
-    g.add(tapeWrap, tinyCell, spinCore);
+    // Bright polished cutting-edge bevel strip along the curved belly
+    const edgeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.1, -0.041),
+      new THREE.Vector3(0, 0.18, -0.036),
+      new THREE.Vector3(0, 0.265, -0.018),
+      new THREE.Vector3(0, 0.326, 0.013),
+    ]);
+    const edgeStrip = new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 14, 0.0018, 6, false), brightSteel);
+    bladePivot.add(edgeStrip);
 
-    // Subtle thin cyan charge filament flush along the STRAIGHT back spine (zero floating gap!)
+    // === SUBTLE ALIEN TECH (< 8%): Cryo-edge spine filament + tiny bolster micro-capacitor ===
     const gauge = new THREE.Mesh(
-      new THREE.BoxGeometry(0.007, 0.36, 0.006),
+      new THREE.BoxGeometry(0.0035, 0.195, 0.0035),
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
     );
-    gauge.position.set(0, 0.235, 0.068);
-    g.add(gauge);
+    gauge.position.set(0, 0.205, 0.0175);
+    bladePivot.add(gauge);
 
-    const rightHand = createDetailedChefHand('right');
-    rightHand.position.set(0.01, -0.11, 0.11);
-    const leftHand = createDetailedChefHand('left');
-    leftHand.visible = false;
-    g.add(rightHand, leftHand);
+    const spinCore = new THREE.Group();
+    spinCore.position.set(0, 0.092, 0.018);
+    const capBody = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.01, 10), slateTech);
+    capBody.rotation.z = Math.PI / 2;
+    const capRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.0058, 0.0016, 6, 12),
+      new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
+    );
+    capRing.rotation.y = Math.PI / 2;
+    spinCore.add(capBody, capRing);
+    bladePivot.add(spinCore);
 
-    return { group: g, gauge, parts: { leftHand, rightHand, spinCore } };
+    // Authored Grips
+    const defaultPoses: { right: HandPose; left: HandPose } = {
+      right: {
+        pos: [0.026, -0.08, 0.104],
+        rot: [0.06, -0.16, -1.48],
+        wristPitch: 0.04,
+        wristYaw: 0.0,
+        fingers: makeFingers(
+          [1.0, 1.3, 0.8, -0.04],
+          [1.06, 1.34, 0.84, 0.0],
+          [1.06, 1.32, 0.82, 0.02],
+          [1.0, 1.24, 0.76, 0.04]
+        ),
+        thumb: { cmcPitch: 0.4, cmcOppose: 0.44, mcpCurl: 0.48, ipCurl: 0.52 },
+        visible: true,
+      },
+      left: {
+        pos: [-0.22, -0.16, -0.08],
+        rot: [0.18, 0.45, 1.25],
+        fingers: makeFingers(
+          [0.35, 0.4, 0.25, 0.05],
+          [0.45, 0.5, 0.3, 0.0],
+          [0.5, 0.55, 0.35, 0.02],
+          [0.55, 0.6, 0.4, 0.05]
+        ),
+        thumb: { cmcPitch: 0.22, cmcOppose: 0.24, mcpCurl: 0.2, ipCurl: 0.2 },
+        visible: false,
+      },
+    };
+
+    const rightHandRig = createArticulatedChefHand('right');
+    rightHandRig.root.userData.handRig = rightHandRig;
+    applyHandPose(rightHandRig, defaultPoses.right, 1);
+
+    const leftHandRig = createArticulatedChefHand('left');
+    leftHandRig.root.userData.handRig = leftHandRig;
+    applyHandPose(leftHandRig, defaultPoses.left, 1);
+
+    g.add(rightHandRig.root, leftHandRig.root);
+
+    return {
+      group: g,
+      gauge,
+      parts: {
+        leftHand: leftHandRig.root,
+        rightHand: rightHandRig.root,
+        leftHandRig,
+        rightHandRig,
+        bladePivot,
+        spinCore,
+        defaultPoses,
+      },
+    };
   },
 
   // =========================================================================
-  // 2. BASIC EARTH PASTRY PIPING BAG (+ 1 tiny alien pressure-clip on tip!)
-  // Clean iconic triangular translucent-white pastry bag brimming with bright
-  // pink frosting + silver cone piping tip — angled cleanly so you see the
-  // ENTIRE triangle silhouette from folded top cuff to silver piping tip!
+  // 2. FROSTING PIPING BAG (16-inch Pleated Pastry Bag + 12-Point Star Tip)
+  // Grip Anchors (rig-local):
+  //   Rear cuff/tail pinch: z ∈ [+0.04, +0.09], r ≈ 0.042
+  //     Right hand pos=(0.046, -0.024, 0.098), rot=(0.1, -0.28, -1.05)
+  //   Front cone cradle behind coupler: z ∈ [-0.24, -0.17], r ≈ 0.042
+  //     Left hand pos=(-0.052, -0.038, -0.155), rot=(0.08, 0.26, 1.48)
   // =========================================================================
   createFrostingCannon(): WeaponRig {
     const g = new THREE.Group();
 
     const clearBagMat = earthMat({
-      color: 0xffffff,
-      roughness: 0.35,
+      color: 0xfefefe,
+      roughness: 0.3,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.44,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      envMapIntensity: 0.22,
+    });
+    const whiteCuffMat = earthMat({
+      color: 0xf7f4ec,
+      roughness: 0.68,
+      metalness: 0.0,
       side: THREE.DoubleSide,
     });
-    const whiteCuffMat = earthMat({ color: 0xf7f4ec, roughness: 0.65, metalness: 0.0, side: THREE.DoubleSide });
     const brightPinkFrosting = earthMat({
       color: 0xff6eb0,
-      emissive: 0x991f56,
-      emissiveIntensity: 0.22,
-      roughness: 0.32,
+      emissive: 0x8f1a50,
+      emissiveIntensity: 0.2,
+      roughness: 0.3,
       metalness: 0.0,
     });
-    const brightSilver = earthMat({ color: 0xeef3f8, metalness: 0.35, roughness: 0.22 });
+    const brightSilver = earthMat({
+      color: 0xeef3f8,
+      metalness: 0.38,
+      roughness: 0.2,
+      envMapIntensity: 0.38,
+    });
+    const couplerMat = earthMat({ color: 0xfaf7f0, roughness: 0.35, metalness: 0.02 });
     const redElastic = earthMat({ color: 0xd93848, roughness: 0.5 });
-    const ductTape = earthMat({ color: 0x9aa4b0, roughness: 0.55 });
+    const slateTech = earthMat({ color: 0x2c3756, metalness: 0.32, roughness: 0.34 });
 
-    // === REMOVABLE CLEAN TRIANGULAR EARTH PASTRY PIPING BAG ===
-    // Built along local -Z (tip at z = -0.34, wide folded cuff at z = +0.16)
+    // === REMOVABLE PLEATED SILICONE PASTRY BAG ===
     const magazine = new THREE.Group();
-    magazine.position.set(0, 0, 0);
-
     const bagBody = new THREE.Group();
-
-    // Inner Solid Bright Strawberry-Pink Frosting Cone (diegetic ammo gauge literally shrinks as bag empties!)
-    const gauge = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.34, 18), brightPinkFrosting);
-    gauge.rotation.x = -Math.PI / 2;
-    gauge.position.set(0, 0, -0.14);
-    bagBody.add(gauge);
-
-    // Outer Translucent Clear/White Plastic Pastry Piping Bag Cone!
-    const outerCone = new THREE.Mesh(new THREE.ConeGeometry(0.098, 0.38, 18, 1, true), clearBagMat);
-    outerCone.rotation.x = -Math.PI / 2;
-    outerCone.position.set(0, 0, -0.15);
-    addInkOutline(outerCone, 1.025);
-    bagBody.add(outerCone);
-
-    // Classic Twisted Bag Tail & Flared White Cuff Behind the Red Rubber Band!
-    const rubberBand = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.011, 8, 16), redElastic);
-    rubberBand.position.set(0, 0, 0.045);
-    const flaredCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.048, 0.11, 14, 1, true), whiteCuffMat);
-    flaredCuff.rotation.x = Math.PI / 2;
-    flaredCuff.position.set(0, 0, 0.1);
-    addInkOutline(flaredCuff, 1.028);
-    bagBody.add(rubberBand, flaredCuff);
-
     magazine.add(bagBody);
     g.add(magazine);
 
-    // Classic Bright Silver Metal Star Piping Tip Cone clearly protruding at the front!
-    const metalTip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.13, 10), brightSilver);
-    metalTip.rotation.x = -Math.PI / 2;
-    metalTip.position.set(0, 0, -0.37);
-    addInkOutline(metalTip, 1.035);
-    // Cute swirl of bright pink buttercream right on the tip!
-    const swirlDab = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), brightPinkFrosting);
-    swirlDab.position.set(0, 0, -0.44);
-    g.add(metalTip, swirlDab);
+    // 1. Inner Strawberry-Pink Buttercream Core (gauge) anchored at front tip z = -0.295 pointing toward +Z
+    const gaugeGeo = new THREE.ConeGeometry(0.072, 0.28, 18);
+    gaugeGeo.rotateX(-Math.PI / 2); // tip at -Z (-0.14), base at +Z (+0.14)
+    gaugeGeo.translate(0, 0, 0.14); // tip pinned at local z = 0, base at z = +0.28
+    gaugeGeo.computeBoundingBox();
+    const gauge = new THREE.Mesh(gaugeGeo, brightPinkFrosting);
+    gauge.position.set(0, 0, -0.295);
+    gauge.renderOrder = 1;
+    bagBody.add(gauge);
 
-    // === TINY JURY-RIGGED ALIEN MOD: 1 small glowing cyan pressure-clip taped right behind the silver tip! ===
-    const clipBand = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.024, 14), ductTape);
-    clipBand.rotation.x = Math.PI / 2;
-    clipBand.position.set(0, 0, -0.31);
-    const bolt = new THREE.Mesh(
-      new THREE.BoxGeometry(0.026, 0.026, 0.048),
-      earthMat({ color: 0x2f3a5c, metalness: 0.3 })
+    // 2. Sculpted Pleated Outer Pastry Bag Cone (z = -0.295 to +0.008, length = 0.303m)
+    const { geo: bagGeo } = makeCenteredLathe(
+      [
+        [0.024, 0.0],
+        [0.036, 0.045],
+        [0.062, 0.128],
+        [0.08, 0.212],
+        [0.058, 0.265],
+        [0.024, 0.303], // tightly gathered at red elastic tie (z = +0.008)
+      ],
+      24
     );
+    const bPos = bagGeo.attributes.position;
+    for (let i = 0; i < bPos.count; i++) {
+      const x = bPos.getX(i);
+      const y = bPos.getY(i);
+      const z = bPos.getZ(i);
+      const theta = Math.atan2(z, x);
+      const tNorm = THREE.MathUtils.clamp((y + 0.1515) / 0.303, 0, 1);
+      // Pleat gathers near the pinched rear tie + subtle heat-sealed seam welt
+      const pleat = 1 + Math.sin(theta * 10) * 0.04 * (0.35 + tNorm * 0.65);
+      const seam = Math.abs(theta) < 0.18 ? 1.035 : 1.0;
+      bPos.setX(i, x * pleat * seam);
+      bPos.setZ(i, z * pleat * seam);
+    }
+    bagGeo.computeVertexNormals();
+    bagGeo.computeBoundingBox();
+
+    const outerBag = new THREE.Mesh(bagGeo, clearBagMat);
+    outerBag.rotation.x = Math.PI / 2;
+    outerBag.position.set(0, 0, -0.1435); // spans z = -0.295 to +0.008
+    outerBag.renderOrder = 2;
+    addBalancedInkOutline(outerBag, 0.0016);
+    bagBody.add(outerBag);
+
+    // 3. Red Silicone Tie Band + Tightly Gathered Pinched/Pleated Pastry Bag Tail (z = +0.008 to +0.066)
+    const rubberBand = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 8, 18), redElastic);
+    rubberBand.position.set(0, 0, 0.008);
+    bagBody.add(rubberBand);
+
+    const { geo: tailGeo } = makeCenteredLathe(
+      [
+        [0.024, 0.0],
+        [0.018, 0.012],
+        [0.014, 0.028],
+        [0.019, 0.042],
+        [0.013, 0.052],
+        [0.001, 0.058],
+      ],
+      18
+    );
+    const tailPos = tailGeo.attributes.position;
+    for (let i = 0; i < tailPos.count; i++) {
+      const tx = tailPos.getX(i);
+      const tz = tailPos.getZ(i);
+      const theta = Math.atan2(tz, tx);
+      const pleat = 1 + Math.sin(theta * 9) * 0.14;
+      tailPos.setX(i, tx * pleat);
+      tailPos.setZ(i, tz * pleat);
+    }
+    tailGeo.computeVertexNormals();
+    tailGeo.computeBoundingBox();
+
+    const gatheredTail = new THREE.Mesh(tailGeo, whiteCuffMat);
+    gatheredTail.rotation.x = Math.PI / 2;
+    gatheredTail.position.set(0, 0, 0.037); // spans z = +0.008 to +0.066
+    addBalancedInkOutline(gatheredTail, 0.0014);
+    bagBody.add(gatheredTail);
+
+    // 4. White Polymer Coupler + 12-Point Fluted Stainless Star Piping Tip + Swirl Rosette
+    const { geo: couplerGeo } = makeCenteredLathe(
+      [
+        [0.028, 0.0],
+        [0.033, 0.006],
+        [0.033, 0.028],
+        [0.027, 0.034],
+      ],
+      16
+    );
+    const coupler = new THREE.Mesh(couplerGeo, couplerMat);
+    coupler.rotation.x = Math.PI / 2;
+    coupler.position.set(0, 0, -0.305);
+    addBalancedInkOutline(coupler, 0.0015);
+    g.add(coupler);
+
+    // 12-point fluted star nozzle cone (z = -0.312 to -0.408)
+    const { geo: tipGeo } = makeCenteredLathe(
+      [
+        [0.011, 0.0],
+        [0.014, 0.02],
+        [0.022, 0.065],
+        [0.029, 0.096],
+      ],
+      24
+    );
+    const tPos = tipGeo.attributes.position;
+    for (let i = 0; i < tPos.count; i++) {
+      const vx = tPos.getX(i);
+      const vy = tPos.getY(i);
+      const vz = tPos.getZ(i);
+      const theta = Math.atan2(vz, vx);
+      // 12 fluted star points strongest near the front orifice (vy < 0)
+      const tipWeight = THREE.MathUtils.clamp((-vy + 0.048) / 0.096, 0, 1);
+      const flute = 1 + Math.cos(theta * 12) * 0.16 * tipWeight;
+      tPos.setX(i, vx * flute);
+      tPos.setZ(i, vz * flute);
+    }
+    tipGeo.computeVertexNormals();
+    tipGeo.computeBoundingBox();
+
+    const metalTip = new THREE.Mesh(tipGeo, brightSilver);
+    metalTip.rotation.x = Math.PI / 2;
+    metalTip.position.set(0, 0, -0.36);
+    addBalancedInkOutline(metalTip, 0.0015);
+    g.add(metalTip);
+
+    // Piped strawberry buttercream swirl rosette right at the star orifice
+    const rosette = new THREE.Group();
+    rosette.position.set(0, 0, -0.415);
+    const swirlBase = new THREE.Mesh(new THREE.TorusGeometry(0.0085, 0.0055, 8, 14), brightPinkFrosting);
+    const swirlPeak = new THREE.Mesh(new THREE.ConeGeometry(0.0085, 0.02, 12), brightPinkFrosting);
+    swirlPeak.rotation.x = -Math.PI / 2;
+    swirlPeak.position.z = -0.008;
+    rosette.add(swirlBase, swirlPeak);
+    g.add(rosette);
+
+    // === SUBTLE ALIEN TECH (< 8%): Slim anodized cryo-pressure regulator clip around coupler ===
+    // Origin placed at (-0.045, 0.018, -0.31) to stay compatible with WeaponSystem bolt kick
+    const bolt = new THREE.Group();
     bolt.position.set(-0.045, 0.018, -0.31);
-    const tinyGlow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.012, 8, 8),
+    const clipHousing = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.018, 0.026), slateTech);
+    const psiBead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0055, 8, 8),
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
     );
-    tinyGlow.position.set(-0.045, 0.036, -0.31);
-    g.add(clipBand, bolt, tinyGlow);
+    psiBead.position.set(-0.006, 0.008, 0);
+    // Thin slim anodized ring offset back to bag centerline (0, 0, -0.31)
+    const regCollar = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.0035, 8, 18), slateTech);
+    regCollar.position.set(0.045, -0.018, 0);
+    bolt.add(clipHousing, psiBead, regCollar);
+    g.add(bolt);
 
-    // Clean Natural Two-Hand Pastry Decorating Hold (Right hand twists/pushes back, Left hand guides tip!)
-    const rightHand = createDetailedChefHand('right');
-    rightHand.position.set(0.04, -0.055, 0.09);
-    rightHand.rotation.set(0.1, -0.2, -0.3);
-    const leftHand = createDetailedChefHand('left');
-    leftHand.position.set(-0.085, -0.05, -0.18);
-    leftHand.rotation.set(0.05, 0.35, 0.35);
-    g.add(rightHand, leftHand);
+    // Authored Two-Hand Pastry Decorator Hold
+    const defaultPoses: { right: HandPose; left: HandPose } = {
+      right: {
+        pos: [0.048, -0.012, 0.106],
+        rot: [0.08, -0.32, -1.24],
+        wristPitch: 0.05,
+        wristYaw: -0.06,
+        fingers: makeFingers(
+          [0.86, 1.1, 0.74, -0.04],
+          [0.98, 1.2, 0.82, 0.0],
+          [1.0, 1.22, 0.82, 0.02],
+          [0.94, 1.14, 0.76, 0.05]
+        ),
+        thumb: { cmcPitch: 0.24, cmcOppose: 0.22, mcpCurl: 0.26, ipCurl: 0.3 },
+        visible: true,
+      },
+      left: {
+        pos: [-0.067, -0.024, -0.142],
+        rot: [0.06, 0.24, 1.48],
+        wristPitch: 0.04,
+        wristYaw: 0.04,
+        fingers: makeFingers(
+          [0.6, 0.74, 0.46, -0.04],
+          [0.68, 0.82, 0.5, 0.0],
+          [0.74, 0.88, 0.54, 0.02],
+          [0.78, 0.9, 0.56, 0.05]
+        ),
+        thumb: { cmcPitch: 0.28, cmcOppose: 0.22, mcpCurl: 0.28, ipCurl: 0.32 },
+        visible: true,
+      },
+    };
 
-    return { group: g, gauge, parts: { leftHand, rightHand, magazine, bagBody, bolt } };
+    const rightHandRig = createArticulatedChefHand('right');
+    rightHandRig.root.userData.handRig = rightHandRig;
+    applyHandPose(rightHandRig, defaultPoses.right, 1);
+
+    const leftHandRig = createArticulatedChefHand('left');
+    leftHandRig.root.userData.handRig = leftHandRig;
+    applyHandPose(leftHandRig, defaultPoses.left, 1);
+
+    g.add(rightHandRig.root, leftHandRig.root);
+
+    return {
+      group: g,
+      gauge,
+      parts: {
+        leftHand: leftHandRig.root,
+        rightHand: rightHandRig.root,
+        leftHandRig,
+        rightHandRig,
+        magazine,
+        bagBody,
+        bolt,
+        defaultPoses,
+      },
+    };
   },
 
   // =========================================================================
-  // 3. BASIC EARTH KITCHEN BLOWTORCH (+ 1 tiny alien spark-ring on tip!)
-  // Unmistakable everyday upright red & cream "KITCHEN TORCH" butane bottle
-  // with a simple silver L-shaped burner pipe, black trigger & blue flame!
+  // 3. KITCHEN BLOWTORCH (Culinary Crème Brûlée Torch)
+  // Grip Anchors (rig-local):
+  //   Upper butane canister neck: x=0, y ∈ [-0.08, +0.02], z=0, r ≈ 0.048
+  //   Red piezo trigger paddle: (0, 0.015, -0.062)
+  //   Side flame-adjust wheel: (-0.039, 0.060, 0.0)
+  //   Right hand pos=(0.046, -0.018, 0.038), rot=(0.08, -0.18, -1.42)
   // =========================================================================
   createCremeBruleeTorch(): WeaponRig {
     const g = new THREE.Group();
 
-    const brightSilver = earthMat({ color: 0xebf1f7, metalness: 0.36, roughness: 0.22 });
-    const brassMat = earthMat({ color: 0xf0be4d, metalness: 0.42, roughness: 0.25 });
-    const matteBlack = earthMat({ color: 0x2f2e38, metalness: 0.08, roughness: 0.6 });
-    const redPlastic = earthMat({ color: 0xde3535, roughness: 0.42 });
+    const brightSilver = earthMat({
+      color: 0xebf1f7,
+      metalness: 0.38,
+      roughness: 0.2,
+      envMapIntensity: 0.38,
+    });
+    const brassMat = earthMat({
+      color: 0xe8b648,
+      metalness: 0.38,
+      roughness: 0.24,
+      envMapIntensity: 0.36,
+    });
+    const matteBlack = earthMat({ color: 0x2c2b35, metalness: 0.08, roughness: 0.58 });
+    const redPlastic = earthMat({ color: 0xd93434, roughness: 0.42, metalness: 0.04 });
 
-    // Classic Upright Red & Cream "KITCHEN TORCH" Butane Bottle (swaps on reload!)
+    // 1. Removable Butane Fuel Canister (parts.magazine at (0, -0.12, 0))
     const magazine = new THREE.Group();
-    magazine.position.set(0, -0.12, 0.0);
+    magazine.position.set(0, -0.12, 0);
+
+    // CylinderGeometry gives perfectly linear V UVs so "KITCHEN / TORCH / BUTANE FUEL" renders unstretched
+    const bottleGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.196, 24, 1, false);
+    bottleGeo.computeBoundingBox();
     const bottle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.058, 0.24, 20),
+      bottleGeo,
       earthMat({ color: 0xffffff, map: getButaneTex(), roughness: 0.38, metalness: 0.1 })
     );
-    bottle.rotation.y = Math.PI * 0.72;
-    addInkOutline(bottle, 1.03);
-    const bottleShoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.055, 0.042, 18), brightSilver);
-    bottleShoulder.position.y = 0.14;
-    const baseFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.072, 0.022, 18), matteBlack);
-    baseFoot.position.y = -0.125;
+    bottle.rotation.y = -0.35; // Center "KITCHEN / TORCH / BUTANE FUEL" cleanly toward camera
+    addBalancedInkOutline(bottle, 0.0018);
+
+    const { geo: shoulderGeo } = makeCenteredLathe(
+      [
+        [0.047, 0.0],
+        [0.044, 0.014],
+        [0.032, 0.032],
+        [0.03, 0.042],
+      ],
+      18
+    );
+    const bottleShoulder = new THREE.Mesh(shoulderGeo, brightSilver);
+    bottleShoulder.position.y = 0.118;
+
+    const { geo: footGeo } = makeCenteredLathe(
+      [
+        [0.058, 0.0],
+        [0.057, 0.014],
+        [0.049, 0.024],
+      ],
+      20
+    );
+    const baseFoot = new THREE.Mesh(footGeo, matteBlack);
+    baseFoot.position.y = -0.106;
+    addBalancedInkOutline(baseFoot, 0.0016);
+
     magazine.add(bottle, bottleShoulder, baseFoot);
     g.add(magazine);
 
-    // Simple Black Culinary Torch Head Collar + Red Trigger + Side Knob
-    const torchHead = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.064, 0.12), matteBlack);
-    torchHead.position.set(0, 0.062, -0.015);
-    addInkOutline(torchHead, 1.035);
-    const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.046, 0.038), redPlastic);
-    trigger.position.set(0, 0.015, -0.062);
-    trigger.rotation.x = 0.25;
-    g.add(torchHead, trigger);
+    // 2. Contoured Matte-Black Cast-Alloy Torch Head Shroud + Upper Grip Collar (mounted to main group!)
+    const headShape = new THREE.Shape();
+    headShape.moveTo(-0.048, -0.026);
+    headShape.lineTo(0.036, -0.026);
+    headShape.quadraticCurveTo(0.048, 0.0, 0.042, 0.03);
+    headShape.lineTo(-0.056, 0.034);
+    headShape.quadraticCurveTo(-0.068, 0.018, -0.06, -0.005);
+    headShape.lineTo(-0.048, -0.026);
 
-    // Classic Simple Silver & Brass Horizontal Burner Pipe (iconic L-shape!)
-    const burnerPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.24, 14), brightSilver);
-    burnerPipe.rotation.x = Math.PI / 2;
-    burnerPipe.position.set(0, 0.068, -0.17);
-    addInkOutline(burnerPipe, 1.035);
-    const brassNozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.055, 14), brassMat);
-    brassNozzle.rotation.x = Math.PI / 2;
-    brassNozzle.position.set(0, 0.068, -0.31);
-    addInkOutline(brassNozzle, 1.035);
-    g.add(burnerPipe, brassNozzle);
+    const headGeo = new THREE.ExtrudeGeometry(headShape, {
+      depth: 0.044,
+      bevelEnabled: true,
+      bevelThickness: 0.008,
+      bevelSize: 0.007,
+      bevelSegments: 2,
+    });
+    headGeo.center();
+    const torchHead = new THREE.Mesh(headGeo, matteBlack);
+    torchHead.rotation.y = -Math.PI / 2;
+    torchHead.position.set(0, 0.058, -0.008);
+    addBalancedInkOutline(torchHead, 0.0018);
+    g.add(torchHead);
 
-    // Simple Black Side Flame-Adjust Dial
+    // Contoured matte-black upper grip collar/shroud extending down around top of butane canister
+    // Attached to main group (NOT parts.magazine) so right hand holds torch head while bottle swaps!
+    const { geo: gripCollarGeo } = makeCenteredLathe(
+      [
+        [0.0515, 0.0],
+        [0.0535, 0.018],
+        [0.053, 0.044],
+        [0.0505, 0.068],
+        [0.042, 0.086],
+        [0.038, 0.092],
+      ],
+      20
+    );
+    const gripCollar = new THREE.Mesh(gripCollarGeo, matteBlack);
+    gripCollar.position.set(0, -0.004, 0.0);
+    addBalancedInkOutline(gripCollar, 0.0016);
+    g.add(gripCollar);
+
+    // 3. Pivoted Red Piezo Ignition Trigger (parts.trigger)
+    const trigger = new THREE.Group();
+    trigger.position.set(0, 0.032, -0.048);
+    const triggerPaddle = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.04, 0.028), redPlastic);
+    triggerPaddle.position.set(0, -0.016, -0.012);
+    triggerPaddle.rotation.x = 0.22;
+    addBalancedInkOutline(triggerPaddle, 0.0014);
+    trigger.add(triggerPaddle);
+    g.add(trigger);
+
+    // Thumb Safety Lock Latch (parts.safetyLatch) positioned where right thumb rests
+    const safetyLatch = new THREE.Group();
+    safetyLatch.position.set(0.042, 0.04, -0.028);
+    const latchTab = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.014, 0.018), redPlastic);
+    safetyLatch.add(latchTab);
+    g.add(safetyLatch);
+
+    // Knurled Side Flame-Adjust Wheel (parts.wheel)
     const wheel = new THREE.Group();
-    wheel.position.set(-0.044, 0.062, 0.0);
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 12), matteBlack);
+    wheel.position.set(-0.039, 0.058, 0.0);
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.016, 14), matteBlack);
     knob.rotation.z = Math.PI / 2;
-    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.007, 0.036), redPlastic);
+    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.019, 0.006, 0.032), redPlastic);
     wheel.add(knob, mark);
     g.add(wheel);
 
-    // === TINY JURY-RIGGED ALIEN MOD: 1 slim glowing cyan coil ring clipped onto the brass nozzle! ===
+    // 4. Swept Stainless Burner Pipe + Air-Intake Collar + Brushed-Brass Nozzle
+    const burnerCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.062, -0.048),
+      new THREE.Vector3(0, 0.072, -0.13),
+      new THREE.Vector3(0, 0.073, -0.255),
+    ]);
+    const burnerGeo = new THREE.TubeGeometry(burnerCurve, 14, 0.019, 14, false);
+    burnerGeo.computeBoundingBox();
+    const burnerCenter = new THREE.Vector3();
+    burnerGeo.boundingBox!.getCenter(burnerCenter);
+    burnerGeo.translate(-burnerCenter.x, -burnerCenter.y, -burnerCenter.z);
+    burnerGeo.computeBoundingBox();
+    const burnerPipe = new THREE.Mesh(burnerGeo, brightSilver);
+    burnerPipe.position.copy(burnerCenter);
+    addBalancedInkOutline(burnerPipe, 0.0016);
+    g.add(burnerPipe);
+
+    // Perforated Air-Intake Vent Collar on Burner Neck
+    const ventCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.042, 14), matteBlack);
+    ventCollar.rotation.x = Math.PI / 2;
+    ventCollar.position.set(0, 0.072, -0.115);
+    g.add(ventCollar);
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2 + Math.PI / 4;
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.048, 8), matteBlack);
+      hole.rotation.z = Math.PI / 2;
+      hole.position.set(Math.cos(ang) * 0.008, 0.072 + Math.sin(ang) * 0.008, -0.115);
+      g.add(hole);
+    }
+
+    // Stepped Brushed-Brass Flame Nozzle
+    const { geo: nozzleGeo } = makeCenteredLathe(
+      [
+        [0.021, 0.0],
+        [0.025, 0.01],
+        [0.025, 0.036],
+        [0.022, 0.05],
+        [0.017, 0.056],
+      ],
+      16
+    );
+    const brassNozzle = new THREE.Mesh(nozzleGeo, brassMat);
+    brassNozzle.rotation.x = Math.PI / 2;
+    brassNozzle.position.set(0, 0.073, -0.28);
+    addBalancedInkOutline(brassNozzle, 0.0016);
+    g.add(brassNozzle);
+
+    // === SUBTLE ALIEN TECH (< 8%): Micro plasma-pilot ring inside nozzle + compact top fuel LED ===
     const spinCore = new THREE.Group();
-    spinCore.position.set(0, 0.068, -0.33);
-    const alienRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.032, 0.0055, 8, 16),
+    spinCore.position.set(0, 0.073, -0.308);
+    const pilotRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.0175, 0.003, 8, 16),
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
     );
-    spinCore.add(alienRing);
+    spinCore.add(pilotRing);
     g.add(spinCore);
 
-    // Tiny fuel indicator LED bar on top of torch head
     const gauge = new THREE.Mesh(
-      new THREE.BoxGeometry(0.018, 0.01, 0.095),
+      new THREE.BoxGeometry(0.014, 0.007, 0.078),
       new THREE.MeshBasicMaterial({ color: 0xffae2b })
     );
-    gauge.position.set(0, 0.098, -0.015);
+    gauge.position.set(0, 0.095, -0.006);
     g.add(gauge);
 
-    // Clean Bright Blue-Core Kitchen Blowtorch Flame!
+    // Bright Blue-Core / Amber Outer Jet Flame
     const flame = new THREE.Group();
     const outerFlame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.03, 0.2, 12),
-      new THREE.MeshBasicMaterial({ color: 0xff9429, transparent: true, opacity: 0.65 })
+      new THREE.ConeGeometry(0.026, 0.18, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff9429, transparent: true, opacity: 0.62 })
     );
     outerFlame.rotation.x = -Math.PI / 2;
-    outerFlame.position.z = -0.09;
+    outerFlame.position.z = -0.085;
     const innerFlame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.017, 0.14, 12),
+      new THREE.ConeGeometry(0.015, 0.125, 12),
       new THREE.MeshBasicMaterial({ color: 0x3ef3ff, transparent: true, opacity: 0.96 })
     );
     innerFlame.rotation.x = -Math.PI / 2;
-    innerFlame.position.z = -0.05;
+    innerFlame.position.z = -0.048;
     flame.add(outerFlame, innerFlame);
-    flame.position.set(0, 0.068, -0.35);
+    flame.position.set(0, 0.073, -0.32);
     g.add(flame);
 
-    const rightHand = createDetailedChefHand('right');
-    rightHand.position.set(0.02, -0.08, 0.09);
-    const leftHand = createDetailedChefHand('left');
-    leftHand.visible = false;
-    g.add(rightHand, leftHand);
+    // Authored Grips: Hand holds contoured upper grip collar; index poised on trigger; thumb near safetyLatch
+    const defaultPoses: { right: HandPose; left: HandPose } = {
+      right: {
+        pos: [0.066, -0.004, 0.048],
+        rot: [0.06, -0.07, -1.44],
+        wristPitch: 0.04,
+        wristYaw: 0.0,
+        fingers: makeFingers(
+          [0.58, 0.84, 0.56, 0.14], // index tip rests directly beside red piezo trigger (<= 8mm, outside collar)
+          [0.64, 0.76, 0.5, 0.0],
+          [0.68, 0.8, 0.52, 0.02],
+          [0.64, 0.76, 0.48, 0.05]
+        ),
+        thumb: { cmcPitch: 0.16, cmcOppose: 0.16, mcpCurl: 0.24, ipCurl: 0.28 },
+        visible: true,
+      },
+      left: {
+        pos: [-0.06, -0.175, 0.032],
+        rot: [0.12, 0.28, 1.62],
+        fingers: makeFingers(
+          [0.74, 0.88, 0.58, -0.04],
+          [0.8, 0.94, 0.62, 0.0],
+          [0.84, 0.96, 0.64, 0.02],
+          [0.82, 0.92, 0.62, 0.05]
+        ),
+        thumb: { cmcPitch: 0.3, cmcOppose: 0.26, mcpCurl: 0.3, ipCurl: 0.35 },
+        visible: false,
+      },
+    };
 
-    return { group: g, gauge, parts: { leftHand, rightHand, magazine, spinCore, wheel, flame } };
+    const rightHandRig = createArticulatedChefHand('right');
+    rightHandRig.root.userData.handRig = rightHandRig;
+    applyHandPose(rightHandRig, defaultPoses.right, 1);
+
+    const leftHandRig = createArticulatedChefHand('left');
+    leftHandRig.root.userData.handRig = leftHandRig;
+    applyHandPose(leftHandRig, defaultPoses.left, 1);
+
+    g.add(rightHandRig.root, leftHandRig.root);
+
+    return {
+      group: g,
+      gauge,
+      parts: {
+        leftHand: leftHandRig.root,
+        rightHand: rightHandRig.root,
+        leftHandRig,
+        rightHandRig,
+        magazine,
+        trigger,
+        safetyLatch,
+        spinCore,
+        wheel,
+        flame,
+        defaultPoses,
+      },
+    };
   },
 
   // =========================================================================
-  // 4. BASIC EARTH BAKERY FLOUR SIFTER (+ 1 tiny duct-taped alien blast-chip!)
-  // Held UPRIGHT-TILTED like a real Earth stainless-steel kitchen flour sifter!
-  // You immediately see the bright silver "FLOUR / 1-2-3 CUP" mug cup, the
-  // fluffy white mound of flour inside the open top, the simple silver side
-  // loop handle, the red wooden crank on the side, and ONE tiny glowing cyan
-  // alien blast-chip duct-taped to the front lip!
+  // 4. FLOUR SIFTER (3-Cup Brushed Stainless Sifter Mug + Squeeze Trigger + Crank)
+  // Grip Anchor (rig-local):
+  //   sifterTilt at (0, -0.04, -0.14), rotation.x = 0.26
+  //   D-handle vertical bar in sifterTilt at (0.015, 0, +0.165)
+  //   -> rig-local D-handle center: (0.015, -0.082, +0.019)
+  //   Right hand pos=(0.046, -0.085, 0.082), rot=(0.24, -0.14, -1.48)
   // =========================================================================
   createFlourShotgun(): WeaponRig {
     const g = new THREE.Group();
@@ -518,123 +1543,332 @@ export const WeaponModels = {
     const sifterCupMat = earthMat({
       color: 0xffffff,
       map: getSifterTex(),
-      metalness: 0.28,
-      roughness: 0.28,
-      side: THREE.DoubleSide,
+      metalness: 0.3,
+      roughness: 0.26,
+      side: THREE.FrontSide,
+      envMapIntensity: 0.36,
     });
-    const brightSilver = earthMat({ color: 0xeef3f8, metalness: 0.35, roughness: 0.22 });
-    const whiteFlourMat = earthMat({ color: 0xfbf8f0, roughness: 0.95, metalness: 0.0 });
-    const redWoodMat = earthMat({ color: 0xd6323e, roughness: 0.42, metalness: 0.05 });
-    const ductTape = earthMat({ color: 0x9aa4b0, roughness: 0.55 });
+    const innerLinerMat = earthMat({
+      color: 0xd9e2ec,
+      metalness: 0.36,
+      roughness: 0.24,
+      side: THREE.BackSide,
+      envMapIntensity: 0.34,
+    });
+    const brightSilver = earthMat({
+      color: 0xeef3f8,
+      metalness: 0.38,
+      roughness: 0.2,
+      envMapIntensity: 0.38,
+    });
+    const darkMeshMat = earthMat({ color: 0x3b434f, metalness: 0.35, roughness: 0.4 });
+    const whiteFlourMat = earthMat({ color: 0xfbf8f0, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.14 });
+    const redWoodMat = earthMat({ color: 0xd4303c, roughness: 0.42, metalness: 0.04, envMapIntensity: 0.18 });
+    const slateTech = earthMat({ color: 0x2d3556, metalness: 0.34, roughness: 0.35 });
 
-    // === 95% AUTHENTIC UPRIGHT EARTH KITCHEN FLOUR SIFTER MUG ===
-    // Stands upright tilted slightly toward player so you clearly see BOTH the bright silver
-    // "FLOUR / 1-2-3 CUP" label AND the fluffy white flour mound + sifter wires inside the top!
+    // Upright tilted sifter assembly
     const sifterTilt = new THREE.Group();
     sifterTilt.rotation.x = 0.26;
     sifterTilt.position.set(0, -0.04, -0.14);
+    g.add(sifterTilt);
 
-    // Bright Silver 3-Cup Stainless Sifter Cup
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.105, 0.25, 24, 1, true), sifterCupMat);
-    cup.rotation.y = Math.PI * 1.18; // Center bold "FLOUR / 1-2-3 CUP" dead-center facing camera!
-    addInkOutline(cup, 1.024);
+    // 1. Brushed Stainless 3-Cup Sifter Mug (r_top=0.105, r_bot=0.095, h=0.22 centered at y=0)
+    // Evenly-spaced height samples ensure linear UV V mapping for crisp "FLOUR / 1-2-3 CUP" stamp
+    const { geo: cupGeo } = makeCenteredLathe(
+      [
+        [0.095, 0.0],
+        [0.0975, 0.055],
+        [0.1, 0.11],
+        [0.1025, 0.165],
+        [0.105, 0.22],
+      ],
+      26
+    );
+    const cup = new THREE.Mesh(cupGeo, sifterCupMat);
+    cup.rotation.y = Math.PI * 1.18;
+    addBalancedInkOutline(cup, 0.0018);
     sifterTilt.add(cup);
 
-    // Rolled Top & Bottom Silver Rims
-    for (const ry of [0.125, -0.125]) {
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(ry > 0 ? 0.115 : 0.105, 0.0085, 8, 24), brightSilver);
+    // Clean brushed-stainless inner mug wall so label never mirrors inside the cup
+    const { geo: innerGeo } = makeCenteredLathe(
+      [
+        [0.0942, 0.0],
+        [0.0992, 0.11],
+        [0.1042, 0.22],
+      ],
+      26
+    );
+    const innerCup = new THREE.Mesh(innerGeo, innerLinerMat);
+    sifterTilt.add(innerCup);
+
+    // Rolled Top & Bottom Stainless Beads
+    for (const [ry, rr] of [
+      [0.11, 0.105],
+      [-0.11, 0.095],
+    ]) {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.007, 8, 26), brightSilver);
       rim.rotation.x = Math.PI / 2;
       rim.position.y = ry;
       sifterTilt.add(rim);
     }
 
-    // Fluffy White Mound of Pastry Flour clearly visible inside the open sifter top!
-    const flourMound = new THREE.Mesh(new THREE.SphereGeometry(0.102, 16, 12), whiteFlourMat);
-    flourMound.scale.set(1.0, 0.48, 1.0);
-    flourMound.position.y = 0.082;
+    // Internal Fine Wire Mesh Screen (near bottom of cup)
+    const screen = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.094, 0.004, 20), darkMeshMat);
+    screen.position.y = -0.068;
+    sifterTilt.add(screen);
+
+    // 2. Sculpted Fluffy White Flour Mound (y ∈ [0.005, 0.065], scale.y ∈ [0.16, 0.44])
+    const flourGeo = new THREE.SphereGeometry(0.096, 18, 12);
+    const fAttr = flourGeo.attributes.position;
+    for (let i = 0; i < fAttr.count; i++) {
+      const fx = fAttr.getX(i);
+      const fy = fAttr.getY(i);
+      const fz = fAttr.getZ(i);
+      // Soft organic flour heap ripples
+      const ripple = 1 + Math.sin(fx * 38) * Math.cos(fz * 34) * 0.055;
+      fAttr.setY(i, fy * ripple);
+    }
+    flourGeo.computeVertexNormals();
+    const flourMound = new THREE.Mesh(flourGeo, whiteFlourMat);
+    flourMound.scale.set(1.0, 0.44, 1.0);
+    flourMound.position.y = 0.065;
     sifterTilt.add(flourMound);
 
-    // Internal Criss-Cross Sifter Wire Mesh & Spinning Agitator peeking through bottom/top
+    // 3. 3-Blade Curved Stainless Wire Agitator (parts.agitator)
     const agitator = new THREE.Group();
-    agitator.position.y = 0.11;
-    for (let i = 0; i < 2; i++) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.008, 0.008), brightSilver);
-      bar.rotation.y = (i * Math.PI) / 2;
-      agitator.add(bar);
+    agitator.position.y = 0.04;
+    for (let i = 0; i < 3; i++) {
+      const ang = (i * Math.PI * 2) / 3;
+      const bladeGroup = new THREE.Group();
+      bladeGroup.rotation.y = ang;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.0, -0.095, 0),
+        new THREE.Vector3(0.075, -0.065, 0.015),
+        new THREE.Vector3(0.088, 0.015, 0),
+        new THREE.Vector3(0.042, 0.052, -0.01),
+      ]);
+      const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.0032, 6, false), brightSilver);
+      bladeGroup.add(wire);
+      agitator.add(bladeGroup);
     }
+    const centerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 10), brightSilver);
+    centerHub.position.y = -0.025;
+    agitator.add(centerHub);
     sifterTilt.add(agitator);
 
-    // Classic Simple Silver D-Loop Sifter Handle on the Right/Rear Side (held by Right Hand!)
-    const dHandle = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.014, 8, 16, Math.PI), brightSilver);
-    dHandle.rotation.y = Math.PI / 2;
-    dHandle.rotation.z = -Math.PI / 2;
-    dHandle.position.set(0.01, -0.01, 0.11);
-    addInkOutline(dHandle, 1.04);
+    // 4. Smooth Contoured Stainless Strap D-Handle + Articulated Squeeze Trigger Bar (parts.trigger)
+    const dCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.012, 0.082, 0.098),
+      new THREE.Vector3(0.015, 0.084, 0.155),
+      new THREE.Vector3(0.015, 0.0, 0.168),
+      new THREE.Vector3(0.015, -0.084, 0.152),
+      new THREE.Vector3(0.012, -0.082, 0.092),
+    ]);
+    const dGeo = new THREE.TubeGeometry(dCurve, 20, 0.011, 10, false);
+    dGeo.computeBoundingBox();
+    const dCenter = new THREE.Vector3();
+    dGeo.boundingBox!.getCenter(dCenter);
+    dGeo.translate(-dCenter.x, -dCenter.y, -dCenter.z);
+    dGeo.computeBoundingBox();
+    const dHandle = new THREE.Mesh(dGeo, brightSilver);
+    dHandle.position.copy(dCenter);
+    addBalancedInkOutline(dHandle, 0.0016);
     sifterTilt.add(dHandle);
 
-    // Classic Rotary Side Hand-Crank with Painted Red Wooden Knob sticking cleanly out the LEFT side!
+    // Spring-action squeeze-trigger lever inside the D-loop (pivots around top anchor)
+    const trigger = new THREE.Group();
+    trigger.position.set(0.014, 0.072, 0.125);
+    const trigCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, -0.032, 0.024),
+      new THREE.Vector3(0, -0.088, 0.022),
+      new THREE.Vector3(0, -0.118, 0.005),
+    ]);
+    const trigMesh = new THREE.Mesh(new THREE.TubeGeometry(trigCurve, 12, 0.0065, 8, false), brightSilver);
+    trigger.add(trigMesh);
+    sifterTilt.add(trigger);
+
+    // 5. Left-Side Rotary Crank + Turned Red Beechwood Knob (parts.crank)
     const crank = new THREE.Group();
-    crank.position.set(-0.116, 0.02, 0);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.036, 8), brightSilver);
+    crank.position.set(-0.102, 0.005, 0);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.034, 8), brightSilver);
     shaft.rotation.z = Math.PI / 2;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.085, 0.012), brightSilver);
-    arm.position.set(-0.02, 0.038, 0);
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 0.056, 12), redWoodMat);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.078, 0.011), brightSilver);
+    arm.position.set(-0.018, 0.034, 0);
+
+    const { geo: knobGeo } = makeCenteredLathe(
+      [
+        [0.008, 0.0],
+        [0.015, 0.01],
+        [0.017, 0.028],
+        [0.013, 0.046],
+        [0.015, 0.054],
+      ],
+      14
+    );
+    const knob = new THREE.Mesh(knobGeo, redWoodMat);
     knob.rotation.z = Math.PI / 2;
-    knob.position.set(-0.05, 0.078, 0);
-    addInkOutline(knob, 1.04);
+    knob.position.set(-0.046, 0.07, 0);
+    addBalancedInkOutline(knob, 0.0016);
     crank.add(shaft, arm, knob);
     sifterTilt.add(crank);
 
-    // === TINY JURY-RIGGED ALIEN MOD: 1 compact alien pulse-chip duct-taped to the front lip! ===
-    const tapeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.03, 0.016), ductTape);
-    tapeStrip.position.set(0, 0.075, -0.116);
-    const alienChip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.036, 0.042, 0.024),
-      earthMat({ color: 0x2d3556, metalness: 0.35 })
-    );
-    alienChip.position.set(0, 0.075, -0.125);
-    const chipGlow = new THREE.Mesh(
-      new THREE.TorusGeometry(0.026, 0.0055, 6, 14),
+    // === SUBTLE ALIEN TECH (< 8%): Lower grav-resonator collar + rear flour-charge LED bar ===
+    const spinCore = new THREE.Group();
+    spinCore.position.set(0, -0.092, 0);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.099, 0.098, 0.012, 24, 1, true), slateTech);
+    const pulseRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.0995, 0.0028, 6, 24),
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
     );
-    chipGlow.position.set(0, 0.075, -0.138);
-    sifterTilt.add(tapeStrip, alienChip, chipGlow);
+    pulseRing.rotation.x = Math.PI / 2;
+    spinCore.add(collar, pulseRing);
+    sifterTilt.add(spinCore);
 
-    // Tiny Diegetic Flour-Charge LED strip on the rear lip facing the chef
     const gauge = new THREE.Mesh(
-      new THREE.BoxGeometry(0.068, 0.014, 0.012),
+      new THREE.BoxGeometry(0.062, 0.012, 0.01),
       new THREE.MeshBasicMaterial({ color: 0xfff3d6 })
     );
-    gauge.position.set(0, 0.09, 0.116);
+    gauge.position.set(0, 0.094, 0.106);
     sifterTilt.add(gauge);
 
-    g.add(sifterTilt);
-
-    // Classic Paper "ALL-PURPOSE FLOUR" Bag (appears above the sifter & pours fresh white flour on reload!)
+    // 6. Crinkled Gusseted "ALL-PURPOSE FLOUR" Reload Sack + Pour Cone (visible only on reload)
     const magazine = new THREE.Group();
+    const sackShape = new THREE.Shape();
+    sackShape.moveTo(-0.048, -0.068);
+    sackShape.quadraticCurveTo(-0.054, 0.0, -0.044, 0.066);
+    sackShape.lineTo(0.044, 0.066);
+    sackShape.quadraticCurveTo(0.054, 0.0, 0.048, -0.068);
+    sackShape.closePath();
+    const sackGeo = new THREE.ExtrudeGeometry(sackShape, {
+      depth: 0.054,
+      bevelEnabled: true,
+      bevelThickness: 0.008,
+      bevelSize: 0.006,
+      bevelSegments: 2,
+    });
+    sackGeo.center();
+    sackGeo.computeBoundingBox();
+    // Normalize UVs across [0, 1] so "ALL-PURPOSE FLOUR" fills the front/back face crisply!
+    const sackBb = sackGeo.boundingBox!;
+    const sackPos = sackGeo.attributes.position;
+    const sackUv = sackGeo.attributes.uv;
+    const sw = Math.max(0.001, sackBb.max.x - sackBb.min.x);
+    const sh = Math.max(0.001, sackBb.max.y - sackBb.min.y);
+    for (let i = 0; i < sackPos.count; i++) {
+      const u = (sackPos.getX(i) - sackBb.min.x) / sw;
+      const v = (sackPos.getY(i) - sackBb.min.y) / sh;
+      sackUv.setXY(i, u, v);
+    }
+    sackUv.needsUpdate = true;
+
     const sackBody = new THREE.Mesh(
-      new THREE.BoxGeometry(0.115, 0.15, 0.075),
+      sackGeo,
       earthMat({ color: 0xffffff, map: getFlourSackTex(), roughness: 0.85, metalness: 0.0 })
     );
-    addInkOutline(sackBody, 1.035);
-    const sackTop = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.026, 0.032), redWoodMat);
-    sackTop.position.y = 0.084;
+    addBalancedInkOutline(sackBody, 0.0016);
+    const sackTop = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.022, 0.024), redWoodMat);
+    sackTop.position.y = 0.076;
     magazine.add(sackBody, sackTop);
     magazine.position.set(-0.08, 0.3, -0.14);
     magazine.visible = false;
     g.add(magazine);
 
-    const rightHand = createDetailedChefHand('right');
-    rightHand.position.set(0.02, -0.05, 0.06);
-    const leftHand = createDetailedChefHand('left');
-    leftHand.visible = false; // appears to pour the flour bag & spin the red crank on reload!
-    g.add(rightHand, leftHand);
+    // Sculpted flour pour stream cone flowing from tilted sack mouth into open sifter cup
+    const { geo: pourGeo } = makeCenteredLathe(
+      [
+        [0.015, 0.0],
+        [0.024, 0.05],
+        [0.036, 0.11],
+        [0.044, 0.155],
+      ],
+      16
+    );
+    const pourPos = pourGeo.attributes.position;
+    for (let i = 0; i < pourPos.count; i++) {
+      const px = pourPos.getX(i);
+      const pz = pourPos.getZ(i);
+      const theta = Math.atan2(pz, px);
+      const rib = 1 + Math.sin(theta * 7) * 0.09;
+      pourPos.setX(i, px * rib);
+      pourPos.setZ(i, pz * rib);
+    }
+    pourGeo.computeVertexNormals();
+    pourGeo.computeBoundingBox();
+
+    const flourPour = new THREE.Mesh(
+      pourGeo,
+      earthMat({
+        color: 0xf4ead2,
+        roughness: 0.88,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        envMapIntensity: 0.14,
+      })
+    );
+    flourPour.position.set(-0.025, 0.155, -0.14);
+    flourPour.visible = false;
+    g.add(flourPour);
+
+    // Authored Grips: Right hand wraps cleanly around the D-handle & squeeze-trigger bar at (0.015, -0.082, 0.019)
+    const defaultPoses: { right: HandPose; left: HandPose } = {
+      right: {
+        pos: [0.052, -0.082, 0.082],
+        rot: [0.22, -0.16, -1.48],
+        wristPitch: 0.06,
+        wristYaw: 0.0,
+        fingers: makeFingers(
+          [1.0, 1.24, 0.8, -0.04],
+          [1.08, 1.3, 0.84, 0.0],
+          [1.12, 1.32, 0.84, 0.02],
+          [1.08, 1.26, 0.8, 0.05]
+        ),
+        thumb: { cmcPitch: 0.42, cmcOppose: 0.4, mcpCurl: 0.48, ipCurl: 0.52 },
+        visible: true,
+      },
+      left: {
+        pos: [-0.095, -0.145, -0.075],
+        rot: [0.14, 0.3, 1.5],
+        fingers: makeFingers(
+          [0.75, 0.92, 0.62, -0.04],
+          [0.82, 1.0, 0.68, 0.0],
+          [0.86, 1.04, 0.7, 0.02],
+          [0.84, 1.0, 0.68, 0.05]
+        ),
+        thumb: { cmcPitch: 0.32, cmcOppose: 0.28, mcpCurl: 0.32, ipCurl: 0.36 },
+        visible: false,
+      },
+    };
+
+    const rightHandRig = createArticulatedChefHand('right');
+    rightHandRig.root.userData.handRig = rightHandRig;
+    applyHandPose(rightHandRig, defaultPoses.right, 1);
+
+    const leftHandRig = createArticulatedChefHand('left');
+    leftHandRig.root.userData.handRig = leftHandRig;
+    applyHandPose(leftHandRig, defaultPoses.left, 1);
+
+    g.add(rightHandRig.root, leftHandRig.root);
 
     return {
       group: g,
       gauge,
-      parts: { leftHand, rightHand, magazine, flourMound, crank, agitator },
+      parts: {
+        leftHand: leftHandRig.root,
+        rightHand: rightHandRig.root,
+        leftHandRig,
+        rightHandRig,
+        magazine,
+        flourMound,
+        flourPour,
+        trigger,
+        crank,
+        agitator,
+        spinCore,
+        defaultPoses,
+      },
     };
   },
 };
