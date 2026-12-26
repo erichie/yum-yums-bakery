@@ -375,12 +375,13 @@ export class WeaponSystem {
     this.muzzleLight.position.set(0.18, -0.1, -0.9);
     this.camera.add(this.muzzleLight);
 
-    const vmKey = new THREE.PointLight(0xfff7eb, 2.8, 3.0, 1.0);
-    vmKey.position.set(-0.42, 0.35, -0.18);
+    // Warm-left / cool-right chiaroscuro viewmodel lighting (keeps skin & sleeves richly shaded, never blown out!)
+    const vmKey = new THREE.PointLight(0xffdfba, 1.55, 3.0, 1.2);
+    vmKey.position.set(-0.48, 0.34, -0.16);
     this.camera.add(vmKey);
 
-    const vmRim = new THREE.PointLight(0xeef6ff, 1.35, 2.8, 1.0);
-    vmRim.position.set(0.45, 0.18, -0.35);
+    const vmRim = new THREE.PointLight(0x88b8e6, 0.95, 2.8, 1.2);
+    vmRim.position.set(0.48, 0.2, -0.32);
     this.camera.add(vmRim);
 
     // 4 Original Refined Earth Bakery Weapons

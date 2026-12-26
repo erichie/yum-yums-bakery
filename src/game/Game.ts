@@ -756,7 +756,8 @@ export class Game {
     this.hud.setScreenFlash('#ffffff', 0);
 
     this.player.isInBakery = true;
-    this.player.initPhysics(new THREE.Vector3(0, 0.2, 4.2), 0);
+    // Spawn framing the checkerboard floor aisles, stainless range, red mixer, walnut prep island, cookies, pink cake, roaring Brick Hearth Oven, copper pot rack & centered rainy-window saucer!
+    this.player.initPhysics(new THREE.Vector3(-2.85, 0.2, 2.22), -0.46);
     this.mode = 'bakery';
     this.previousActiveMode = 'bakery';
     this.hud.setGrayboxMode(false);

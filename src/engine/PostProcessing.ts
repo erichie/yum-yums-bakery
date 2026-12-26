@@ -108,21 +108,29 @@ const DepthSSAOAndVolumetricFogShader = {
 };
 
 /**
- * Pass 3 (Final Output): Spider-Verse Comic Ink Edges + Chromatic Split + Speedlines +
- * TRUE ACES FILMIC TONE MAPPING + Linear-to-sRGB Gamma Output!
+ * Pass 3 (Final Output): AAA Depth + View-Space Normal Sobel Ink Outlines (Borderlands / Arcane / Sable style)
+ * + Edge-Preserving Painterly Pigment Grading + Warm/Cool Shadow Split + Subtle Pen Cross-Hatching +
+ * TRUE ACES FILMIC TONE MAPPING + Linear-to-sRGB Output!
  */
 const SpiderVerseACESCompositeShader = {
   uniforms: {
     tDiffuse: { value: null },
+    tDepth: { value: null },
+    tNormal: { value: null },
     uResolution: { value: new THREE.Vector2(1280, 720) },
+    uCameraNear: { value: 0.08 },
+    uCameraFar: { value: 280.0 },
     uTime: { value: 0 },
     uExposure: { value: 1.08 },
-    uChromatic: { value: 0.00095 },
-    uEdgeStrength: { value: 0.48 },
+    uChromatic: { value: 0.00022 },
+    uEdgeStrength: { value: 0.78 },
+    uInkColor: { value: new THREE.Color(0x160d0a) },
+    uShadowTint: { value: new THREE.Color(0x18263b) },
+    uWarmSplit: { value: 0.24 },
     uSpeedlines: { value: 0.0 },
     uDamageFlash: { value: 0.0 },
     uSuperGlow: { value: 0.0 },
-    uVignette: { value: 0.34 },
+    uVignette: { value: 0.30 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -132,12 +140,20 @@ const SpiderVerseACESCompositeShader = {
     }
   `,
   fragmentShader: /* glsl */ `
+    #include <packing>
     uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform sampler2D tNormal;
     uniform vec2 uResolution;
+    uniform float uCameraNear;
+    uniform float uCameraFar;
     uniform float uTime;
     uniform float uExposure;
     uniform float uChromatic;
     uniform float uEdgeStrength;
+    uniform vec3 uInkColor;
+    uniform vec3 uShadowTint;
+    uniform float uWarmSplit;
     uniform float uSpeedlines;
     uniform float uDamageFlash;
     uniform float uSuperGlow;
@@ -162,37 +178,100 @@ const SpiderVerseACESCompositeShader = {
       return dot(c, vec3(0.299, 0.587, 0.114));
     }
 
+    float readLinearDepth(vec2 uv) {
+      float z = texture2D(tDepth, uv).x;
+      return -perspectiveDepthToViewZ(z, uCameraNear, uCameraFar);
+    }
+
+    float paperHash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+
     void main() {
       vec2 texel = 1.0 / uResolution;
       vec2 center = vUv - 0.5;
       float dist = length(center);
 
-      // Subtle Spider-Verse chromatic split stronger toward screen edges & during action
-      float caAmt = uChromatic + dist * (0.0018 + uSpeedlines * 0.0038 + uDamageFlash * 0.0065 + uSuperGlow * 0.0028);
+      // Print-crisp image at rest; subtle chromatic split only on edges/slides/damage
+      float caAmt = uChromatic + dist * (0.00045 + uSpeedlines * 0.0036 + uDamageFlash * 0.0065 + uSuperGlow * 0.0024);
       vec2 dir = normalize(center + vec2(0.0001));
       float r = texture2D(tDiffuse, vUv + dir * caAmt).r;
       float g = texture2D(tDiffuse, vUv).g;
       float b = texture2D(tDiffuse, vUv - dir * caAmt).b;
       vec3 hdrCol = vec3(r, g, b);
 
-      // Apply True ACES Filmic Tone Mapping + sRGB output first so Sobel ink edges work in perceptual range
+      // Subtle edge-preserving painterly gouache smoothing (blends flat CG gradients into cohesive pigment!)
+      float centerDepth = readLinearDepth(vUv);
+      vec3 cN = texture2D(tNormal, vUv).rgb * 2.0 - 1.0;
+      vec3 paintAccum = hdrCol * 2.0;
+      float paintW = 2.0;
+      vec2 pOff[4];
+      pOff[0] = vec2( 1.25,  0.5);
+      pOff[1] = vec2(-1.25, -0.5);
+      pOff[2] = vec2(-0.5,   1.25);
+      pOff[3] = vec2( 0.5,  -1.25);
+      for (int i = 0; i < 4; i++) {
+        vec2 suv = vUv + pOff[i] * texel;
+        float sd = readLinearDepth(suv);
+        vec3 sn = texture2D(tNormal, suv).rgb * 2.0 - 1.0;
+        float wDepth = exp(-abs(sd - centerDepth) * 5.0);
+        float wNorm = smoothstep(0.72, 0.96, dot(cN, sn));
+        float w = wDepth * wNorm * 0.35;
+        paintAccum += texture2D(tDiffuse, suv).rgb * w;
+        paintW += w;
+      }
+      hdrCol = mix(hdrCol, paintAccum / paintW, 0.42);
+
+      // True ACES Filmic Tone Mapping + sRGB conversion
       vec3 col = linearToSRGB(acesFilmic(hdrCol * uExposure));
 
-      // Sobel Comic Ink Edge Detection on tone-mapped contrast
-      vec3 tl = linearToSRGB(acesFilmic(texture2D(tDiffuse, vUv + vec2(-texel.x, texel.y)).rgb * uExposure));
-      vec3 tc = linearToSRGB(acesFilmic(texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb * uExposure));
-      vec3 tr = linearToSRGB(acesFilmic(texture2D(tDiffuse, vUv + vec2(texel.x, texel.y)).rgb * uExposure));
-      vec3 ml = linearToSRGB(acesFilmic(texture2D(tDiffuse, vUv + vec2(-texel.x, 0.0)).rgb * uExposure));
-      vec3 mr = linearToSRGB(acesFilmic(texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb * uExposure));
-      vec3 bl = linearToSRGB(acesFilmic(texture2D(tDiffuse, vUv + vec2(-texel.x, -texel.y)).rgb * uExposure));
-      vec3 bc = linearToSRGB(acesFilmic(texture2D(tDiffuse, vUv + vec2(0.0, -texel.y)).rgb * uExposure));
-      vec3 br = linearToSRGB(acesFilmic(texture2D(tDiffuse, vUv + vec2(texel.x, -texel.y)).rgb * uExposure));
+      // Warm-Key / Cool-Shadow Illustrated Color Grading (Arcane / Dishonored / concept-art warmth!)
+      float lum0 = luma(col);
+      float shadowFactor = smoothstep(0.42, 0.04, lum0);
+      float highlightFactor = smoothstep(0.55, 0.95, lum0);
+      col = mix(col, col * (0.84 + uShadowTint * 1.15), shadowFactor * uWarmSplit);
+      col += vec3(0.032, 0.018, 0.004) * highlightFactor * uWarmSplit;
 
-      vec3 gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
-      vec3 gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br;
-      float edge = length(gx) + length(gy);
-      float inkMask = smoothstep(0.42, 0.96, edge) * uEdgeStrength;
-      col = mix(col, vec3(0.022, 0.025, 0.038), clamp(inkMask, 0.0, 0.76));
+      // --- AAA DEPTH + VIEW-SPACE NORMAL ROBERTS-CROSS INK OUTLINES ---
+      // Razor-thin Arcane / Borderlands / Dishonored pen-ink silhouettes & creases (NEVER chunky/pixelated on distant props!)
+      float dScale = mix(0.86, 0.52, smoothstep(1.8, 16.0, centerDepth));
+      vec2 off = texel * dScale;
+
+      float dTL = readLinearDepth(vUv + vec2(-off.x,  off.y));
+      float dTR = readLinearDepth(vUv + vec2( off.x,  off.y));
+      float dBL = readLinearDepth(vUv + vec2(-off.x, -off.y));
+      float dBR = readLinearDepth(vUv + vec2( off.x, -off.y));
+
+      // Relative depth gradient (handles near viewmodels AND far architecture seamlessly!)
+      float dNorm = max(centerDepth, 0.35);
+      float dGrad1 = abs(dTL - dBR) / dNorm;
+      float dGrad2 = abs(dTR - dBL) / dNorm;
+      float depthEdge = max(dGrad1, dGrad2);
+      float depthThresh = centerDepth < 1.05 ? 0.115 : 0.082;
+      float depthInk = smoothstep(depthThresh, depthThresh * 2.2, depthEdge);
+
+      vec3 nTL = texture2D(tNormal, vUv + vec2(-off.x,  off.y)).rgb * 2.0 - 1.0;
+      vec3 nTR = texture2D(tNormal, vUv + vec2( off.x,  off.y)).rgb * 2.0 - 1.0;
+      vec3 nBL = texture2D(tNormal, vUv + vec2(-off.x, -off.y)).rgb * 2.0 - 1.0;
+      vec3 nBR = texture2D(tNormal, vUv + vec2( off.x, -off.y)).rgb * 2.0 - 1.0;
+
+      float nDiff1 = length(nTL - nBR);
+      float nDiff2 = length(nTR - nBL);
+      float normalEdge = max(nDiff1, nDiff2);
+      // Suppress noisy normal crease lines on close-up organic fingers & distant windows/streetscape!
+      float normalDistFade = smoothstep(0.75, 1.55, centerDepth) * smoothstep(22.0, 8.0, centerDepth);
+      float normalInk = smoothstep(0.56, 1.02, normalEdge) * 0.55 * normalDistFade;
+
+      // Skybox & distant streetscape fade (keeps rainy exterior atmospheric & painterly!)
+      float skyFade = smoothstep(uCameraFar * 0.85, uCameraFar * 0.55, centerDepth);
+      float distAtten = mix(1.0, 0.24, smoothstep(6.0, 18.0, centerDepth));
+      float inkMask = clamp(max(depthInk, normalInk) * uEdgeStrength * skyFade * distAtten, 0.0, 0.68);
+
+      col = mix(col, uInkColor, inkMask);
+
+      // Subtle Illustrated Art-Board Paper Tooth Grain (barely perceptible tactile illustration feel)
+      float grain = (paperHash(floor(gl_FragCoord.xy * 0.75)) - 0.5) * 0.016;
+      col += vec3(grain);
 
       // Comic Radial Speedlines during Destiny crouch-slide / Super Overdrive
       if (uSpeedlines > 0.01) {
@@ -216,13 +295,13 @@ const SpiderVerseACESCompositeShader = {
         col = mix(col, vec3(0.95, 0.09, 0.24), dmgMask * 0.72);
       }
 
-      // Atmospheric Horror Vignette
-      float vig = smoothstep(0.38, 0.92, dist);
+      // Atmospheric Vignette
+      float vig = smoothstep(0.40, 0.96, dist);
       col *= (1.0 - vig * uVignette);
 
-      // Subtle Spider-Verse color richness
+      // Rich Illustrated Saturation Balance
       float lum = luma(col);
-      col = mix(vec3(lum), col, 1.1);
+      col = mix(vec3(lum), col, 1.08);
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -230,17 +309,21 @@ const SpiderVerseACESCompositeShader = {
 };
 
 /**
- * Linear-HDR Post-Processing Pipeline:
+ * AAA Painterly Comic-Realism Post-Processing Pipeline:
  * 1. Main Scene -> HalfFloatType RenderTarget WITH Hardware DepthTexture
- * 2. Depth-Driven 8-Tap SSAO + Volumetric Distance/Height Fog Pass (Linear HDR)
- * 3. Emissive Selective UnrealBloomPass (Linear HDR)
- * 4. ACES Filmic Tone Mapping + Linear-to-sRGB + Spider-Verse Ink Edge / Vignette Pass
+ * 2. Opaque Geometry View-Space Normal Pass -> normalRT (for razor-clean Depth+Normal Sobel ink!)
+ * 3. Depth-Driven 8-Tap SSAO + Volumetric Distance/Height Fog Pass (Linear HDR)
+ * 4. Emissive Selective UnrealBloomPass (Linear HDR)
+ * 5. Painterly Gouache Pass + ACES Filmic + Depth/Normal Ink Outlines + Warm/Cool Grading
  */
 export class PostProcessing {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private sceneRT: THREE.WebGLRenderTarget;
+  private normalRT: THREE.WebGLRenderTarget;
+  private normalOverrideMat: THREE.MeshNormalMaterial;
+  private hiddenForNormalPass: THREE.Object3D[] = [];
 
   public composer: EffectComposer;
   public depthFogPass: ShaderPass;
@@ -257,7 +340,7 @@ export class PostProcessing {
     const w = Math.max(1, size.x);
     const h = Math.max(1, size.y);
 
-    // Linear HDR main scene target with real Hardware DepthTexture for SSAO & Volumetric Fog!
+    // Linear HDR main scene target with real Hardware DepthTexture for SSAO, Fog & Silhouette Ink!
     const depthTexture = new THREE.DepthTexture(w, h);
     depthTexture.type = THREE.UnsignedIntType;
     depthTexture.format = THREE.DepthFormat;
@@ -269,6 +352,14 @@ export class PostProcessing {
       depthTexture,
     });
 
+    // Half-resolution View-Space Normal buffer (4x lower fill rate on mobile with crisp normal crease detection!)
+    this.normalRT = new THREE.WebGLRenderTarget(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)), {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+    });
+    this.normalOverrideMat = new THREE.MeshNormalMaterial();
+
     const composerRT = new THREE.WebGLRenderTarget(w, h, {
       type: THREE.HalfFloatType,
       minFilter: THREE.LinearFilter,
@@ -277,7 +368,7 @@ export class PostProcessing {
 
     this.composer = new EffectComposer(renderer, composerRT);
 
-    // Pass 1: Read HDR sceneRT (via tScene so EffectComposer never overwrites it) + DepthTexture -> SSAO + Volumetric Fog
+    // Pass 1: Read HDR sceneRT + DepthTexture -> SSAO + Volumetric Fog
     this.depthFogPass = new ShaderPass(DepthSSAOAndVolumetricFogShader, '');
     this.depthFogPass.uniforms.tScene.value = this.sceneRT.texture;
     this.depthFogPass.uniforms.tDepth.value = depthTexture;
@@ -290,9 +381,13 @@ export class PostProcessing {
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.52, 0.92);
     this.composer.addPass(this.bloomPass);
 
-    // Pass 3: True ACES Filmic Tone Mapping + sRGB + Spider-Verse Ink Outline & Speedlines
+    // Pass 3: Painterly ACES Filmic + Depth/Normal Sobel Ink Outlines + Warm/Cool Grading
     this.comicPass = new ShaderPass(SpiderVerseACESCompositeShader);
+    this.comicPass.uniforms.tDepth.value = depthTexture;
+    this.comicPass.uniforms.tNormal.value = this.normalRT.texture;
     this.comicPass.uniforms.uResolution.value.set(w, h);
+    this.comicPass.uniforms.uCameraNear.value = camera.near;
+    this.comicPass.uniforms.uCameraFar.value = camera.far;
     this.composer.addPass(this.comicPass);
   }
 
@@ -301,6 +396,7 @@ export class PostProcessing {
     const rw = Math.max(1, Math.floor(w * pr));
     const rh = Math.max(1, Math.floor(h * pr));
     this.sceneRT.setSize(rw, rh);
+    this.normalRT.setSize(Math.max(1, Math.floor(rw * 0.5)), Math.max(1, Math.floor(rh * 0.5)));
     this.composer.setSize(w, h);
     this.bloomPass.setSize(w, h);
     this.depthFogPass.uniforms.uResolution.value.set(rw, rh);
@@ -321,21 +417,33 @@ export class PostProcessing {
     this.depthFogPass.uniforms.uTime.value += dt;
     this.depthFogPass.uniforms.uCameraNear.value = this.camera.near;
     this.depthFogPass.uniforms.uCameraFar.value = this.camera.far;
+    this.comicPass.uniforms.uCameraNear.value = this.camera.near;
+    this.comicPass.uniforms.uCameraFar.value = this.camera.far;
 
     if (opts.isBakery) {
-      // Cozy moody pre-dawn golden hearth haze (concept art matched: warm shadows, never overbright!)
-      this.depthFogPass.uniforms.uFogColor.value.setHex(0x1b120e);
-      this.depthFogPass.uniforms.uFogAccent.value.setHex(0x3a261a);
-      this.depthFogPass.uniforms.uFogDensity.value = 0.011;
-      this.depthFogPass.uniforms.uAoStrength.value = 0.58;
+      // Cozy moody pre-dawn golden hearth warmth fighting cool rainy twilight blue (exact concept art grading!)
+      this.depthFogPass.uniforms.uFogColor.value.setHex(0x160f0d);
+      this.depthFogPass.uniforms.uFogAccent.value.setHex(0x2f211b);
+      this.depthFogPass.uniforms.uFogDensity.value = 0.0075;
+      this.depthFogPass.uniforms.uAoStrength.value = 0.66;
       this.comicPass.uniforms.uExposure.value = 1.04;
+      this.comicPass.uniforms.uInkColor.value.setHex(0x160c08);
+      this.comicPass.uniforms.uShadowTint.value.setHex(0x1c2d44);
+      this.comicPass.uniforms.uWarmSplit.value = 0.32;
+      this.comicPass.uniforms.uEdgeStrength.value = 0.54;
+      this.bloomPass.threshold = 0.84;
     } else {
       // Gritty Prey/Dead Space low-lying cool industrial gunmetal/slate volumetric mist!
       this.depthFogPass.uniforms.uFogColor.value.setHex(0x0b121b);
       this.depthFogPass.uniforms.uFogAccent.value.setHex(0x1c2d3e);
-      this.depthFogPass.uniforms.uFogDensity.value = 0.0165;
+      this.depthFogPass.uniforms.uFogDensity.value = 0.0155;
       this.depthFogPass.uniforms.uAoStrength.value = 0.68;
       this.comicPass.uniforms.uExposure.value = 1.06;
+      this.comicPass.uniforms.uInkColor.value.setHex(0x0d121c);
+      this.comicPass.uniforms.uShadowTint.value.setHex(0x142235);
+      this.comicPass.uniforms.uWarmSplit.value = 0.16;
+      this.comicPass.uniforms.uEdgeStrength.value = 0.72;
+      this.bloomPass.threshold = 0.92;
     }
 
     this.comicPass.uniforms.uTime.value += dt;
@@ -349,15 +457,61 @@ export class PostProcessing {
   }
 
   public render(): void {
-    // 1. Render scene into Linear HDR RenderTarget with DepthTexture (disable renderer tonemap so ACES runs once at output!)
     const prevTonemap = this.renderer.toneMapping;
     this.renderer.toneMapping = THREE.NoToneMapping;
+
+    // 1. Render main scene into Linear HDR RenderTarget with Hardware DepthTexture
     this.renderer.setRenderTarget(this.sceneRT);
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
+
+    // 2. Render opaque geometry View-Space Normals for crisp AAA Depth+Normal Sobel ink!
+    // Skip shadow maps, Reflector mirrors, translucent overlays, particles & back-face outlines for blazing mobile 60 FPS!
+    this.hiddenForNormalPass.length = 0;
+    this.scene.traverse((obj) => {
+      if (!obj.visible) return;
+      if (obj.type === 'Points' || obj.type === 'Reflector' || obj.userData.skipNormalOutline) {
+        obj.visible = false;
+        this.hiddenForNormalPass.push(obj);
+        return;
+      }
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        const mat = mesh.material as THREE.Material | THREE.Material[];
+        const isTransparentOverlay =
+          !Array.isArray(mat) &&
+          ((mat.transparent && !mat.depthWrite) || mat.side === THREE.BackSide);
+        if (isTransparentOverlay) {
+          mesh.visible = false;
+          this.hiddenForNormalPass.push(mesh);
+        }
+      }
+    });
+
+    const prevOverride = this.scene.overrideMaterial;
+    const prevBg = this.scene.background;
+    const prevShadowAuto = this.renderer.shadowMap.autoUpdate;
+    try {
+      this.renderer.shadowMap.autoUpdate = false;
+      this.scene.overrideMaterial = this.normalOverrideMat;
+      this.scene.background = null;
+      this.renderer.setRenderTarget(this.normalRT);
+      this.renderer.setClearColor(0x8080ff, 1);
+      this.renderer.clear();
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      this.renderer.shadowMap.autoUpdate = prevShadowAuto;
+      this.scene.overrideMaterial = prevOverride;
+      this.scene.background = prevBg;
+      for (let i = 0; i < this.hiddenForNormalPass.length; i++) {
+        this.hiddenForNormalPass[i].visible = true;
+      }
+      this.hiddenForNormalPass.length = 0;
+    }
+
     this.renderer.setRenderTarget(null);
 
-    // Feed HDR scene color texture into pass 1 of composer
+    // 3. Feed HDR color + Depth + Normals through SSAO/Fog -> Bloom -> Painterly ACES Ink Composite
     this.depthFogPass.uniforms.tScene.value = this.sceneRT.texture;
     this.composer.render();
     this.renderer.toneMapping = prevTonemap;

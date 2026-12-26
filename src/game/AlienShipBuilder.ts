@@ -939,6 +939,7 @@ export class AlienShipBuilder {
     this.atriumReflector.rotation.x = -Math.PI / 2;
     this.atriumReflector.position.set(0, 0.012, -104);
     this.atriumReflector.visible = false;
+    this.atriumReflector.userData.skipNormalOutline = true;
     this.group.add(this.atriumReflector);
 
     for (const [bx, bz] of [
@@ -1479,6 +1480,7 @@ export class AlienShipBuilder {
     this.bridgeReflector.rotation.x = -Math.PI / 2;
     this.bridgeReflector.position.set(0, 3.012, -206);
     this.bridgeReflector.visible = false;
+    this.bridgeReflector.userData.skipNormalOutline = true;
     this.group.add(this.bridgeReflector);
 
     const bridgeCausticMat = createWaterCausticsMaterial({

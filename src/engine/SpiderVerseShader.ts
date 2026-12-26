@@ -35,13 +35,17 @@ export function createStylizedEnvMap(renderer: THREE.WebGLRenderer, warmMode = f
 
   const panels: { pos: [number, number, number]; scale: [number, number, number]; col: number }[] = warmMode
     ? [
-        { pos: [0, 8, 0], scale: [14, 1, 14], col: 0xffd18c },
-        { pos: [-8, 3, -4], scale: [1, 6, 10], col: 0xd9682c },
-        { pos: [8, 3, 4], scale: [1, 6, 10], col: 0x4d7396 },
-        { pos: [0, -6, 0], scale: [14, 1, 14], col: 0x3b221a },
+        // Bright warm brass pendant & hearth key on top/left + luminous rainy steel-blue window + violet saucer on right so stainless bowls & copper pots gleam!
+        { pos: [-2, 8, -1], scale: [14, 1, 14], col: 0xffebc2 },
+        { pos: [-5, 3, -8], scale: [10, 7, 1], col: 0xffa652 },
+        { pos: [9, 4, 0], scale: [1, 8, 16], col: 0x84c2f2 },
+        { pos: [9, 5, -2], scale: [1, 4, 6], col: 0xc88cff },
+        { pos: [-9, 3, 2], scale: [1, 7, 12], col: 0x996a4a },
+        { pos: [0, 3, 9], scale: [14, 6, 1], col: 0x8a7564 },
+        { pos: [0, -6, 0], scale: [14, 1, 14], col: 0x5c4234 },
       ]
     : [
-        { pos: [0, 9, 0], scale: [16, 1, 16], col: 0x9bc4d8 },
+        { pos: [0, 9, 0], scale: [16, 1, 16], col: 0xa6cce0 },
         { pos: [-9, 3, -3], scale: [1, 7, 12], col: 0x5c2748 },
         { pos: [9, 3, 3], scale: [1, 7, 12], col: 0x265b6e },
         { pos: [0, 3, -9], scale: [12, 6, 1], col: 0x28364a },
@@ -129,53 +133,46 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <dithering_fragment>',
       `
-      // --- Spider-Verse AAA PBR v3: Cel Bands + Procedural Micro-Noise + SSS + Schlick Fresnel Rim ---
+      // --- AAA Painterly Comic-Realism PBR v4 (Arcane / Borderlands / Dishonored style) ---
+      // Preserves full PBR specular highlights & material realism while adding soft comic pen-ink hatching in deep shadow creases!
       vec3 baseRgb = gl_FragColor.rgb;
       float luma = dot(baseRgb, vec3(0.299, 0.587, 0.114));
-
-      // Gentle painterly comic-realism quantization preserving rich PBR shading & HDR headroom
       float clampedLuma = clamp(luma, 0.0, 1.0);
-      float stepped = floor(clampedLuma * 5.8 + 0.34) / 5.8;
-      float stylizedLuma = mix(clampedLuma, stepped, 0.22);
-      float ratio = (luma > 0.004) ? (stylizedLuma / max(luma, 0.004)) : 1.0;
-      vec3 celRgb = mix(baseRgb, baseRgb * clamp(ratio, 0.78, 1.22), 0.45);
 
-      // Subtle neutral-slate shadow depth (no washed-out purple cast!)
-      vec3 shadowBounce = vec3(0.014, 0.018, 0.026);
-      float darkLift = smoothstep(0.14, 0.0, clampedLuma);
-      celRgb = max(celRgb, mix(celRgb, celRgb + shadowBounce * 0.35, darkLift));
+      // Gentle painterly tonal contrast (rich shadows + creamy highlights, NO harsh flat cel stair-steps!)
+      float softBand = smoothstep(0.0, 1.0, clampedLuma);
+      float shaped = mix(clampedLuma, softBand, 0.18);
+      float ratio = (luma > 0.004) ? (shaped / max(luma, 0.004)) : 1.0;
+      vec3 celRgb = mix(baseRgb, baseRgb * clamp(ratio, 0.86, 1.16), 0.35);
 
-      // Refined Ben-Day comic halftone only in deep shadow transitions (no harsh stipple noise!)
-      vec2 sc = gl_FragCoord.xy * 0.28;
-      float ca = 0.8660254;
-      float sa = 0.5;
-      vec2 rotSc = vec2(sc.x * ca - sc.y * sa, sc.x * sa + sc.y * ca);
-      vec2 cell = fract(rotSc) - 0.5;
-      float dotDist = length(cell);
-      float shadowBand = smoothstep(0.42, 0.14, clampedLuma) * smoothstep(0.02, 0.10, clampedLuma);
-      float dotRadius = mix(0.08, 0.30, shadowBand);
-      float halftone = smoothstep(dotRadius, dotRadius - 0.08, dotDist);
-      float microNoise = (svHash(floor(gl_FragCoord.xy * 0.5)) - 0.5) * 0.009;
+      // Delicate Directional Pen-Ink Cross-Hatching tucked ONLY in deep shadow terminators (zero noisy dots!)
+      vec2 frag = gl_FragCoord.xy;
+      float hatchA = sin((frag.x * 0.78 + frag.y * 0.62) * 1.25);
+      float hatchB = sin((frag.x * 0.62 - frag.y * 0.78) * 1.15);
+      float lineA = smoothstep(0.76, 0.94, hatchA);
+      float lineB = smoothstep(0.82, 0.96, hatchB);
+      float midShadow = smoothstep(0.26, 0.07, clampedLuma) * smoothstep(0.015, 0.06, clampedLuma);
+      float deepShadow = smoothstep(0.14, 0.03, clampedLuma) * smoothstep(0.008, 0.035, clampedLuma);
+      float hatchMask = clamp(lineA * midShadow * 0.55 + lineB * deepShadow * 0.48, 0.0, 1.0);
 
-      vec3 inkTint = vec3(0.025, 0.028, 0.042);
-      celRgb = mix(celRgb, mix(celRgb * 0.76, inkTint, 0.32), halftone * shadowBand * uHalftoneStrength * 0.65);
-      celRgb += vec3(microNoise) * (0.25 + shadowBand * 0.5);
+      vec3 inkTint = vec3(0.038, 0.028, 0.032);
+      celRgb = mix(celRgb, mix(celRgb * 0.68, inkTint, 0.38), hatchMask * uHalftoneStrength * 0.82);
 
-      // View-dependent Subsurface Scattering (SSS) wrap & grazing translucency
+      // View-dependent Subsurface Scattering (SSS) wrap & grazing translucency (warm skin, pink buttercream, foliage)
       vec3 N = normalize(normal);
       vec3 V = normalize(vViewPosition);
       float ndotv = max(dot(N, V), 0.0);
       if (uSssStrength > 0.001) {
-        float wrapLight = smoothstep(0.04, 0.62, clampedLuma);
-        float sssEdge = pow(1.0 - ndotv, 1.85);
+        float wrapLight = smoothstep(0.04, 0.64, clampedLuma);
+        float sssEdge = pow(1.0 - ndotv, 1.75);
         float sssThickness = (0.35 + 0.65 * sssEdge) * (0.28 + 0.72 * wrapLight);
         celRgb += uSssColor * sssThickness * uSssStrength;
       }
 
-      // Physically-grounded Schlick Fresnel Chromatic Rim Light
+      // Physically-grounded Schlick Fresnel Rim Light (catches window twilight & neon corridor accents)
       float fresnel = pow(1.0 - ndotv, uRimPower);
-      float rimBand = mix(fresnel, smoothstep(0.24, 0.72, fresnel), 0.45);
-      float rimVis = mix(0.42, 1.0, smoothstep(0.02, 0.28, clampedLuma));
+      float rimBand = mix(fresnel, smoothstep(0.28, 0.76, fresnel), 0.32);
+      float rimVis = mix(0.36, 1.0, smoothstep(0.02, 0.26, clampedLuma));
       celRgb += uRimColor * rimBand * uRimStrength * rimVis;
 
       gl_FragColor.rgb = celRgb;
@@ -192,15 +189,17 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
 
 export function addInkOutline(
   mesh: THREE.Mesh,
-  thickness = 1.032,
-  color: THREE.ColorRepresentation = 0x090714
+  thickness = 1.014,
+  color: THREE.ColorRepresentation = 0x160e0b
 ): THREE.Mesh {
+  // Subtle silhouette helper — primary crisp comic linework now comes from the AAA Depth+Normal Sobel pass!
+  const refined = 1 + (thickness - 1) * 0.36;
   const outlineMat = new THREE.MeshBasicMaterial({
     color,
     side: THREE.BackSide,
   });
   const outline = new THREE.Mesh(mesh.geometry, outlineMat);
-  outline.scale.setScalar(thickness);
+  outline.scale.setScalar(refined);
   outline.raycast = () => {};
   mesh.add(outline);
   return outline;

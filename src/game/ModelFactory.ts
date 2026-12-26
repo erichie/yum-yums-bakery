@@ -1362,25 +1362,92 @@ export const ModelFactory = {
   },
 
   createCopperPanRack(): THREE.Group {
+    // Concept-exact open wrought-iron rectangular ceiling pot rack on chains with gleaming 3D hammered copper saucepans & skillets!
     const g = new THREE.Group();
-    const iron = createStylizedMaterial({ color: 0x22202e, metalness: 0.78, roughness: 0.35 });
-    const copper = createStylizedMaterial({ color: 0xd9743b, metalness: 0.88, roughness: 0.18, rimColor: 0xffd27d });
+    const iron = createStylizedMaterial({ color: 0x1d1d22, metalness: 0.78, roughness: 0.38, rimColor: 0x8eaac4, rimStrength: 0.25 });
+    const copper = createStylizedMaterial({
+      color: 0xd9733a,
+      metalness: 0.86,
+      roughness: 0.2,
+      rimColor: 0xffe0a3,
+      rimStrength: 0.45,
+    });
+    copper.envMapIntensity = 1.25;
+    const tinInner = createStylizedMaterial({ color: 0x5c534c, metalness: 0.65, roughness: 0.42, rimColor: 0xd6c7b4, rimStrength: 0.2 });
+    const brass = createStylizedMaterial({ color: 0xd4a448, metalness: 0.85, roughness: 0.22 });
 
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 0.9), iron);
-    g.add(bar);
-    for (const sx of [-1.4, 1.4]) {
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 6), iron);
-      chain.position.set(sx, 0.6, 0);
-      g.add(chain);
+    const rackW = 3.2;
+    const rackD = 0.82;
+    // Open rectangular wrought-iron perimeter bars (NEVER a solid flat ceiling slab!)
+    for (const fz of [-rackD / 2, rackD / 2]) {
+      const longBar = new THREE.Mesh(new THREE.BoxGeometry(rackW, 0.055, 0.04), iron);
+      longBar.position.set(0, 0, fz);
+      g.add(longBar);
     }
-    for (let i = 0; i < 4; i++) {
-      const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.22 + (i % 2) * 0.06, 0.2, 0.06, 16), copper);
-      pan.rotation.x = Math.PI / 2;
-      pan.position.set(-1.15 + i * 0.78, -0.38, 0);
-      addInkOutline(pan, 1.04);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35, 6), iron);
-      stem.position.set(-1.15 + i * 0.78, -0.15, 0);
-      g.add(pan, stem);
+    for (const fx of [-rackW / 2, rackW / 2]) {
+      const endBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.055, rackD), iron);
+      endBar.position.set(fx, 0, 0);
+      g.add(endBar);
+    }
+    // Open interior grid slats
+    for (let x = -1.2; x <= 1.21; x += 0.48) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, rackD - 0.04), iron);
+      slat.position.set(x, 0, 0);
+      g.add(slat);
+    }
+    // 4 Corner Hanging Chains rising cleanly to the ceiling rafters
+    for (const [cx, cz] of [[-1.48, -0.38], [1.48, -0.38], [-1.48, 0.38], [1.48, 0.38]]) {
+      for (let lk = 0; lk < 8; lk++) {
+        const link = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.008, 6, 10), iron);
+        link.position.set(cx, 0.06 + lk * 0.135, cz);
+        link.rotation.y = lk % 2 === 0 ? 0 : Math.PI / 2;
+        g.add(link);
+      }
+    }
+
+    // 6 Deep Sculpted 3D LatheGeometry Hammered Copper Saucepans & Skillets hung in dramatic 3/4 profile (concept art!)
+    // Positive 3/4 yaw (+0.96..+1.26) shows gleaming curved copper cylindrical drums catching warm oven & cool window reflections!
+    const panSpecs: [number, number, number, number, number][] = [
+      [-1.18, 0.36, 0.21, 0.17, 1.08],
+      [-0.44, 0.36, 0.25, 0.22, 1.18],
+      [0.36, 0.36, 0.19, 0.15, 1.02],
+      [1.14, 0.36, 0.26, 0.24, 1.24],
+      [-0.82, -0.36, 0.22, 0.14, 1.14],
+      [0.78, -0.36, 0.23, 0.16, 1.06],
+    ];
+    for (const [px, pz, rad, depth, yaw] of panSpecs) {
+      const pGrp = new THREE.Group();
+      pGrp.position.set(px, -0.02, pz);
+      pGrp.rotation.y = yaw;
+      // S-hook
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0085, 6, 12, Math.PI * 1.45), iron);
+      hook.position.y = -0.05;
+      // Long curved forged iron pan handle hanging downward from S-hook
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.014), iron);
+      handle.position.set(0, -0.24, 0);
+      // Rivet tab connecting handle to deep copper pan body
+      const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.025, 8), brass);
+      rivet.rotation.x = Math.PI / 2;
+      rivet.position.set(0, -0.4, 0.01);
+      // Deep sculpted 3D cylindrical hammered copper saucepan / skillet
+      const panPts = [
+        new THREE.Vector2(0.001, 0),
+        new THREE.Vector2(rad * 0.92, 0),
+        new THREE.Vector2(rad, 0.022),
+        new THREE.Vector2(rad * 1.03, depth),
+        new THREE.Vector2(rad * 0.96, depth),
+      ];
+      const panBody = new THREE.Mesh(new THREE.LatheGeometry(panPts, 20), copper);
+      panBody.rotation.x = Math.PI / 2;
+      panBody.position.set(0, -0.4 - rad * 0.88, -depth * 0.45);
+      // Recessed warm dark-pewter interior lining
+      const inner = new THREE.Mesh(new THREE.CircleGeometry(rad * 0.93, 18), tinInner);
+      inner.position.set(0, -0.4 - rad * 0.88, depth * 0.46);
+      // Gleaming copper rim lip
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(rad * 1.0, 0.012, 8, 20), copper);
+      rim.position.set(0, -0.4 - rad * 0.88, depth * 0.54);
+      pGrp.add(hook, handle, rivet, panBody, inner, rim);
+      g.add(pGrp);
     }
     return g;
   },

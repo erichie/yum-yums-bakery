@@ -226,90 +226,147 @@ function buildPBRSet(
 }
 
 export const ProceduralPBR = {
-  bakeryTile(rx = 7, ry = 6): ProceduralPBRSet {
-    return buildPBRSet('pbr_bakeryTile', 256, rx, ry, 2.2, (u, v) => {
+  bakeryTile(rx = 12, ry = 10): ProceduralPBRSet {
+    // Concept-matched weathered terracotta-red & dusty-cream quarry tiles with glossy worn faces & matte grime grout!
+    return buildPBRSet('pbr_bakeryTile_v2', 512, rx, ry, 2.1, (u, v) => {
       const cu = (u * 2) % 1;
       const cv = (v * 2) % 1;
-      const check = (Math.floor(u * 2) + Math.floor(v * 2)) % 2 === 0;
+      const ti = Math.floor(u * 2);
+      const tj = Math.floor(v * 2);
+      const check = (ti + tj) % 2 === 0;
       const edgeDist = Math.min(cu, 1 - cu, cv, 1 - cv);
-      const grout = edgeDist < 0.036;
-      const bevel = Math.min(1, Math.max(0, (edgeDist - 0.036) / 0.055));
+      const groutW = 0.028;
+      const grout = edgeDist < groutW;
+      const bevel = Math.min(1, Math.max(0, (edgeDist - groutW) / 0.06));
 
-      const fbm = tileableFbm(u, v, 8, 3, 11);
+      const fbm = tileableFbm(u, v, 8, 4, 11);
+      const fine = tileableFbm(u, v, 24, 3, 23);
       const flour = tileableFbm(u, v, 4, 3, 29);
-      const flourMask = Math.max(0, (flour - 0.62) * 2.2);
+      const flourMask = Math.max(0, (flour - 0.6) * 2.1);
 
       if (grout) {
-        return { r: 34, g: 26, b: 24, h: 0.1 + fbm * 0.06, rough: 0.94, ao: 0.58 };
+        // Warm dusty charcoal-taupe grout (matte, recessed)
+        return { r: 48, g: 38, b: 34, h: 0.08 + fine * 0.08, rough: 0.96, ao: 0.56 };
       }
 
-      const baseR = check ? 142 : 210;
-      const baseG = check ? 54 : 188;
-      const baseB = check ? 44 : 154;
-      const noiseTint = 0.88 + fbm * 0.18;
+      // Desaturated painterly terracotta-rust & warm parchment-cream (matching Act 1 concept art, NEVER neon orange!)
+      const tileVar = 0.92 + hash2(ti, tj, 19) * 0.14;
+      const baseR = check ? 136 : 196;
+      const baseG = check ? 62 : 176;
+      const baseB = check ? 50 : 146;
+      // Painterly brush variation + subtle chipped corner wear
+      const brush = 0.85 + fbm * 0.22 + (fine - 0.5) * 0.08;
+      const cornerWear = edgeDist < 0.09 ? 0.91 : 1.0;
 
-      const r = baseR * noiseTint * (1 - flourMask * 0.3) + 240 * flourMask * 0.3;
-      const g = baseG * noiseTint * (1 - flourMask * 0.3) + 230 * flourMask * 0.3;
-      const b = baseB * noiseTint * (1 - flourMask * 0.3) + 210 * flourMask * 0.3;
+      const r = baseR * brush * tileVar * cornerWear * (1 - flourMask * 0.28) + 232 * flourMask * 0.28;
+      const g = baseG * brush * tileVar * cornerWear * (1 - flourMask * 0.28) + 220 * flourMask * 0.28;
+      const b = baseB * brush * tileVar * cornerWear * (1 - flourMask * 0.28) + 200 * flourMask * 0.28;
 
-      // Glossy worn ceramic tile faces (rough ~0.18..0.34) catching warm oven + cool twilight reflections!
-      const rough = Math.min(0.88, 0.17 + (1 - bevel) * 0.24 + flourMask * 0.58 + fbm * 0.14);
-      const h = 0.72 + bevel * 0.24 + fbm * 0.04;
-      const ao = 0.82 + bevel * 0.18;
+      // Glossy worn quarry stone centers (rough 0.14..0.28) catch warm fire & cool blue window sheen!
+      const rough = Math.min(0.92, 0.14 + (1 - bevel) * 0.34 + flourMask * 0.58 + fbm * 0.16);
+      const h = 0.72 + bevel * 0.22 + (fine - 0.5) * 0.05;
+      const ao = 0.8 + bevel * 0.2;
       return { r, g, b, h, rough, ao };
     });
   },
 
   brickWall(rx = 4, ry = 2): ProceduralPBRSet {
-    return buildPBRSet('pbr_brickWall', 256, rx, ry, 3.2, (u, v) => {
-      const rows = 8;
-      const cols = 4;
+    // Concept-matched moody smoked mahogany/burnt-umber artisan brick (14x7 courses, matte rough clay, deep warm charcoal mortar!)
+    return buildPBRSet('pbr_brickWall_v3', 512, rx, ry, 2.4, (u, v) => {
+      const rows = 14;
+      const cols = 7;
       const row = Math.floor(v * rows);
       const offset = (row % 2) * 0.5;
+      const col = Math.floor(u * cols + offset);
       const bu = (u * cols + offset) % 1;
       const bv = (v * rows) % 1;
-      const mortar = bu < 0.055 || bu > 0.945 || bv < 0.1 || bv > 0.9;
-      const n = tileableFbm(u, v, 12, 4, 41);
-      const cell = tileableVoronoi(u, v, 10, 53);
+
+      const n = tileableFbm(u, v, 16, 4, 41);
+      const grain = tileableFbm(u, v, 36, 3, 59);
+      const cell = tileableVoronoi(u, v, 18, 53);
+
+      // Slightly irregular hand-laid mortar width using noise wobble
+      const wobble = (n - 0.5) * 0.024;
+      const mortar = bu < 0.045 + wobble || bu > 0.955 + wobble || bv < 0.09 + wobble || bv > 0.91 + wobble;
 
       if (mortar) {
-        return { r: 44, g: 34, b: 30, h: 0.12 + n * 0.12, rough: 0.96, ao: 0.55 };
+        return { r: 42, g: 34, b: 30, h: 0.1 + grain * 0.14, rough: 0.97, ao: 0.56 };
       }
-      const shade = 0.76 + hash2(Math.floor(u * cols + offset) % cols, row, 7) * 0.34;
-      const edge = Math.min((bu - 0.055) / 0.08, (0.945 - bu) / 0.08, (bv - 0.1) / 0.12, (0.9 - bv) / 0.12, 1);
-      const h = 0.58 + edge * 0.28 + n * 0.12 + cell * 0.06;
+      const h1 = hash2(col % cols, row, 7);
+      const h2 = hash2(col % cols, row, 29);
+      // Desaturated smoked umber, aged dusty mahogany, weathered taupe-terracotta (matches Act 1 concept art!)
+      const baseR = 82 + h1 * 44;
+      const baseG = 46 + h1 * 22 + h2 * 10;
+      const baseB = 36 + h2 * 16;
+      const edge = Math.min((bu - 0.045) / 0.1, (0.955 - bu) / 0.1, (bv - 0.09) / 0.14, (0.91 - bv) / 0.14, 1);
+      const paint = 0.82 + n * 0.24 + (grain - 0.5) * 0.1;
+      const h = 0.52 + edge * 0.3 + n * 0.1 + cell * 0.08;
       return {
-        r: 148 * shade * (0.88 + n * 0.22),
-        g: 64 * shade * (0.88 + n * 0.22),
-        b: 46 * shade * (0.88 + n * 0.22),
+        r: baseR * paint,
+        g: baseG * paint,
+        b: baseB * paint,
         h,
-        rough: 0.74 + n * 0.18,
-        ao: 0.74 + edge * 0.26,
+        rough: Math.min(0.97, 0.84 + grain * 0.13), // Matte weathered clay bricks
+        ao: 0.7 + edge * 0.3,
       };
     });
   },
 
   woodCounter(rx = 3, ry = 1): ProceduralPBRSet {
-    return buildPBRSet('pbr_woodCounter', 256, rx, ry, 2.0, (u, v) => {
-      const planks = 6;
+    // Concept-matched rich butcher-block oak staves with hand-painted wood fibers, bevel joints & satin oil finish!
+    return buildPBRSet('pbr_woodCounter_v2', 512, rx, ry, 2.2, (u, v) => {
+      const planks = 8;
       const pv = (v * planks) % 1;
       const plankIdx = Math.floor(v * planks);
-      const seam = pv < 0.045 || pv > 0.955;
-      // Stretched directional FBM for realistic butcher-block wood fibers!
-      const grain = tileableFbm(u * 0.4 + plankIdx * 0.37, v * 3.5, 8, 4, 67);
-      const ring = Math.sin((v * 26 + grain * 5.2) * Math.PI) * 0.5 + 0.5;
-      const tone = 0.88 + hash2(plankIdx, 1, 9) * 0.22;
+      const endJoint = Math.abs(((u * 2 + (plankIdx % 3) * 0.33) % 1) - 0.5) < 0.008;
+      const seam = pv < 0.036 || pv > 0.964 || endJoint;
+
+      const grain = tileableFbm(u * 0.35 + plankIdx * 0.41, v * 5.0, 10, 4, 67);
+      const fine = tileableFbm(u * 0.8, v * 14.0, 14, 3, 73);
+      const ring = Math.sin((v * 34 + grain * 6.4) * Math.PI) * 0.5 + 0.5;
+      const tone = 0.84 + hash2(plankIdx, 1, 9) * 0.26;
 
       if (seam) {
-        return { r: 66, g: 38, b: 20, h: 0.2, rough: 0.92, ao: 0.68 };
+        return { r: 52, g: 29, b: 15, h: 0.16, rough: 0.94, ao: 0.62 };
       }
+      const edgeAO = Math.min(1, Math.min(pv, 1 - pv) / 0.08);
       return {
-        r: (172 + ring * 26) * tone,
-        g: (112 + ring * 18) * tone,
-        b: (62 + ring * 12) * tone,
-        h: 0.65 + ring * 0.22 + grain * 0.12,
-        rough: 0.36 + (1 - ring) * 0.26 + grain * 0.12,
-        ao: 0.9 + Math.min(pv, 1 - pv) * 0.6,
+        r: (162 + ring * 28 + (fine - 0.5) * 14) * tone,
+        g: (106 + ring * 20 + (fine - 0.5) * 10) * tone,
+        b: (58 + ring * 12 + (fine - 0.5) * 6) * tone,
+        h: 0.62 + ring * 0.2 + grain * 0.12 + edgeAO * 0.06,
+        rough: 0.34 + (1 - ring) * 0.24 + fine * 0.14,
+        ao: 0.82 + edgeAO * 0.18,
+      };
+    });
+  },
+
+  walnutCabinet(rx = 2, ry = 1): ProceduralPBRSet {
+    // Rich hand-inked raised-panel dark walnut cabinetry with recessed bevel frame & warm brass sheen!
+    return buildPBRSet('pbr_walnutCab_v1', 512, rx, ry, 2.6, (u, v) => {
+      const pu = (u * 2) % 1;
+      const pv = v;
+      const grain = tileableFbm(u * 2.5, v * 0.6, 8, 4, 91);
+      const ring = Math.sin((u * 28 + grain * 4.5) * Math.PI) * 0.5 + 0.5;
+      // Outer rail/stile frame + recessed inner beveled door panel + upper drawer line
+      const isDrawerGap = Math.abs(pv - 0.24) < 0.015;
+      const isDoorGap = pu < 0.025 || pu > 0.975 || pv < 0.02 || pv > 0.98;
+      const inPanel = pu > 0.14 && pu < 0.86 && pv > 0.34 && pv < 0.88;
+      const panelEdge =
+        inPanel && (pu < 0.18 || pu > 0.82 || pv < 0.38 || pv > 0.84);
+
+      if (isDrawerGap || isDoorGap) {
+        return { r: 24, g: 13, b: 8, h: 0.08, rough: 0.95, ao: 0.48 };
+      }
+      const shade = panelEdge ? 0.68 : inPanel ? 0.92 : 1.06;
+      const h = panelEdge ? 0.42 : inPanel ? 0.56 : 0.78;
+      return {
+        r: (118 + ring * 24) * shade,
+        g: (68 + ring * 15) * shade,
+        b: (34 + ring * 8) * shade,
+        h: h + grain * 0.08,
+        rough: 0.44 + grain * 0.18,
+        ao: panelEdge ? 0.64 : 0.94,
       };
     });
   },
