@@ -3,6 +3,7 @@ import {
   addBalancedInkOutline,
   applyHandPose,
   createArticulatedChefHand,
+  createPainterlyPuffCloud,
   earthMat,
   getDamascusTex,
   getPakkawoodTex,
@@ -189,7 +190,22 @@ export function createPieServerWorldMesh(): { group: THREE.Group; spinPivot: THR
   );
   gyroRing.add(ringBody, ringGlow);
 
-  spinPivot.add(blade, handle, tang, gyroRing);
+  // High-RPM cyan-silver spinning motion-blur disc so airborne boomerang reads crisply!
+  const spinBlur = new THREE.Mesh(
+    new THREE.RingGeometry(0.06, 0.23, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x8ef7ff,
+      transparent: true,
+      opacity: 0.3,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  spinBlur.rotation.x = Math.PI / 2;
+  spinBlur.userData.skipNormalOutline = true;
+
+  spinPivot.add(blade, handle, tang, gyroRing, spinBlur);
   return { group, spinPivot, gyroRing };
 }
 
@@ -240,6 +256,21 @@ export const WeaponModelsExtended = {
     backPlate.position.z = 0.01;
     addBalancedInkOutline(backPlate, 0.002);
     shieldRoot.add(backPlate);
+
+    // Sizzling heated interior waffle grid plate (glows warm amber-orange when clamshell cracks open to vent!)
+    const heatedInnerPlate = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.145, 0.145, 0.008, 20),
+      earthMat({
+        color: 0x4a2214,
+        emissive: 0xff6a1a,
+        emissiveIntensity: 0.92,
+        roughness: 0.5,
+        metalness: 0.18,
+      })
+    );
+    heatedInnerPlate.rotation.x = Math.PI / 2;
+    heatedInnerPlate.position.z = 0.001;
+    shieldRoot.add(heatedInnerPlate);
 
     // Outer cast-iron rim collar
     const rimTorus = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.013, 10, 28), seasonedIron);
@@ -384,33 +415,45 @@ export const WeaponModelsExtended = {
     gauge.position.set(0, 0.142, 0.022);
     shieldRoot.add(gauge);
 
+    // Soft painterly white steam + glowing ember vent cloud escaping cracked clamshell grid during reload/parry!
+    const steamVentFx = createPainterlyPuffCloud([
+      [-0.08, -0.03, -0.01, 0.16, 0xf2fbff],
+      [0.08, -0.04, -0.01, 0.15, 0xf2fbff],
+      [0.0, -0.1, -0.015, 0.19, 0xd4f7ff],
+      [-0.045, -0.07, -0.01, 0.09, 0xffae2b],
+      [0.045, -0.06, -0.01, 0.09, 0x3ef5ff],
+    ]);
+    steamVentFx.position.set(0, -0.02, -0.015);
+    steamVentFx.visible = false;
+    shieldRoot.add(steamVentFx);
+
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.195, -0.02, 0.056],
+        pos: [0.198, -0.008, 0.034],
         rot: [0.12, -0.22, -1.48],
         wristPitch: 0.05,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.95, 1.18, 0.76, -0.04],
-          [1.02, 1.24, 0.8, 0.0],
-          [1.04, 1.24, 0.8, 0.02],
-          [0.98, 1.18, 0.74, 0.05]
+          [1.04, 1.26, 0.82, -0.04],
+          [1.1, 1.32, 0.86, 0.0],
+          [1.12, 1.32, 0.86, 0.02],
+          [1.06, 1.24, 0.8, 0.05]
         ),
-        thumb: { cmcPitch: 0.36, cmcOppose: 0.36, mcpCurl: 0.42, ipCurl: 0.44 },
+        thumb: { cmcPitch: 0.4, cmcOppose: 0.4, mcpCurl: 0.46, ipCurl: 0.48 },
         visible: true,
       },
       left: {
-        pos: [-0.215, -0.02, 0.056],
+        pos: [-0.205, -0.008, 0.034],
         rot: [0.12, 0.22, 1.48],
         wristPitch: 0.05,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.92, 1.15, 0.74, -0.04],
-          [0.98, 1.2, 0.78, 0.0],
-          [1.0, 1.22, 0.78, 0.02],
-          [0.94, 1.16, 0.74, 0.05]
+          [1.0, 1.22, 0.8, -0.04],
+          [1.06, 1.28, 0.84, 0.0],
+          [1.08, 1.28, 0.84, 0.02],
+          [1.02, 1.22, 0.78, 0.05]
         ),
-        thumb: { cmcPitch: 0.34, cmcOppose: 0.34, mcpCurl: 0.4, ipCurl: 0.42 },
+        thumb: { cmcPitch: 0.38, cmcOppose: 0.38, mcpCurl: 0.44, ipCurl: 0.46 },
         visible: false,
       },
     };
@@ -437,6 +480,7 @@ export const WeaponModelsExtended = {
         lowerHandle,
         shellPips,
         deflectorArcs,
+        steamVentFx,
         defaultPoses,
       },
     };
@@ -496,117 +540,159 @@ export const WeaponModelsExtended = {
     handleGroup.add(woodHandle, chromeFerrule, pommelCap);
     g.add(handleGroup);
 
-    // 2. Heavy Machined Brass Steam-Valve Manifold + Hex Nuts
-    const manifold = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.09, 12), brassMat);
-    manifold.position.set(0, 0.035, 0.018);
+    // 2. Heavy Machined Brass Steam-Valve Manifold + Hex Nuts (straight rifle-lance geometry matching 06_fp_espresso_steam_wand!)
+    const manifold = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.024, 0.078, 14), brassMat);
+    manifold.position.set(0, 0.026, 0.016);
     addBalancedInkOutline(manifold, 0.0015);
-    const crossTee = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.062, 10), brassMat);
+    const breechBlock = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.025, 0.095, 14), brassMat);
+    breechBlock.rotation.x = Math.PI / 2;
+    breechBlock.position.set(0, 0.036, -0.022);
+    addBalancedInkOutline(breechBlock, 0.0015);
+    const crossTee = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.056, 10), brassMat);
     crossTee.rotation.z = Math.PI / 2;
-    crossTee.position.set(-0.012, 0.035, 0.018);
-    const topHex = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.02, 6), brassMat);
-    topHex.position.set(0, 0.082, 0.018);
-    g.add(manifold, crossTee, topHex);
+    crossTee.position.set(-0.018, 0.036, 0.008);
+    const frontHex = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 6), brassMat);
+    frontHex.rotation.x = Math.PI / 2;
+    frontHex.position.set(0, 0.036, -0.072);
+    g.add(manifold, breechBlock, crossTee, frontHex);
 
     // Knurled Black Rotary Steam Valve Knob (parts.valveKnob, spins around X)
     const valveKnob = new THREE.Group();
-    valveKnob.position.set(-0.046, 0.035, 0.018);
-    const knobBody = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.022, 0.022, 14), rubberMat);
+    valveKnob.position.set(-0.048, 0.036, 0.008);
+    const knobBody = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.021, 0.022, 14), rubberMat);
     knobBody.rotation.z = Math.PI / 2;
     addBalancedInkOutline(knobBody, 0.0014);
-    const knobCap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.026, 10), brassMat);
+    const knobCap = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.026, 10), brassMat);
     knobCap.rotation.z = Math.PI / 2;
-    const knobMarker = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.006, 0.042), brassMat);
+    const knobMarker = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.006, 0.04), brassMat);
     valveKnob.add(knobBody, knobCap, knobMarker);
     g.add(valveKnob);
 
-    // 3. Articulated Polished-Chrome Gooseneck Wand + Ball-Joint Knuckle (parts.wandBallJoint)
-    const riserCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.09, 0.018),
-      new THREE.Vector3(0, 0.145, 0.005),
-      new THREE.Vector3(0, 0.175, -0.045),
-    ]);
-    const riserPipe = new THREE.Mesh(new THREE.TubeGeometry(riserCurve, 12, 0.012, 12, false), chromeMat);
-    addBalancedInkOutline(riserPipe, 0.0014);
-    g.add(riserPipe);
-
+    // 3. Sleek Straight Horizontal Polished-Chrome Steam Wand Barrel + Ball-Joint Knuckle (parts.wandBallJoint)
     const wandBallJoint = new THREE.Group();
-    wandBallJoint.position.set(0, 0.175, -0.045);
+    wandBallJoint.position.set(0, 0.036, -0.082);
     const ballKnuckle = new THREE.Mesh(new THREE.SphereGeometry(0.021, 14, 12), chromeMat);
     addBalancedInkOutline(ballKnuckle, 0.0015);
     wandBallJoint.add(ballKnuckle);
 
-    // Forward-pointing stainless gooseneck steam arm (-Z toward muzzle)
-    const armCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, -0.02, -0.09),
-      new THREE.Vector3(0, -0.085, -0.19),
-      new THREE.Vector3(0, -0.105, -0.31),
-    ]);
-    const armPipe = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 16, 0.012, 12, false), chromeMat);
+    // Single straight polished-chrome rifle barrel extending forward along -Z
+    const armPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0135, 0.315, 14), chromeMat);
+    armPipe.rotation.x = Math.PI / 2;
+    armPipe.position.set(0, 0, -0.158);
     addBalancedInkOutline(armPipe, 0.0014);
     wandBallJoint.add(armPipe);
 
-    // Black Heat-Insulated Rubber Grip Sleeve (for left hand!)
-    const rubberSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.0185, 0.115, 14), rubberMat);
-    rubberSleeve.rotation.x = Math.PI / 2 - 0.18;
-    rubberSleeve.position.set(0, -0.085, -0.215);
+    // Black Heat-Insulated Rubber Grip Sleeve (cradled cleanly by left hand!)
+    const rubberSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.135, 14), rubberMat);
+    rubberSleeve.rotation.x = Math.PI / 2;
+    rubberSleeve.position.set(0, 0, -0.132);
     addBalancedInkOutline(rubberSleeve, 0.0015);
     wandBallJoint.add(rubberSleeve);
 
     // 4-Hole Fluted Stainless Frothing Nozzle Tip
     const { geo: tipGeo } = makeCenteredLathe(
       [
-        [0.013, 0.0],
-        [0.017, 0.012],
-        [0.017, 0.03],
-        [0.011, 0.042],
+        [0.014, 0.0],
+        [0.0185, 0.014],
+        [0.0195, 0.034],
+        [0.012, 0.048],
       ],
       14
     );
     const frothingTip = new THREE.Mesh(tipGeo, chromeMat);
     frothingTip.rotation.x = Math.PI / 2;
-    frothingTip.position.set(0, -0.108, -0.33);
+    frothingTip.position.set(0, 0, -0.326);
     addBalancedInkOutline(frothingTip, 0.0015);
     wandBallJoint.add(frothingTip);
+
+    // Pressurized White-Cyan Cryo-Steam Muzzle Jet (soft additive cones + billowing painterly steam sprites — ZERO black outlines!)
+    const muzzleFx = new THREE.Group();
+    muzzleFx.position.set(0, 0, -0.352);
+    const outerJet = new THREE.Mesh(
+      new THREE.ConeGeometry(0.055, 0.28, 14, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xdffbff,
+        transparent: true,
+        opacity: 0.34,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    outerJet.rotation.x = Math.PI / 2;
+    outerJet.position.z = -0.13;
+    outerJet.userData.skipNormalOutline = true;
+    const innerJet = new THREE.Mesh(
+      new THREE.ConeGeometry(0.024, 0.2, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0x3ef5ff,
+        transparent: true,
+        opacity: 0.56,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    innerJet.rotation.x = Math.PI / 2;
+    innerJet.position.z = -0.09;
+    innerJet.userData.skipNormalOutline = true;
+    const steamJetPuffs = createPainterlyPuffCloud([
+      [0, 0, -0.05, 0.13, 0xe8feff],
+      [-0.02, 0.015, -0.12, 0.16, 0x9cf7ff],
+      [0.02, -0.012, -0.18, 0.18, 0xf2feff],
+    ]);
+    muzzleFx.add(outerJet, innerJet, steamJetPuffs);
+    muzzleFx.visible = false;
+    wandBallJoint.add(muzzleFx);
     g.add(wandBallJoint);
 
-    // === SUBTLE ALIEN TECH (< 8%): Teal cryo-steam condenser vial (magazine) + analog pressure dial ===
+    // === SUBTLE ALIEN TECH (< 8%): Top-mounted horizontal teal cryo-condenser vial (magazine) + rear analog dial ===
     const magazine = new THREE.Group();
-    magazine.position.set(0.056, 0.058, -0.01);
+    magazine.position.set(0.0, 0.084, -0.025);
     const glassShell = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.02, 0.095, 14),
-      earthMat({ color: 0x9cf7ff, transparent: true, opacity: 0.42, roughness: 0.15, depthWrite: false })
+      new THREE.CylinderGeometry(0.021, 0.021, 0.098, 14),
+      earthMat({ color: 0x9cf7ff, transparent: true, opacity: 0.44, roughness: 0.14, depthWrite: false })
     );
-    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.014, 12), chromeMat);
-    capTop.position.y = 0.05;
-    const capBot = capTop.clone();
-    capBot.position.y = -0.05;
+    glassShell.rotation.x = Math.PI / 2;
+    const capFront = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.014, 12), chromeMat);
+    capFront.rotation.x = Math.PI / 2;
+    capFront.position.z = -0.052;
+    const capRear = capFront.clone();
+    capRear.position.z = 0.052;
     // Glowing teal cryo fluid column (diegetic gauge!)
-    const gaugeGeo = new THREE.CylinderGeometry(0.0155, 0.0155, 0.086, 12);
-    gaugeGeo.translate(0, 0.043, 0);
+    const gaugeGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.088, 12);
+    gaugeGeo.rotateX(Math.PI / 2);
     const gauge = new THREE.Mesh(gaugeGeo, new THREE.MeshBasicMaterial({ color: 0x2cf4e6 }));
-    gauge.position.y = -0.043;
 
-    // Braided copper feed tube
+    // Twin copper clamp brackets
     const tubeCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.055, 0),
-      new THREE.Vector3(-0.02, 0.078, 0.012),
-      new THREE.Vector3(-0.052, 0.032, 0.024),
+      new THREE.Vector3(-0.02, -0.008, -0.038),
+      new THREE.Vector3(-0.032, -0.026, -0.02),
+      new THREE.Vector3(-0.02, -0.044, 0.0),
     ]);
     const copperTube = new THREE.Mesh(new THREE.TubeGeometry(tubeCurve, 10, 0.004, 6, false), copperMat);
-    magazine.add(glassShell, capTop, capBot, gauge, copperTube);
+    magazine.add(glassShell, capFront, capRear, gauge, copperTube);
     g.add(magazine);
 
-    // Side Analog Pressure Gauge + Pivoting Needle (parts.needle)
-    const dialCase = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.014, 16), chromeMat);
+    // Soft painterly cryo-vapor hiss cloud when popping out depleted vial
+    const steamVentFx = createPainterlyPuffCloud([
+      [0.0, 0.015, 0.0, 0.14, 0xd8fcff],
+      [-0.03, 0.025, 0.01, 0.1, 0x7ef6ff],
+      [0.03, 0.02, -0.01, 0.1, 0xf2feff],
+    ]);
+    steamVentFx.position.set(0.0, 0.088, -0.025);
+    steamVentFx.visible = false;
+    g.add(steamVentFx);
+
+    // Rear-facing Analog Pressure Gauge + Pivoting Needle right behind vial (parts.needle)
+    const dialCase = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.014, 16), chromeMat);
     dialCase.rotation.x = Math.PI / 2;
-    dialCase.position.set(0.056, 0.025, 0.022);
-    const dialFace = new THREE.Mesh(new THREE.CircleGeometry(0.0185, 16), dialFaceMat);
-    dialFace.position.set(0.056, 0.025, 0.03);
+    dialCase.position.set(-0.034, 0.072, 0.026);
+    const dialFace = new THREE.Mesh(new THREE.CircleGeometry(0.0195, 16), dialFaceMat);
+    dialFace.position.set(-0.034, 0.072, 0.034);
     const needle = new THREE.Group();
-    needle.position.set(0.056, 0.025, 0.0315);
+    needle.position.set(-0.034, 0.072, 0.0355);
     const needleBar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.0028, 0.014, 0.002),
+      new THREE.BoxGeometry(0.0028, 0.0145, 0.002),
       new THREE.MeshBasicMaterial({ color: 0xe03131 })
     );
     needleBar.position.y = 0.0055;
@@ -629,17 +715,17 @@ export const WeaponModelsExtended = {
         visible: true,
       },
       left: {
-        pos: [-0.048, -0.085, -0.155],
-        rot: [0.1, 0.24, 1.48],
-        wristPitch: 0.04,
+        pos: [-0.028, -0.012, -0.178],
+        rot: [0.16, 0.28, 1.14],
+        wristPitch: 0.05,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.82, 1.02, 0.68, -0.04],
-          [0.88, 1.08, 0.72, 0.0],
-          [0.9, 1.1, 0.72, 0.02],
-          [0.84, 1.02, 0.68, 0.05]
+          [0.94, 1.18, 0.78, -0.04],
+          [1.0, 1.22, 0.82, 0.0],
+          [1.02, 1.24, 0.82, 0.02],
+          [0.96, 1.16, 0.76, 0.05]
         ),
-        thumb: { cmcPitch: 0.34, cmcOppose: 0.3, mcpCurl: 0.36, ipCurl: 0.4 },
+        thumb: { cmcPitch: 0.38, cmcOppose: 0.36, mcpCurl: 0.42, ipCurl: 0.46 },
         visible: true,
       },
     };
@@ -666,6 +752,8 @@ export const WeaponModelsExtended = {
         valveKnob,
         wandBallJoint,
         needle,
+        muzzleFx,
+        steamVentFx,
         defaultPoses,
       },
     };
@@ -786,17 +874,17 @@ export const WeaponModelsExtended = {
 
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.024, -0.012, 0.115],
+        pos: [0.018, -0.01, 0.098],
         rot: [0.08, -0.14, -1.42],
         wristPitch: 0.04,
         wristYaw: -0.04,
         fingers: makeFingers(
-          [0.92, 1.15, 0.72, -0.04],
-          [0.98, 1.2, 0.76, 0.0],
-          [1.0, 1.2, 0.76, 0.02],
-          [0.94, 1.14, 0.72, 0.05]
+          [0.98, 1.22, 0.78, -0.04],
+          [1.04, 1.26, 0.82, 0.0],
+          [1.06, 1.26, 0.82, 0.02],
+          [1.0, 1.2, 0.76, 0.05]
         ),
-        thumb: { cmcPitch: 0.36, cmcOppose: 0.38, mcpCurl: 0.42, ipCurl: 0.46 },
+        thumb: { cmcPitch: 0.4, cmcOppose: 0.42, mcpCurl: 0.46, ipCurl: 0.5 },
         visible: true,
       },
       left: {
@@ -946,13 +1034,33 @@ export const WeaponModelsExtended = {
     const spinCore = buildBeater(0.025);
     g.add(agitator, spinCore);
 
-    // Subtle Plasma Arc Ring pulsing between beaters
-    const arcSpark = new THREE.Mesh(
-      new THREE.TorusGeometry(0.024, 0.0022, 6, 14),
-      new THREE.MeshBasicMaterial({ color: 0x3ef3ff, transparent: true, opacity: 0.72 })
+    // High-RPM Cyan Plasma Arc Burst & Beater Spin-Blur Discs (additive, depthWrite:false, skipNormalOutline!)
+    const muzzleFx = new THREE.Group();
+    muzzleFx.position.set(0, -0.025, -0.265);
+    const mixerSparks = createPainterlyPuffCloud([
+      [0.0, 0.0, -0.02, 0.13, 0x56f7ff],
+      [-0.025, 0.012, -0.03, 0.095, 0xd8feff],
+      [0.025, -0.012, -0.03, 0.095, 0x3ef3ff],
+    ]);
+    const blurL = new THREE.Mesh(
+      new THREE.RingGeometry(0.01, 0.032, 16),
+      new THREE.MeshBasicMaterial({
+        color: 0xdaf8ff,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
     );
-    arcSpark.position.set(0, -0.025, -0.26);
-    g.add(arcSpark);
+    blurL.position.set(-0.025, 0, 0.01);
+    blurL.userData.skipNormalOutline = true;
+    const blurR = blurL.clone();
+    blurR.position.x = 0.025;
+    blurR.userData.skipNormalOutline = true;
+    muzzleFx.add(mixerSparks, blurL, blurR);
+    muzzleFx.visible = false;
+    g.add(muzzleFx);
 
     // === SUBTLE ALIEN TECH (< 8%): Hose-clamped glowing cyan battery cell at rear cord port (magazine) ===
     const magazine = new THREE.Group();
@@ -992,18 +1100,18 @@ export const WeaponModelsExtended = {
         visible: true,
       },
       left: {
-        pos: [-0.075, -0.052, -0.04],
+        pos: [-0.056, -0.034, -0.015],
         rot: [0.12, 0.24, 1.44],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.72, 0.9, 0.58, -0.04],
-          [0.78, 0.96, 0.62, 0.0],
-          [0.82, 0.98, 0.64, 0.02],
-          [0.78, 0.92, 0.6, 0.05]
+          [0.82, 1.0, 0.66, -0.04],
+          [0.88, 1.06, 0.7, 0.0],
+          [0.9, 1.08, 0.72, 0.02],
+          [0.86, 1.02, 0.68, 0.05]
         ),
-        thumb: { cmcPitch: 0.28, cmcOppose: 0.26, mcpCurl: 0.3, ipCurl: 0.34 },
-        visible: false,
+        thumb: { cmcPitch: 0.34, cmcOppose: 0.32, mcpCurl: 0.36, ipCurl: 0.4 },
+        visible: true,
       },
     };
 
@@ -1029,6 +1137,7 @@ export const WeaponModelsExtended = {
         bolt,
         agitator,
         spinCore,
+        muzzleFx,
         defaultPoses,
       },
     };
@@ -1159,6 +1268,19 @@ export const WeaponModelsExtended = {
     coilCyan.position.set(0, 0.072, -0.295);
     g.add(railBar, coilMagenta, coilCyan);
 
+    // Railgun Magenta-Cyan Star Muzzle Flash VFX (soft painterly flash + golden crumb sparks — ZERO black outlines!)
+    const muzzleFx = new THREE.Group();
+    muzzleFx.position.set(0, 0.025, -0.325);
+    const railPuff = createPainterlyPuffCloud([
+      [0, 0, -0.02, 0.14, 0xff78ba],
+      [0, 0, -0.045, 0.11, 0x56f7ff],
+      [-0.02, 0.015, -0.035, 0.085, 0xffd78c],
+      [0.02, -0.015, -0.035, 0.085, 0xffd78c],
+    ]);
+    muzzleFx.add(railPuff);
+    muzzleFx.visible = false;
+    g.add(muzzleFx);
+
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
         pos: [0.02, -0.082, 0.078],
@@ -1175,9 +1297,9 @@ export const WeaponModelsExtended = {
         visible: true,
       },
       left: {
-        pos: [-0.048, -0.016, -0.155],
-        rot: [0.06, 0.24, 1.48],
-        wristPitch: 0.04,
+        pos: [-0.046, -0.046, -0.155],
+        rot: [0.2, 0.34, 0.96],
+        wristPitch: 0.06,
         wristYaw: 0.0,
         fingers: makeFingers(
           [0.64, 0.82, 0.52, -0.04],
@@ -1213,6 +1335,7 @@ export const WeaponModelsExtended = {
         trigger,
         spinCore,
         hopperLid,
+        muzzleFx,
         defaultPoses,
       },
     };
@@ -1325,6 +1448,28 @@ export const WeaponModelsExtended = {
     needle.add(needleBar);
     g.add(dialCase, dialFace, needle);
 
+    // Soft painterly Cryo-Foam Tulip Nozzle Launch Burst VFX (ZERO hard torus rings!) + Side N2O Unscrew Hiss Puff
+    const muzzleFx = new THREE.Group();
+    muzzleFx.position.set(0, 0.095, -0.115);
+    const foamBurst = createPainterlyPuffCloud([
+      [0.0, 0.012, -0.02, 0.17, 0xd8feff],
+      [-0.032, 0.022, -0.032, 0.13, 0x7ef7ff],
+      [0.03, -0.01, -0.03, 0.13, 0xf2feff],
+      [0.0, 0.032, -0.04, 0.11, 0x56f5ff],
+    ]);
+    muzzleFx.add(foamBurst);
+    muzzleFx.visible = false;
+    g.add(muzzleFx);
+
+    const steamVentFx = createPainterlyPuffCloud([
+      [0.0, 0.01, 0.0, 0.15, 0xd8fcff],
+      [-0.03, 0.025, 0.01, 0.11, 0x7ef6ff],
+      [0.02, -0.015, -0.01, 0.11, 0xf4feff],
+    ]);
+    steamVentFx.position.set(-0.078, 0.072, -0.01);
+    steamVentFx.visible = false;
+    g.add(steamVentFx);
+
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
         pos: [0.054, -0.018, 0.055],
@@ -1341,17 +1486,17 @@ export const WeaponModelsExtended = {
         visible: true,
       },
       left: {
-        pos: [-0.058, -0.115, 0.028],
+        pos: [-0.052, -0.104, 0.022],
         rot: [0.1, 0.24, 1.54],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.78, 0.94, 0.62, -0.04],
-          [0.84, 1.0, 0.66, 0.0],
-          [0.86, 1.02, 0.68, 0.02],
-          [0.82, 0.96, 0.64, 0.05]
+          [0.86, 1.04, 0.7, -0.04],
+          [0.92, 1.1, 0.74, 0.0],
+          [0.94, 1.12, 0.76, 0.02],
+          [0.9, 1.06, 0.72, 0.05]
         ),
-        thumb: { cmcPitch: 0.32, cmcOppose: 0.28, mcpCurl: 0.32, ipCurl: 0.36 },
+        thumb: { cmcPitch: 0.36, cmcOppose: 0.34, mcpCurl: 0.38, ipCurl: 0.42 },
         visible: true,
       },
     };
@@ -1377,6 +1522,8 @@ export const WeaponModelsExtended = {
         magazine,
         trigger,
         needle,
+        muzzleFx,
+        steamVentFx,
         defaultPoses,
       },
     };
@@ -1477,31 +1624,31 @@ export const WeaponModelsExtended = {
 
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.225, -0.005, 0.075],
-        rot: [0.08, -0.08, -1.52],
+        pos: [0.214, -0.004, 0.044],
+        rot: [0.06, -0.06, -1.52],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.98, 1.24, 0.8, -0.04],
-          [1.04, 1.28, 0.84, 0.0],
-          [1.06, 1.28, 0.84, 0.02],
-          [1.0, 1.2, 0.78, 0.05]
+          [1.06, 1.32, 0.88, -0.04],
+          [1.12, 1.36, 0.9, 0.0],
+          [1.14, 1.36, 0.9, 0.02],
+          [1.08, 1.28, 0.84, 0.05]
         ),
-        thumb: { cmcPitch: 0.36, cmcOppose: 0.38, mcpCurl: 0.44, ipCurl: 0.48 },
+        thumb: { cmcPitch: 0.42, cmcOppose: 0.44, mcpCurl: 0.5, ipCurl: 0.54 },
         visible: true,
       },
       left: {
-        pos: [-0.225, -0.005, 0.075],
-        rot: [0.08, 0.08, 1.52],
+        pos: [-0.214, -0.004, 0.044],
+        rot: [0.06, 0.06, 1.52],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.98, 1.24, 0.8, -0.04],
-          [1.04, 1.28, 0.84, 0.0],
-          [1.06, 1.28, 0.84, 0.02],
-          [1.0, 1.2, 0.78, 0.05]
+          [1.06, 1.32, 0.88, -0.04],
+          [1.12, 1.36, 0.9, 0.0],
+          [1.14, 1.36, 0.9, 0.02],
+          [1.08, 1.28, 0.84, 0.05]
         ),
-        thumb: { cmcPitch: 0.36, cmcOppose: 0.38, mcpCurl: 0.44, ipCurl: 0.48 },
+        thumb: { cmcPitch: 0.42, cmcOppose: 0.44, mcpCurl: 0.5, ipCurl: 0.54 },
         visible: true,
       },
     };

@@ -6,10 +6,23 @@ import { InputManager } from '../engine/InputManager';
 import { PlayerController } from './PlayerController';
 import {
   applyHandPose,
+  BareChefHandsRig,
+  createPainterlyPuffCloud,
   HandPose,
   WeaponModels,
   WeaponRig,
 } from './WeaponModels';
+import {
+  applyEase,
+  clamp01,
+  crossedBeat,
+  evalMeleeSwingCurve,
+  evalScalarTrack,
+  evalVec3Track,
+  pulseBell,
+  setHandGrip,
+  setPrecisionPinch,
+} from './WeaponAnimationCurves';
 import { createPieServerWorldMesh, WeaponModelsExtended } from './WeaponModelsExtended';
 import { WEAPON_ORDER, WEAPON_SPECS, WEAPONS, WeaponId, WeaponSpec } from './WeaponTypes';
 
@@ -71,12 +84,65 @@ interface ActiveSiphonCanister {
 }
 
 interface ActiveBurstFx {
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   life: number;
   maxLife: number;
   startScale: number;
   endScale: number;
   startOpacity: number;
+}
+
+let texSlashArc: THREE.CanvasTexture | null = null;
+let texShockRing: THREE.CanvasTexture | null = null;
+
+function getSlashArcTex(): THREE.CanvasTexture {
+  if (texSlashArc) return texSlashArc;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 128);
+  // Sweeping feathered crescent blade-smear arc (bright leading edge, soft tapered tips!)
+  const g = ctx.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  g.addColorStop(0.2, 'rgba(255,255,255,0.45)');
+  g.addColorStop(0.65, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.92, 'rgba(255,255,255,0.35)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(8, 108);
+  ctx.quadraticCurveTo(132, 10, 248, 92);
+  ctx.quadraticCurveTo(138, 44, 8, 108);
+  ctx.closePath();
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  texSlashArc = tex;
+  return tex;
+}
+
+function getShockRingTex(): THREE.CanvasTexture {
+  if (texShockRing) return texShockRing;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 256);
+  const g = ctx.createRadialGradient(128, 128, 52, 128, 128, 124);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0.12)');
+  g.addColorStop(0.78, 'rgba(255,255,255,0.88)');
+  g.addColorStop(0.9, 'rgba(255,255,255,0.42)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(128, 128, 124, 0, Math.PI * 2);
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  texShockRing = tex;
+  return tex;
 }
 
 function smoothstep(x: number): number {
@@ -172,16 +238,16 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 1.0,
     maxSleeveZ: 0.292,
     hipPos: [0.25, -0.21, -0.52],
-    adsPos: [0.105, -0.155, -0.445],
+    adsPos: [0.085, -0.175, -0.47],
     hipRot: [0, 0.56, 0],
-    adsRot: [0.03, 0.22, 0.08],
+    adsRot: [0.02, 0.18, 0.06],
     maxAdsRecoilZ: 0.055,
   },
   torch: {
     weight: 1.15,
     maxSleeveZ: 0.253,
     hipPos: [0.25, -0.21, -0.52],
-    adsPos: [0.0, -0.135, -0.43],
+    adsPos: [0.0, -0.172, -0.47],
     hipRot: [0, 0.42, 0],
     adsRot: [0, 0, 0],
     maxAdsRecoilZ: 0.075,
@@ -190,7 +256,7 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 1.45,
     maxSleeveZ: 0.267,
     hipPos: [0.26, -0.2, -0.49],
-    adsPos: [0.05, -0.138, -0.445],
+    adsPos: [0.04, -0.172, -0.48],
     hipRot: [0, 0.36, 0],
     adsRot: [0, 0, 0],
     maxAdsRecoilZ: 0.055,
@@ -199,34 +265,34 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 1.35,
     maxSleeveZ: 0.26,
     hipPos: [-0.22, -0.15, -0.44],
-    adsPos: [-0.01, -0.07, -0.37],
+    adsPos: [-0.02, -0.155, -0.4],
     hipRot: [0.06, -0.68, 0.08],
-    adsRot: [0.0, 0.0, 0.0],
+    adsRot: [0.06, -0.18, 0.04],
     maxAdsRecoilZ: 0.05,
   },
   steam: {
     weight: 1.05,
     maxSleeveZ: 0.26,
     hipPos: [0.24, -0.19, -0.48],
-    adsPos: [0.08, -0.14, -0.42],
+    adsPos: [0.065, -0.168, -0.46],
     hipRot: [0.02, 0.36, 0],
-    adsRot: [0, 0.14, 0],
+    adsRot: [0, 0.12, 0],
     maxAdsRecoilZ: 0.055,
   },
   boomerang: {
     weight: 0.78,
     maxSleeveZ: 0.26,
-    hipPos: [0.26, -0.18, -0.48],
-    adsPos: [0.14, -0.14, -0.43],
-    hipRot: [0.1, -0.42, -0.32],
-    adsRot: [0.04, -0.18, -0.12],
+    hipPos: [0.25, -0.17, -0.47],
+    adsPos: [0.12, -0.155, -0.45],
+    hipRot: [0.12, -0.22, -0.58],
+    adsRot: [0.05, -0.12, -0.38],
     maxAdsRecoilZ: 0.05,
   },
   mixer: {
     weight: 0.95,
     maxSleeveZ: 0.26,
     hipPos: [0.24, -0.2, -0.48],
-    adsPos: [0.0, -0.14, -0.42],
+    adsPos: [0.0, -0.178, -0.47],
     hipRot: [0.02, 0.36, 0],
     adsRot: [0, 0, 0],
     maxAdsRecoilZ: 0.05,
@@ -235,7 +301,7 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 1.12,
     maxSleeveZ: 0.26,
     hipPos: [0.24, -0.19, -0.48],
-    adsPos: [0.0, -0.13, -0.42],
+    adsPos: [0.0, -0.172, -0.48],
     hipRot: [0.02, 0.32, 0],
     adsRot: [0, 0, 0],
     maxAdsRecoilZ: 0.06,
@@ -244,9 +310,9 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 1.18,
     maxSleeveZ: 0.26,
     hipPos: [0.25, -0.18, -0.46],
-    adsPos: [0.06, -0.12, -0.4],
+    adsPos: [0.05, -0.168, -0.46],
     hipRot: [0.04, 0.34, 0],
-    adsRot: [0, 0.1, 0],
+    adsRot: [0, 0.08, 0],
     maxAdsRecoilZ: 0.065,
   },
   rollingpin: {
@@ -269,7 +335,9 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
 export class WeaponSystem {
   public root = new THREE.Group();
   private rigs = new Map<WeaponId, WeaponRig>();
+  private bareHandsRig: BareChefHandsRig;
   private bareHandsGroup: THREE.Group;
+  private bareFlourPuff: THREE.Group;
   private muzzleLight: THREE.PointLight;
 
   public unlocked = new Set<WeaponId>();
@@ -295,7 +363,10 @@ export class WeaponSystem {
   private reloadTimer = 0;
   private reloadDuration = 1.0;
   private reloadStartRatio = 0;
+  private prevReloadP = 0;
   private fireCooldown = 0;
+  private muzzleFxTimer = 0;
+  private muzzleFxDuration = 0.09;
   private boltKick = 0;
   private pumpAnim = 0;
   private crankSpin = 0;
@@ -304,7 +375,14 @@ export class WeaponSystem {
   private swingAnim = 0;
   private swingCombo = 0;
   private isHeavySwing = false;
+  private pendingSlashArc: { heavy: boolean; customColor?: number } | null = null;
   private equipProgress = 1.0;
+
+  // Bare Chef Hands interactive choreography (idle breathing, sprint pump, grab reach, flour-rub clap!)
+  private bareHandAction: 'none' | 'grab' | 'flour_rub' = 'none';
+  private bareHandTimer = 0;
+  private bareHandDuration = 0.52;
+  private bareHandFlourTimer = 0;
 
   // Extended weapon mechanical states
   private shieldBlocking = false;
@@ -322,11 +400,13 @@ export class WeaponSystem {
   private boomerangCatchAnim = 0;
   private nextBoomerangPassId = 1;
 
-  // 2nd-order spring physics for authentic Destiny weapon weight, sway & recoil!
+  // 2nd-order 3-axis spring physics for authentic Destiny weapon weight, sway, recoil & reload clicks!
   private recoilPosZ = 0;
   private recoilVelZ = 0;
   private recoilPitch = 0;
   private recoilPitchVel = 0;
+  private recoilRoll = 0;
+  private recoilRollVel = 0;
   private swayX = 0;
   private swayY = 0;
   private strafeTilt = 0;
@@ -335,7 +415,12 @@ export class WeaponSystem {
   private airDropPos = 0;
   private airDropVel = 0;
   private bobTimer = 0;
+  private animTimeSec = 0;
   private muzzleLightTimer = 0;
+
+  // Scratch vectors to avoid per-frame GC allocations
+  private readonly trackPosScratch: [number, number, number] = [0, 0, 0];
+  private readonly trackRotScratch: [number, number, number] = [0, 0, 0];
 
   // Reusable pose buffers to avoid per-frame allocations
   private poseRightOut?: HandPose;
@@ -371,8 +456,8 @@ export class WeaponSystem {
 
     this.camera.add(this.root);
 
-    this.muzzleLight = new THREE.PointLight(0xffae2b, 0, 9);
-    this.muzzleLight.position.set(0.18, -0.1, -0.9);
+    this.muzzleLight = new THREE.PointLight(0xffae2b, 0, 2.8);
+    this.muzzleLight.position.set(0.18, -0.1, -0.82);
     this.camera.add(this.muzzleLight);
 
     // Muted natural warm-left / cool-rainy-right viewmodel chiaroscuro (zero shiny orange hotspots on hands!)
@@ -400,9 +485,111 @@ export class WeaponSystem {
     this.mountRig('rollingpin', WeaponModelsExtended.createHeavyRollingPin(), new THREE.Vector3(0.06, -0.21, -0.48));
 
     // Unarmed Flour-Dusted Baking Hands (Act 1 Bakery & Holding Cell before picking up first weapon!)
-    this.bareHandsGroup = WeaponModels.createBareChefHands();
+    this.bareHandsRig = WeaponModels.createBareChefHandsRig();
+    this.bareHandsGroup = this.bareHandsRig.root;
     this.bareHandsGroup.visible = true;
     this.root.add(this.bareHandsGroup);
+
+    // Delicate airy baker's flour dust puffs drifting gently ABOVE palms (zero opaque clipping pill!)
+    this.bareFlourPuff = createPainterlyPuffCloud([
+      [0.0, 0.028, -0.02, 0.09, 0xfcf7eb],
+      [-0.048, 0.042, -0.025, 0.075, 0xf7efe0],
+      [0.052, 0.036, -0.028, 0.078, 0xfcf7eb],
+      [-0.018, 0.068, -0.018, 0.068, 0xfffaf0],
+      [0.028, 0.062, -0.02, 0.064, 0xf3ead8],
+      [-0.068, 0.018, -0.03, 0.058, 0xfaf3e5],
+      [0.07, 0.016, -0.03, 0.058, 0xfaf3e5],
+    ]);
+    this.bareFlourPuff.position.set(0.0, -0.055, -0.32);
+    this.bareFlourPuff.visible = false;
+    this.root.add(this.bareFlourPuff);
+  }
+
+  public triggerBareHandAction(action: 'grab' | 'flour_rub'): void {
+    if (this.currentId !== null) return;
+    this.bareHandAction = action;
+    this.bareHandDuration = action === 'grab' ? 0.52 : 1.35;
+    this.bareHandTimer = this.bareHandDuration;
+  }
+
+  /**
+   * Deterministic animation inspection driver used by automated visual verification
+   * (zero runtime overhead in normal gameplay).
+   */
+  public debugTriggerAction(
+    action: 'idle' | 'fire' | 'heavy' | 'reload' | 'grab' | 'flour_rub' | 'ads_on' | 'ads_off',
+    player: PlayerController
+  ): void {
+    if (action === 'idle') {
+      this.clearEffects();
+      this.isReloading = false;
+      this.reloadTimer = 0;
+      this.prevReloadP = 0;
+      this.swingAnim = 0;
+      this.pendingSlashArc = null;
+      this.muzzleFxTimer = 0;
+      this.bareHandAction = 'none';
+      this.bareHandTimer = 0;
+      this.bareHandFlourTimer = 0;
+      this.bareFlourPuff.visible = false;
+      this.isAds = false;
+      this.shieldBlocking = false;
+      this.recoilPosZ = 0;
+      this.recoilVelZ = 0;
+      this.recoilPitch = 0;
+      this.recoilPitchVel = 0;
+      this.recoilRoll = 0;
+      this.recoilRollVel = 0;
+      this.ammo.boomerang = 1;
+      if (this.currentId) {
+        const rig = this.rigs.get(this.currentId);
+        if (rig) this.resetRigParts(this.currentId, rig);
+      }
+      return;
+    }
+    if (action === 'grab' || action === 'flour_rub') {
+      this.clearAllUnlocked();
+      this.triggerBareHandAction(action);
+      return;
+    }
+    if (action === 'ads_on' || action === 'ads_off') {
+      this.isAds = action === 'ads_on';
+      this.shieldBlocking = this.currentId === 'waffle' && action === 'ads_on';
+      return;
+    }
+    if (!this.currentId) return;
+    const spec = WEAPON_SPECS[this.currentId];
+    if (action === 'reload') {
+      if (!spec.isMelee && this.ammo[this.currentId] >= spec.magSize) {
+        this.ammo[this.currentId] = Math.max(0, Math.floor(spec.magSize * 0.35));
+        this.updateDiegeticGauge(this.currentId);
+      }
+      this.isReloading = false;
+      this.startReload();
+    } else if (action === 'fire' || action === 'heavy') {
+      this.isReloading = false;
+      this.fireCooldown = 0;
+      this.fireWeapon(spec, player, action === 'heavy');
+    }
+  }
+
+  public debugStep(dt: number, player: PlayerController, sprint = false, slide = false): void {
+    const prevSprint = player.isSprinting;
+    const prevSlide = player.isSliding;
+    const prevVx = player.velocity.x;
+    const prevVz = player.velocity.z;
+    if (sprint) {
+      player.isSprinting = true;
+      player.velocity.z = -9.5;
+    }
+    if (slide) {
+      player.isSliding = true;
+    }
+    this.stepSimulation(dt, player);
+    player.isSprinting = prevSprint;
+    player.isSliding = prevSlide;
+    player.velocity.x = prevVx;
+    player.velocity.z = prevVz;
   }
 
   private mountRig(id: WeaponId, rig: WeaponRig, pos: THREE.Vector3): void {
@@ -459,6 +646,11 @@ export class WeaponSystem {
     this.boomerangThrowAnim = 0;
     this.boomerangCatchAnim = 0;
     this.equipProgress = 0;
+    this.prevReloadP = 0;
+    this.muzzleFxTimer = 0;
+    this.bareHandAction = 'none';
+    this.bareHandTimer = 0;
+    this.bareFlourPuff.visible = false;
     this.hideAllModels();
     const rig = this.rigs.get(id);
     if (rig) {
@@ -469,6 +661,8 @@ export class WeaponSystem {
     this.recoilVelZ = 0;
     this.recoilPitch = -0.14;
     this.recoilPitchVel = 1.4;
+    this.recoilRoll = 0.08;
+    this.recoilRollVel = -0.9;
     this.airDropPos = -0.03;
     this.updateDiegeticGauge(id);
   }
@@ -532,8 +726,9 @@ export class WeaponSystem {
     p.clamshellPivot?.rotation.set(0, 0, 0);
     p.lowerHandle?.rotation.set(0, 0, 0);
     p.bladeFlex?.rotation.set(0, 0, 0);
-    p.hopperLid?.position.set(0, 0.025, -0.295);
     p.hopperLid?.rotation.set(0, 0, 0);
+    if (p.muzzleFx) p.muzzleFx.visible = false;
+    if (p.steamVentFx) p.steamVentFx.visible = false;
     if (p.deflectorArcs) {
       for (const arc of p.deflectorArcs) arc.visible = false;
     }
@@ -553,6 +748,10 @@ export class WeaponSystem {
       p.magazine?.position.set(0, -0.12, 0);
       p.magazine?.rotation.set(0, 0, 0);
     } else if (id === 'shotgun') {
+      if (p.hopperLid) {
+        p.hopperLid.position.set(0, 0.114, 0.098);
+        p.hopperLid.rotation.set(0, 0, 0);
+      }
       if (p.magazine) {
         p.magazine.visible = false;
         p.magazine.position.set(-0.08, 0.3, -0.14);
@@ -565,7 +764,7 @@ export class WeaponSystem {
         }
       }
     } else if (id === 'steam') {
-      p.magazine?.position.set(0.056, 0.058, -0.01);
+      p.magazine?.position.set(0.0, 0.084, -0.025);
       p.magazine?.rotation.set(0, 0, 0);
       if (p.needle) p.needle.rotation.z = 1.4;
     } else if (id === 'boomerang') {
@@ -579,6 +778,10 @@ export class WeaponSystem {
       p.magazine?.rotation.set(-0.52, 0, 0);
       p.bolt?.position.set(0, 0.114, -0.02);
     } else if (id === 'cookie') {
+      if (p.hopperLid) {
+        p.hopperLid.position.set(0, 0.025, -0.295);
+        p.hopperLid.rotation.set(0, 0, 0);
+      }
       p.magazine?.position.set(0, 0.025, -0.28);
       p.magazine?.rotation.set(0, 0, 0);
       p.bolt?.position.set(0, 0.025, 0.09);
@@ -630,6 +833,9 @@ export class WeaponSystem {
         rig.parts.flourMound.position.y = THREE.MathUtils.lerp(0.005, 0.065, ratio);
         rig.parts.flourMound.scale.set(1.0, THREE.MathUtils.lerp(0.16, 0.44, ratio), 1.0);
       }
+      if (rig.parts.needle) {
+        rig.parts.needle.rotation.x = THREE.MathUtils.lerp(1.45, -1.25, ratio);
+      }
     } else if (id === 'waffle') {
       const charges = this.ammo.waffle;
       rig.gauge.scale.set(Math.max(0.08, charges / 4), 1, 1);
@@ -645,7 +851,7 @@ export class WeaponSystem {
         });
       }
     } else if (id === 'steam') {
-      rig.gauge.scale.set(1, Math.max(0.08, ratio), 1);
+      rig.gauge.scale.set(1, 1, Math.max(0.08, ratio));
       (rig.gauge.material as THREE.MeshBasicMaterial).color.setHex(ratio < 0.22 ? 0xff5da2 : 0x2cf4e6);
       if (rig.parts.needle) {
         rig.parts.needle.rotation.z = THREE.MathUtils.lerp(1.8, -1.6, ratio);
@@ -674,7 +880,14 @@ export class WeaponSystem {
   }
 
   public startReload(): void {
-    if (!this.currentId || this.isReloading) return;
+    if (!this.currentId) {
+      // Unarmed baker flour-dust clap/rub flourish on pressing R!
+      if (this.bareHandAction === 'none') {
+        this.triggerBareHandAction('flour_rub');
+      }
+      return;
+    }
+    if (this.isReloading) return;
 
     // Pressing R while Pie Server Boomerang is airborne recalls it instantly!
     if (this.currentId === 'boomerang' && this.boomerangs.length > 0) {
@@ -698,6 +911,7 @@ export class WeaponSystem {
     this.isReloading = true;
     this.reloadTimer = spec.reloadTime;
     this.reloadDuration = spec.reloadTime;
+    this.prevReloadP = 0;
     this.reloadStartRatio = spec.magSize > 0 ? Math.max(0.04, this.ammo[this.currentId] / spec.magSize) : 1.0;
     if (spec.id === 'knife') {
       this.audio.playKnifeSlash(true);
@@ -752,16 +966,38 @@ export class WeaponSystem {
     }
   }
 
-  public spawnTracer(start: THREE.Vector3, end: THREE.Vector3, color: number, radius = 0.028): void {
-    const dist = Math.max(0.05, start.distanceTo(end));
-    const geom = new THREE.CylinderGeometry(radius, radius, dist, 6);
+  public getMuzzleWorldPosition(out = new THREE.Vector3()): THREE.Vector3 {
+    const xOff = THREE.MathUtils.lerp(0.18, 0.04, this.adsBlend);
+    const yOff = THREE.MathUtils.lerp(-0.1, -0.085, this.adsBlend);
+    out.set(xOff, yOff, -0.82);
+    this.camera.updateMatrixWorld();
+    return out.applyMatrix4(this.camera.matrixWorld);
+  }
+
+  public spawnTracer(start: THREE.Vector3, end: THREE.Vector3, color: number, radius = 0.022): void {
+    const dir = end.clone().sub(start);
+    const totalDist = dir.length();
+    if (totalDist < 0.25) return;
+    dir.divideScalar(totalDist);
+    // Start slightly ahead of barrel tip & taper sleekly so tracer never distorts into a flat vertical pyramid!
+    const segStart = start.clone().addScaledVector(dir, Math.min(0.18, totalDist * 0.25));
+    const segLen = Math.max(0.1, segStart.distanceTo(end));
+    const r = Math.max(0.004, radius * 0.36);
+    const geom = new THREE.CylinderGeometry(r * 0.45, r, segLen, 8, 1, true);
     geom.rotateX(Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
     const mesh = new THREE.Mesh(geom, mat);
-    mesh.position.copy(start).lerp(end, 0.5);
+    mesh.userData.skipNormalOutline = true;
+    mesh.position.copy(segStart).lerp(end, 0.5);
     mesh.lookAt(end);
     this.scene.add(mesh);
-    this.tracers.push({ mesh, life: 0.11, maxLife: 0.11 });
+    this.tracers.push({ mesh, life: 0.085, maxLife: 0.085 });
   }
 
   public spawnImpactDecal(pos: THREE.Vector3, normal: THREE.Vector3, color: number, size = 0.34): void {
@@ -798,6 +1034,8 @@ export class WeaponSystem {
         } else if (mesh.material) {
           mesh.material.dispose();
         }
+      } else if ((child as THREE.Sprite).isSprite) {
+        (child as THREE.Sprite).material?.dispose();
       }
     });
   }
@@ -833,43 +1071,12 @@ export class WeaponSystem {
     this.siphonCanisters = [];
     for (const fx of this.burstFx) {
       this.scene.remove(fx.mesh);
-      fx.mesh.geometry.dispose();
-      (fx.mesh.material as THREE.Material).dispose();
+      this.disposeObject3D(fx.mesh);
     }
     this.burstFx = [];
   }
 
   public update(dt: number, input: InputManager, player: PlayerController, allowCombat: boolean): void {
-    // Update active tracers
-    for (let i = this.tracers.length - 1; i >= 0; i--) {
-      const t = this.tracers[i];
-      t.life -= dt;
-      if (t.life <= 0) {
-        this.scene.remove(t.mesh);
-        t.mesh.geometry.dispose();
-        (t.mesh.material as THREE.Material).dispose();
-        this.tracers.splice(i, 1);
-      } else {
-        (t.mesh.material as THREE.MeshBasicMaterial).opacity = t.life / t.maxLife;
-      }
-    }
-
-    // Update active transient burst FX (slash arcs, shockwaves, cryo-foam puffs)
-    for (let i = this.burstFx.length - 1; i >= 0; i--) {
-      const fx = this.burstFx[i];
-      fx.life -= dt;
-      if (fx.life <= 0) {
-        this.scene.remove(fx.mesh);
-        fx.mesh.geometry.dispose();
-        (fx.mesh.material as THREE.Material).dispose();
-        this.burstFx.splice(i, 1);
-      } else {
-        const t = 1 - fx.life / fx.maxLife;
-        fx.mesh.scale.setScalar(THREE.MathUtils.lerp(fx.startScale, fx.endScale, t));
-        (fx.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * fx.startOpacity;
-      }
-    }
-
     // Update active Sourdough Grenades
     for (let i = this.grenades.length - 1; i >= 0; i--) {
       const gr = this.grenades[i];
@@ -889,64 +1096,12 @@ export class WeaponSystem {
       }
     }
 
-    // Update active Pie Server Boomerangs
-    this.updateBoomerangs(dt, player);
-
-    // Update active Whipped Cream Siphon canisters
-    this.updateSiphonCanisters(dt, player);
-
-    if (this.muzzleLightTimer > 0) {
-      this.muzzleLightTimer -= dt;
-      this.muzzleLight.intensity = Math.max(0, (this.muzzleLightTimer / 0.07) * 5.2);
-    } else {
-      this.muzzleLight.intensity = 0;
-    }
-
-    // Continuous idle mechanical flourishes
-    const torchRig = this.rigs.get('torch');
-    if (torchRig?.parts.flame) {
-      const pulse = 0.9 + Math.sin(performance.now() * 0.045) * 0.2;
-      const jetLen = pulse * (1.0 + this.torchSpinBoost * 1.9);
-      const jetWid = pulse * (1.0 + this.torchSpinBoost * 0.45);
-      torchRig.parts.flame.scale.set(jetWid, jetWid, jetLen);
-    }
-    if (torchRig?.parts.spinCore) {
-      this.torchSpinBoost = Math.max(0, this.torchSpinBoost - dt * 2.5);
-      torchRig.parts.spinCore.rotation.z += dt * (2.5 + this.torchSpinBoost * 16);
-    }
-    const knifeRig = this.rigs.get('knife');
-    if (knifeRig?.parts.spinCore) {
-      knifeRig.parts.spinCore.rotation.y += dt * (player.superActiveTimer > 0 ? 12 : 3.5);
-      knifeRig.parts.spinCore.rotation.x += dt * 1.8;
-    }
-    const mixerRig = this.rigs.get('mixer');
-    if (mixerRig) {
-      this.mixerSpinBoost = Math.max(0, this.mixerSpinBoost - dt * 2.8);
-      const rpm = 3.0 + this.mixerSpinBoost * 34.0;
-      if (mixerRig.parts.agitator) mixerRig.parts.agitator.rotation.z += dt * rpm;
-      if (mixerRig.parts.spinCore) mixerRig.parts.spinCore.rotation.z -= dt * rpm;
-    }
-    const boomRig = this.rigs.get('boomerang');
-    if (boomRig?.parts.gyroRing) {
-      boomRig.parts.gyroRing.rotation.z -= dt * (this.boomerangs.length > 0 ? 4.0 : 14.0);
-    }
-
-    // Gentle breathing & stride idle for Bare Baking Hands when no weapon is equipped
-    if (this.currentId === null) {
-      this.bareHandsGroup.visible = true;
-      const t = performance.now() * 0.0022;
-      const moveSpeed = Math.hypot(player.velocity.x, player.velocity.z);
-      const bob = moveSpeed > 0.4 && player.isGrounded ? Math.sin(t * 4.5) * 0.012 : 0;
-      this.bareHandsGroup.position.set(Math.sin(t * 0.8) * 0.005, Math.sin(t * 1.4) * 0.006 + bob, 0);
-    } else {
-      this.bareHandsGroup.visible = false;
-    }
-
     if (!allowCombat || !input.isGameplayActive()) {
       this.isAds = false;
       this.shieldBlocking = false;
       this.shieldParryTimer = 0;
       this.wasWaffleGuardHeld = false;
+      this.stepSimulation(dt, player);
       return;
     }
 
@@ -969,21 +1124,9 @@ export class WeaponSystem {
     if (input.wasPressed('KeyR')) this.startReload();
     if (input.wasPressed('KeyQ')) this.throwSourdoughGrenade(player);
 
-    if (this.fireCooldown > 0) this.fireCooldown -= dt;
-
-    // Reload timer completion
-    if (this.isReloading && this.currentId) {
-      this.reloadTimer -= dt * (player.superActiveTimer > 0 ? 2.1 : 1.0);
-      if (this.reloadTimer <= 0) {
-        this.isReloading = false;
-        const spec = WEAPON_SPECS[this.currentId];
-        if (!spec.isMelee) {
-          this.ammo[this.currentId] = spec.magSize;
-        }
-        const rig = this.rigs.get(this.currentId);
-        if (rig) this.resetRigParts(this.currentId, rig);
-        this.updateDiegeticGauge(this.currentId);
-      }
+    // Unarmed LMB triggers crisp bare-hand reach/grab gesture!
+    if (this.currentId === null && input.wasMousePressed(0) && this.bareHandAction === 'none') {
+      this.triggerBareHandAction('grab');
     }
 
     const spec = this.getCurrentSpec();
@@ -1024,7 +1167,6 @@ export class WeaponSystem {
 
       if (primaryTrigger || heavyAltTrigger) {
         if (spec.id === 'boomerang' && this.boomerangs.length > 0) {
-          // Pressing LMB while boomerang is airborne recalls it if not already returning
           if (primaryTrigger) {
             for (const b of this.boomerangs) {
               if (!b.recalled) {
@@ -1044,22 +1186,299 @@ export class WeaponSystem {
       }
     }
 
-    this.crosshairBloom = Math.max(0, this.crosshairBloom - dt * 3.8);
-    this.boltKick = Math.max(0, this.boltKick - dt * 9.5);
-    this.pumpAnim = Math.max(0, this.pumpAnim - dt * 3.8);
-    this.crankSpin = Math.max(0, this.crankSpin - dt * 2.2);
-    this.torchTriggerAnim = Math.max(0, this.torchTriggerAnim - dt * 11.0);
-    this.shieldBashAnim = Math.max(0, this.shieldBashAnim - dt * 4.5);
-    this.shieldParryFlash = Math.max(0, this.shieldParryFlash - dt * 3.8);
-    this.steamValveAnim = Math.max(0, this.steamValveAnim - dt * 5.2);
-    this.cookieTriggerAnim = Math.max(0, this.cookieTriggerAnim - dt * 6.5);
-    this.siphonLeverAnim = Math.max(0, this.siphonLeverAnim - dt * 5.0);
-    this.pinSlamAnim = Math.max(0, this.pinSlamAnim - dt * 3.4);
-    this.boomerangThrowAnim = Math.max(0, this.boomerangThrowAnim - dt * 4.6);
-    this.boomerangCatchAnim = Math.max(0, this.boomerangCatchAnim - dt * 4.2);
-    this.equipProgress = Math.min(1, this.equipProgress + dt / 0.22);
+    this.stepSimulation(dt, player);
+  }
 
-    this.animateCurrentRig(dt, player);
+  private stepSimulation(dt: number, player: PlayerController): void {
+    this.animTimeSec += dt;
+
+    // Update active transient burst FX & tracers so both live gameplay and deterministic stepping stay clean
+    for (let i = this.tracers.length - 1; i >= 0; i--) {
+      const t = this.tracers[i];
+      t.life -= dt;
+      if (t.life <= 0) {
+        this.scene.remove(t.mesh);
+        t.mesh.geometry.dispose();
+        (t.mesh.material as THREE.Material).dispose();
+        this.tracers.splice(i, 1);
+      } else {
+        (t.mesh.material as THREE.MeshBasicMaterial).opacity = t.life / t.maxLife;
+      }
+    }
+    for (let i = this.burstFx.length - 1; i >= 0; i--) {
+      const fx = this.burstFx[i];
+      fx.life -= dt;
+      if (fx.life <= 0) {
+        this.scene.remove(fx.mesh);
+        this.disposeObject3D(fx.mesh);
+        this.burstFx.splice(i, 1);
+      } else {
+        const t = 1 - fx.life / fx.maxLife;
+        fx.mesh.scale.setScalar(THREE.MathUtils.lerp(fx.startScale, fx.endScale, applyEase(t, 'outCubic')));
+        const op = (1 - t) * fx.startOpacity;
+        fx.mesh.traverse((ch) => {
+          const mat = (ch as THREE.Mesh | THREE.Sprite).material as THREE.Material | undefined;
+          if (mat && 'opacity' in mat) {
+            (mat as THREE.MeshBasicMaterial).opacity = op;
+          }
+        });
+      }
+    }
+    this.updateBoomerangs(dt, player);
+    this.updateSiphonCanisters(dt, player);
+
+    if (this.fireCooldown > 0) this.fireCooldown -= dt;
+
+    if (this.muzzleLightTimer > 0) {
+      this.muzzleLightTimer -= dt;
+      this.muzzleLight.intensity = Math.max(0, (this.muzzleLightTimer / 0.07) * 1.35);
+    } else {
+      this.muzzleLight.intensity = 0;
+    }
+
+    if (this.muzzleFxTimer > 0) {
+      this.muzzleFxTimer = Math.max(0, this.muzzleFxTimer - dt);
+    }
+
+    // Reload timer completion
+    if (this.isReloading && this.currentId) {
+      this.reloadTimer -= dt * (player.superActiveTimer > 0 ? 2.1 : 1.0);
+      if (this.reloadTimer <= 0) {
+        this.isReloading = false;
+        this.prevReloadP = 0;
+        const spec = WEAPON_SPECS[this.currentId];
+        if (!spec.isMelee) {
+          this.ammo[this.currentId] = spec.magSize;
+        }
+        const rig = this.rigs.get(this.currentId);
+        if (rig) this.resetRigParts(this.currentId, rig);
+        this.updateDiegeticGauge(this.currentId);
+      }
+    }
+
+    // Continuous idle mechanical flourishes
+    const torchRig = this.rigs.get('torch');
+    if (torchRig?.parts.flame) {
+      const pulse = 0.88 + Math.sin(this.animTimeSec * 44) * 0.18 + Math.cos(this.animTimeSec * 71) * 0.08;
+      const jetLen = pulse * (0.95 + this.torchSpinBoost * 2.35);
+      const jetWid = pulse * (0.92 + this.torchSpinBoost * 0.62);
+      torchRig.parts.flame.scale.set(jetWid, jetWid, jetLen);
+      torchRig.parts.flame.rotation.z = this.animTimeSec * 9.5;
+    }
+    if (torchRig?.parts.spinCore) {
+      this.torchSpinBoost = Math.max(0, this.torchSpinBoost - dt * 2.4);
+      torchRig.parts.spinCore.rotation.z += dt * (2.5 + this.torchSpinBoost * 18);
+    }
+    const knifeRig = this.rigs.get('knife');
+    if (knifeRig?.parts.spinCore) {
+      knifeRig.parts.spinCore.rotation.y += dt * (player.superActiveTimer > 0 ? 12 : 3.5);
+      knifeRig.parts.spinCore.rotation.x += dt * 1.8;
+    }
+    const mixerRig = this.rigs.get('mixer');
+    if (mixerRig) {
+      this.mixerSpinBoost = Math.max(0, this.mixerSpinBoost - dt * 2.6);
+      const rpm = 3.2 + this.mixerSpinBoost * 38.0;
+      if (mixerRig.parts.agitator) mixerRig.parts.agitator.rotation.z += dt * rpm;
+      if (mixerRig.parts.spinCore) mixerRig.parts.spinCore.rotation.z -= dt * rpm;
+    }
+    const boomRig = this.rigs.get('boomerang');
+    if (boomRig?.parts.gyroRing) {
+      boomRig.parts.gyroRing.rotation.z -= dt * (this.boomerangs.length > 0 ? 4.0 : 15.0);
+    }
+
+    this.crosshairBloom = Math.max(0, this.crosshairBloom - dt * 3.8);
+    this.boltKick = Math.max(0, this.boltKick - dt * 9.2);
+    this.pumpAnim = Math.max(0, this.pumpAnim - dt * 3.6);
+    this.crankSpin = Math.max(0, this.crankSpin - dt * 2.2);
+    this.torchTriggerAnim = Math.max(0, this.torchTriggerAnim - dt * 10.5);
+    this.shieldBashAnim = Math.max(0, this.shieldBashAnim - dt * 4.2);
+    this.shieldParryFlash = Math.max(0, this.shieldParryFlash - dt * 3.6);
+    this.steamValveAnim = Math.max(0, this.steamValveAnim - dt * 4.6);
+    this.cookieTriggerAnim = Math.max(0, this.cookieTriggerAnim - dt * 6.2);
+    this.siphonLeverAnim = Math.max(0, this.siphonLeverAnim - dt * 4.8);
+    this.pinSlamAnim = Math.max(0, this.pinSlamAnim - dt * 3.2);
+    this.boomerangThrowAnim = Math.max(0, this.boomerangThrowAnim - dt * 4.2);
+    this.boomerangCatchAnim = Math.max(0, this.boomerangCatchAnim - dt * 3.8);
+    this.equipProgress = Math.min(1, this.equipProgress + dt / 0.24);
+
+    // Update reusable flour-dust puff VFX (airy translucent baker's dust rising cleanly above palms!)
+    if (this.bareHandFlourTimer > 0) {
+      this.bareHandFlourTimer = Math.max(0, this.bareHandFlourTimer - dt);
+      const t = 1 - this.bareHandFlourTimer / 0.52;
+      this.bareFlourPuff.visible = this.bareHandFlourTimer > 0;
+      const sc = 0.65 + applyEase(t, 'outCubic') * 1.25;
+      this.bareFlourPuff.scale.set(sc, sc * 0.92, sc);
+      this.bareFlourPuff.position.y = -0.055 + t * 0.058;
+      const op = (1 - t) * 0.34;
+      for (const ch of this.bareFlourPuff.children) {
+        const mat = (ch as THREE.Sprite).material as THREE.SpriteMaterial;
+        mat.opacity = op;
+      }
+    } else {
+      this.bareFlourPuff.visible = false;
+    }
+
+    if (this.currentId === null) {
+      this.bareHandsGroup.visible = true;
+      this.animateBareHands(dt, player);
+    } else {
+      this.bareHandsGroup.visible = false;
+      this.animateCurrentRig(dt, player);
+    }
+  }
+
+  private animateBareHands(dt: number, player: PlayerController): void {
+    const rig = this.bareHandsRig;
+    const horizSpeed = Math.hypot(player.velocity.x, player.velocity.z);
+    if (player.isGrounded && horizSpeed > 0.6) {
+      this.bobTimer += dt * horizSpeed * 1.55;
+    }
+
+    this.swayX = THREE.MathUtils.lerp(
+      this.swayX,
+      THREE.MathUtils.clamp(-player.lastLookDeltaX * 1.15, -0.06, 0.06),
+      Math.min(1, dt * 11)
+    );
+    this.swayY = THREE.MathUtils.lerp(
+      this.swayY,
+      THREE.MathUtils.clamp(player.lastLookDeltaY * 1.0, -0.045, 0.045),
+      Math.min(1, dt * 11)
+    );
+
+    this.fwdScratch.copy(player.getForward());
+    const strafeSpeed = player.velocity.x * -this.fwdScratch.z + player.velocity.z * this.fwdScratch.x;
+    this.strafeTilt = THREE.MathUtils.lerp(
+      this.strafeTilt,
+      THREE.MathUtils.clamp(-strafeSpeed * 0.0055, -0.07, 0.07),
+      Math.min(1, dt * 10)
+    );
+
+    const sprintActive = player.isSprinting && !player.isSliding && horizSpeed > 3.5 ? 1 : 0;
+    this.sprintBlend = THREE.MathUtils.lerp(this.sprintBlend, sprintActive, Math.min(1, dt * 10));
+    this.slideBlend = THREE.MathUtils.lerp(this.slideBlend, player.isSliding ? 1 : 0, Math.min(1, dt * 12));
+
+    if (player.landingImpulse > 0) {
+      this.airDropVel -= player.landingImpulse * 1.1;
+    }
+    const airTarget = player.isGrounded ? 0 : THREE.MathUtils.clamp(-player.velocity.y * 0.005, -0.045, 0.04);
+    this.airDropVel += (135 * (airTarget - this.airDropPos) - 14 * this.airDropVel) * dt;
+    this.airDropPos += this.airDropVel * dt;
+
+    const t = this.animTimeSec;
+    const walkAmt = player.isGrounded ? clamp01(horizSpeed / 6.0) : 0;
+    const pumpWave = Math.sin(this.bobTimer * 1.15);
+    const pumpCos = Math.cos(this.bobTimer * 1.15);
+
+    // Base asymmetric idle breathing + unmistakable athletic opposite-phase sprint arm-pump!
+    let lx = rig.leftBasePos.x + Math.sin(t * 1.5) * 0.003 + this.swayX * 0.7 - this.sprintBlend * 0.022;
+    let ly =
+      rig.leftBasePos.y +
+      Math.sin(t * 2.1) * 0.0045 +
+      this.swayY * 0.7 +
+      this.airDropPos +
+      pumpWave * (0.01 * walkAmt + 0.064 * this.sprintBlend) -
+      this.slideBlend * 0.035;
+    let lz =
+      rig.leftBasePos.z +
+      pumpCos * (0.01 * walkAmt + 0.072 * this.sprintBlend) +
+      this.slideBlend * 0.02;
+
+    let rx = rig.rightBasePos.x + Math.cos(t * 1.4) * 0.003 + this.swayX * 0.7 + this.sprintBlend * 0.022;
+    let ry =
+      rig.rightBasePos.y +
+      Math.sin(t * 2.1 + 0.65) * 0.0045 +
+      this.swayY * 0.7 +
+      this.airDropPos -
+      pumpWave * (0.01 * walkAmt + 0.064 * this.sprintBlend) +
+      this.slideBlend * 0.022;
+    let rz =
+      rig.rightBasePos.z -
+      pumpCos * (0.01 * walkAmt + 0.072 * this.sprintBlend) -
+      this.slideBlend * 0.025;
+
+    let lrx = rig.leftBaseRot.x + Math.cos(t * 2.1) * 0.02 + pumpWave * 0.42 * this.sprintBlend;
+    let lry = rig.leftBaseRot.y - pumpCos * 0.2 * this.sprintBlend;
+    let lrz = rig.leftBaseRot.z + this.strafeTilt + this.slideBlend * 0.28 + pumpWave * 0.14 * this.sprintBlend;
+
+    let rrx = rig.rightBaseRot.x + Math.cos(t * 2.1 + 0.65) * 0.02 - pumpWave * 0.42 * this.sprintBlend;
+    let rry = rig.rightBaseRot.y + pumpCos * 0.2 * this.sprintBlend;
+    let rrz = rig.rightBaseRot.z + this.strafeTilt + this.slideBlend * 0.28 - pumpWave * 0.14 * this.sprintBlend;
+
+    // Interactive Bare-Hand Actions: 'grab' (Baking/Interact Reach) & 'flour_rub' (Baker Clap & Flour Dust!)
+    if (this.bareHandAction !== 'none' && this.bareHandTimer > 0) {
+      const prevP = clamp01(1 - this.bareHandTimer / this.bareHandDuration);
+      this.bareHandTimer = Math.max(0, this.bareHandTimer - dt);
+      const p = clamp01(1 - this.bareHandTimer / this.bareHandDuration);
+
+      if (this.bareHandAction === 'grab') {
+        // Right-hand anticipation pull-back -> snappy forward grab reach -> clench pull w/ natural left-arm counter-balance!
+        const reach = evalScalarTrack(
+          [
+            { t: 0.0, v: 0.0 },
+            { t: 0.16, v: -0.22, ease: 'outCubic' },
+            { t: 0.46, v: 1.0, ease: 'outBack' },
+            { t: 0.68, v: 0.78, ease: 'smooth' },
+            { t: 1.0, v: 0.0, ease: 'inOutQuart' },
+          ],
+          p
+        );
+        const clench = pulseBell(clamp01((p - 0.35) / 0.55), 0.25);
+        rx -= reach * 0.072;
+        ry += reach * 0.036 - clench * 0.014;
+        rz -= reach * 0.088;
+        rrx -= reach * 0.24 - clench * 0.34;
+        rry += reach * 0.2;
+        rrz -= clench * 0.34;
+        // Natural torso counter-balance pullback on left hand
+        const cb = Math.max(0, reach);
+        lx -= cb * 0.024;
+        ly -= cb * 0.028;
+        lz += cb * 0.032;
+        lrx += cb * 0.14;
+      } else if (this.bareHandAction === 'flour_rub') {
+        // Matches 01_fp_bare_chef_hands.mp4 (2-4s): clap palms together in center -> rub twice w/ flour puff -> return!
+        const meet = evalScalarTrack(
+          [
+            { t: 0.0, v: 0.0 },
+            { t: 0.22, v: 1.0, ease: 'outBack' },
+            { t: 0.76, v: 1.0, ease: 'linear' },
+            { t: 1.0, v: 0.0, ease: 'inOutQuart' },
+          ],
+          p
+        );
+        const rubCycle = p >= 0.24 && p <= 0.74 ? Math.sin(((p - 0.24) / 0.5) * Math.PI * 4) : 0;
+        const clapImpact = pulseBell(clamp01((p - 0.18) / 0.18), 0.3);
+
+        if (crossedBeat(prevP, p, 0.24) || crossedBeat(prevP, p, 0.52)) {
+          this.bareHandFlourTimer = 0.52;
+        }
+
+        // Palms meet cleanly in center-foreground without forearms crossing!
+        lx += meet * 0.092 - Math.abs(rubCycle) * 0.006;
+        ly += meet * 0.032 + rubCycle * 0.016 - clapImpact * 0.008;
+        lz -= meet * 0.032 + rubCycle * 0.02;
+        lrx -= meet * 0.06 - rubCycle * 0.12;
+        lry += meet * 0.34;
+        lrz += meet * 0.52;
+
+        rx -= meet * 0.096 - Math.abs(rubCycle) * 0.006;
+        ry += meet * 0.036 - rubCycle * 0.016 - clapImpact * 0.008;
+        rz -= meet * 0.032 - rubCycle * 0.02;
+        rrx -= meet * 0.06 + rubCycle * 0.12;
+        rry -= meet * 0.32;
+        rrz -= meet * 0.54;
+      }
+
+      if (this.bareHandTimer <= 0) {
+        this.bareHandAction = 'none';
+      }
+    }
+
+    rig.leftHand.position.set(lx, ly, lz);
+    rig.leftHand.rotation.set(lrx, lry, lrz);
+    rig.rightHand.position.set(rx, ry, rz);
+    rig.rightHand.rotation.set(rrx, rry, rrz);
+    this.bareHandsGroup.position.set(0, 0, 0);
   }
 
   private updateBoomerangs(dt: number, player: PlayerController): void {
@@ -1229,6 +1648,10 @@ export class WeaponSystem {
     this.recoilPitch += this.recoilPitchVel * dt;
     this.recoilPitch = THREE.MathUtils.clamp(this.recoilPitch, -0.55, 0.2);
 
+    this.recoilRollVel += (-rStiff * 1.15 * this.recoilRoll - rDamp * 0.92 * this.recoilRollVel) * dt;
+    this.recoilRoll += this.recoilRollVel * dt;
+    this.recoilRoll = THREE.MathUtils.clamp(this.recoilRoll, -0.35, 0.35);
+
     const baseX = THREE.MathUtils.lerp(cfg.hipPos[0], cfg.adsPos[0], this.adsBlend);
     const baseY = THREE.MathUtils.lerp(cfg.hipPos[1], cfg.adsPos[1], this.adsBlend);
     const baseZ = THREE.MathUtils.lerp(cfg.hipPos[2], cfg.adsPos[2], this.adsBlend);
@@ -1237,12 +1660,12 @@ export class WeaponSystem {
     const bobX = Math.cos(this.bobTimer * 0.5) * 0.02 * bobAmp;
     const bobY = Math.abs(Math.sin(this.bobTimer)) * 0.022 * bobAmp;
 
-    const nowSec = performance.now() * 0.001;
+    const nowSec = this.animTimeSec;
     const breathScale = 1 - this.adsBlend * 0.7;
     const breathY = Math.sin(nowSec * 1.9) * 0.0035 * breathScale;
     const breathPitch = Math.cos(nowSec * 1.9) * 0.006 * breathScale;
 
-    const drawEase = 1 - Math.pow(1 - this.equipProgress, 3);
+    const drawEase = applyEase(this.equipProgress, 'outBack');
     const equipDropY = -0.14 * (1 - drawEase);
     const equipPitch = -0.26 * (1 - drawEase) + Math.sin(this.equipProgress * Math.PI) * 0.055;
 
@@ -1270,21 +1693,76 @@ export class WeaponSystem {
     let reloadTiltY = 0;
     let reloadTiltZ = 0;
 
+    // Weapon-local muzzle flash / steam jet / plasma arc VFX update
+    if (parts.muzzleFx) {
+      if (this.currentId === 'steam') {
+        const active = this.steamValveAnim > 0.05 && !this.isReloading;
+        parts.muzzleFx.visible = active;
+        if (active) {
+          const s = 0.55 + this.steamValveAnim * 0.95;
+          parts.muzzleFx.scale.set(s, s, 0.65 + this.steamValveAnim * 1.15);
+          parts.muzzleFx.rotation.z = nowSec * 16;
+        }
+      } else if (this.currentId === 'mixer') {
+        const active = (this.mixerSpinBoost > 0.14 || this.muzzleFxTimer > 0) && !this.isReloading;
+        parts.muzzleFx.visible = active;
+        if (active) {
+          const s = 0.65 + Math.max(this.mixerSpinBoost, this.muzzleFxTimer / Math.max(0.01, this.muzzleFxDuration)) * 0.75;
+          parts.muzzleFx.scale.set(s, s, s);
+          parts.muzzleFx.rotation.z = nowSec * 28;
+        }
+      } else {
+        const active = this.muzzleFxTimer > 0 && !this.isReloading;
+        parts.muzzleFx.visible = active;
+        if (active) {
+          const k = clamp01(this.muzzleFxTimer / Math.max(0.01, this.muzzleFxDuration));
+          const s = 0.45 + applyEase(k, 'outCubic') * 0.95;
+          parts.muzzleFx.scale.set(s, s, 0.6 + k * 1.1);
+          parts.muzzleFx.rotation.z = nowSec * 22;
+        }
+      }
+    }
+    if (parts.steamVentFx && !this.isReloading) {
+      if (this.currentId === 'waffle' && this.shieldParryFlash > 0.1) {
+        parts.steamVentFx.visible = true;
+        const s = 0.75 + this.shieldParryFlash * 0.85;
+        parts.steamVentFx.scale.setScalar(s);
+      } else {
+        parts.steamVentFx.visible = false;
+      }
+    }
+
     if (this.isReloading) {
+      const prevP = this.prevReloadP;
       const p = THREE.MathUtils.clamp(1 - this.reloadTimer / Math.max(0.1, this.reloadDuration), 0, 1);
+      this.prevReloadP = p;
 
       if (this.currentId === 'knife') {
+        // Bold horizontal cant + left-hand blade wipe (0..44%) -> dramatic high-arc 360° end-over-end toss & flip (44..84%) -> crisp palm catch!
+        if (crossedBeat(prevP, p, 0.44)) {
+          this.recoilPitchVel += 1.05;
+          this.recoilRollVel -= 0.85;
+        }
+        if (crossedBeat(prevP, p, 0.84)) {
+          this.recoilVelZ += 0.42;
+          this.recoilPitchVel -= 1.25;
+          this.recoilRollVel += 0.95;
+        }
         const cantEnv =
-          p < 0.2 ? smoothstep(p / 0.2) : p < 0.85 ? 1.0 : 1.0 - smoothstep((p - 0.85) / 0.15);
-        reloadTiltZ = 0.34 * cantEnv;
+          p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.86 ? 1.0 : 1.0 - applyEase((p - 0.86) / 0.14, 'inOutQuart');
+        const wipePhase = p < 0.44 ? 1.0 : 1.0 - applyEase(clamp01((p - 0.44) / 0.14), 'outCubic');
+        reloadTiltZ = (0.72 * wipePhase + 0.24 * (1 - wipePhase)) * cantEnv;
+        reloadTiltY = -0.26 * wipePhase * cantEnv;
         reloadTiltX = 0.16 * cantEnv;
-        reloadOffY = 0.025 * cantEnv;
+        reloadOffY = 0.032 * cantEnv;
 
         if (parts.bladePivot) {
-          if (p >= 0.45 && p <= 0.85) {
-            const tFlip = smoothstep((p - 0.45) / 0.4);
-            parts.bladePivot.rotation.set(0, tFlip * Math.PI * 2, Math.sin(tFlip * Math.PI) * 0.16);
-            parts.bladePivot.position.set(0, -0.08 + Math.sin(tFlip * Math.PI) * 0.035, 0.05);
+          if (p >= 0.44 && p <= 0.84) {
+            const tFlip = applyEase((p - 0.44) / 0.4, 'inOutQuart');
+            const arc = Math.sin(tFlip * Math.PI);
+            // Full 360° end-over-end pitch + yaw flourish clearly airborne above relaxed right hand!
+            parts.bladePivot.rotation.set(tFlip * Math.PI * 2, arc * 0.55, arc * 0.28);
+            parts.bladePivot.position.set(-arc * 0.025, -0.08 + arc * 0.095, 0.05 - arc * 0.02);
           } else {
             parts.bladePivot.rotation.set(0, 0, 0);
             parts.bladePivot.position.set(0, -0.08, 0.05);
@@ -1293,391 +1771,372 @@ export class WeaponSystem {
 
         if (this.poseRightOut && this.poseLeftOut && defRight && defLeft) {
           const relaxEnv =
-            p < 0.45 ? 0 : p < 0.55 ? smoothstep((p - 0.45) / 0.1) : p < 0.82 ? 1 : 1 - smoothstep((p - 0.82) / 0.18);
+            p < 0.42 ? 0 : p < 0.52 ? smoothstep((p - 0.42) / 0.1) : p < 0.82 ? 1 : 1 - smoothstep((p - 0.82) / 0.18);
           if (relaxEnv > 0) {
             for (let i = 0; i < 4; i++) {
-              this.poseRightOut.fingers[i].mcpCurl *= 1 - 0.36 * relaxEnv;
-              this.poseRightOut.fingers[i].pipCurl *= 1 - 0.38 * relaxEnv;
-              this.poseRightOut.fingers[i].dipCurl *= 1 - 0.3 * relaxEnv;
+              this.poseRightOut.fingers[i].mcpCurl *= 1 - 0.5 * relaxEnv;
+              this.poseRightOut.fingers[i].pipCurl *= 1 - 0.52 * relaxEnv;
+              this.poseRightOut.fingers[i].dipCurl *= 1 - 0.4 * relaxEnv;
             }
-            this.poseRightOut.wristPitch = (defRight.wristPitch ?? 0) - 0.12 * relaxEnv;
+            this.poseRightOut.wristPitch = (defRight.wristPitch ?? 0) - 0.18 * relaxEnv;
           }
 
-          if (p < 0.5) {
+          if (p < 0.48) {
             this.poseLeftOut.visible = true;
-            for (let i = 0; i < 4; i++) {
-              this.poseLeftOut.fingers[i].mcpCurl = 0.28;
-              this.poseLeftOut.fingers[i].pipCurl = 0.34;
-              this.poseLeftOut.fingers[i].dipCurl = 0.18;
-            }
-            this.poseLeftOut.thumb.cmcPitch = 0.32;
-            this.poseLeftOut.thumb.cmcOppose = 0.22;
-
-            if (p < 0.14) {
-              const t = smoothstep(p / 0.14);
-              this.poseLeftOut.pos = [
-                THREE.MathUtils.lerp(-0.18, -0.068, t),
-                THREE.MathUtils.lerp(-0.14, 0.025, t),
-                THREE.MathUtils.lerp(0.05, 0.09, t),
-              ];
-              this.poseLeftOut.rot = [
-                THREE.MathUtils.lerp(0.16, 0.12, t),
-                THREE.MathUtils.lerp(0.2, -0.68, t),
-                THREE.MathUtils.lerp(1.3, 1.44, t),
-              ];
-            } else if (p < 0.36) {
-              const t = smoothstep((p - 0.14) / 0.22);
-              this.poseLeftOut.pos = [
-                THREE.MathUtils.lerp(-0.068, -0.062, t),
-                THREE.MathUtils.lerp(0.025, 0.18, t),
-                THREE.MathUtils.lerp(0.09, 0.07, t),
-              ];
-              this.poseLeftOut.rot = [0.12, -0.68, 1.44];
-            } else {
-              const t = smoothstep((p - 0.36) / 0.14);
-              this.poseLeftOut.pos = [
-                THREE.MathUtils.lerp(-0.062, -0.19, t),
-                THREE.MathUtils.lerp(0.18, -0.17, t),
-                THREE.MathUtils.lerp(0.07, 0.02, t),
-              ];
-              this.poseLeftOut.rot = [
-                THREE.MathUtils.lerp(0.12, 0.18, t),
-                THREE.MathUtils.lerp(-0.68, 0.35, t),
-                THREE.MathUtils.lerp(1.44, 1.25, t),
-              ];
-            }
+            evalVec3Track(
+              [
+                { t: 0.0, v: [-0.22, -0.14, 0.05] },
+                { t: 0.14, v: [-0.048, 0.04, 0.065], ease: 'outCubic' },
+                { t: 0.34, v: [-0.038, 0.21, 0.05], ease: 'smooth' },
+                { t: 0.48, v: [-0.24, -0.16, 0.03], ease: 'inOutQuart' },
+              ],
+              p,
+              this.trackPosScratch
+            );
+            this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
+            this.poseLeftOut.rot = [0.14, -0.45, 1.38];
+            setPrecisionPinch(this.poseLeftOut, 0.85);
           } else {
             this.poseLeftOut.visible = false;
           }
         }
       } else if (this.currentId === 'frosting') {
+        // Keep 100% of strawberry piping bag & hands inside inner 75% title-safe viewport!
         const cantEnv =
-          p < 0.16 ? smoothstep(p / 0.16) : p < 0.86 ? 1.0 : 1.0 - smoothstep((p - 0.86) / 0.14);
-        reloadTiltZ = -0.32 * cantEnv;
-        reloadTiltX = 0.08 * cantEnv;
-        reloadTiltY = -0.14 * cantEnv;
-        reloadOffY = -0.02 * cantEnv;
+          p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
+        reloadTiltZ = -0.22 * cantEnv;
+        reloadTiltX = 0.16 * cantEnv;
+        reloadTiltY = -0.18 * cantEnv;
+        reloadOffY = 0.058 * cantEnv;
+
+        if (crossedBeat(prevP, p, 0.34)) {
+          this.recoilRollVel -= 0.75;
+          this.recoilPitchVel -= 0.45;
+        }
+        if (crossedBeat(prevP, p, 0.72)) {
+          this.recoilVelZ += 0.45;
+          this.recoilPitchVel += 0.85;
+          this.recoilRollVel += 0.9;
+        }
+        if (crossedBeat(prevP, p, 0.83)) {
+          this.recoilVelZ += 0.55;
+          this.recoilRollVel -= 1.05;
+        }
 
         if (parts.magazine && parts.bolt) {
+          // Single continuous track for bag detach (0..38%) -> fresh plump bag insert (38..74%) -> collar snap (74..90%)
+          const pullT =
+            p < 0.38
+              ? applyEase(p / 0.38, 'outCubic')
+              : p < 0.74
+                ? 1.0 - applyEase((p - 0.38) / 0.36, 'outBack')
+                : 0.0;
+          const bx = pullT * 0.045;
+          const by = -pullT * 0.082;
+          const bz = pullT * 0.068;
+          parts.magazine.position.set(bx, by, bz);
+          parts.magazine.rotation.z = -pullT * Math.PI * 0.85;
+
           if (p < 0.38) {
-            const t = smoothstep(p / 0.38);
-            parts.magazine.position.set(t * 0.065, -t * 0.2, t * 0.09);
-            parts.magazine.rotation.z = -t * Math.PI * 1.1;
-            parts.bolt.position.set(-0.045, 0.018, -0.31);
-
-            if (this.poseLeftOut && defLeft) {
-              const hold = smoothstep(Math.min(1, p / 0.12));
-              this.poseLeftOut.pos = [
-                THREE.MathUtils.lerp(defLeft.pos[0], -0.064, hold),
-                THREE.MathUtils.lerp(defLeft.pos[1], -0.018, hold),
-                THREE.MathUtils.lerp(defLeft.pos[2], -0.165, hold),
-              ];
-              this.poseLeftOut.rot = [defLeft.rot[0], defLeft.rot[1] + 0.06 * hold, defLeft.rot[2]];
-              for (let i = 0; i < 4; i++) {
-                this.poseLeftOut.fingers[i].mcpCurl += 0.1 * hold;
-                this.poseLeftOut.fingers[i].pipCurl += 0.08 * hold;
-              }
-            }
-            if (this.poseRightOut && defRight) {
-              this.poseRightOut.pos = [
-                defRight.pos[0] + t * 0.065,
-                defRight.pos[1] - t * 0.2,
-                defRight.pos[2] + t * 0.09,
-              ];
-              this.poseRightOut.rot = [defRight.rot[0], defRight.rot[1], defRight.rot[2] - t * 0.34];
-              for (let i = 0; i < 4; i++) {
-                this.poseRightOut.fingers[i].mcpCurl += 0.1;
-                this.poseRightOut.fingers[i].pipCurl += 0.08;
-              }
-            }
-          } else if (p < 0.76) {
-            const t = smoothstep((p - 0.38) / 0.38);
-            parts.magazine.position.set((1 - t) * 0.065, -(1 - t) * 0.2, (1 - t) * 0.09);
-            parts.magazine.rotation.z = -(1 - t) * Math.PI * 1.1;
-            parts.bolt.position.set(-0.045, 0.018, -0.31);
-
-            const restoreRatio = THREE.MathUtils.lerp(this.reloadStartRatio, 1.0, smoothstep((t - 0.15) / 0.7));
-            rig.gauge.scale.set(restoreRatio * 0.45 + 0.55, restoreRatio * 0.45 + 0.55, Math.max(0.15, restoreRatio));
+            const deflate = THREE.MathUtils.lerp(this.reloadStartRatio, 0.18, pullT);
+            rig.gauge.scale.set(deflate * 0.45 + 0.55, deflate * 0.45 + 0.55, Math.max(0.15, deflate));
             if (parts.bagBody) {
-              const plump = 0.74 + restoreRatio * 0.26;
+              const plump = 0.68 + deflate * 0.32;
               parts.bagBody.scale.set(plump, plump, 1.0);
             }
-
-            if (this.poseLeftOut && defLeft) {
-              this.poseLeftOut.pos = [-0.064, -0.018, -0.165];
-              this.poseLeftOut.rot = [defLeft.rot[0], defLeft.rot[1] + 0.06, defLeft.rot[2]];
-              for (let i = 0; i < 4; i++) {
-                this.poseLeftOut.fingers[i].mcpCurl += 0.1;
-                this.poseLeftOut.fingers[i].pipCurl += 0.08;
-              }
-            }
-            if (this.poseRightOut && defRight) {
-              this.poseRightOut.pos = [
-                defRight.pos[0] + (1 - t) * 0.065,
-                defRight.pos[1] - (1 - t) * 0.2,
-                defRight.pos[2] + (1 - t) * 0.09,
-              ];
-              this.poseRightOut.rot = [defRight.rot[0], defRight.rot[1], defRight.rot[2] - (1 - t) * 0.34];
-              for (let i = 0; i < 4; i++) {
-                this.poseRightOut.fingers[i].mcpCurl += 0.1;
-                this.poseRightOut.fingers[i].pipCurl += 0.08;
-              }
-            }
-          } else if (p < 0.9) {
-            const t = (p - 0.76) / 0.14;
-            const snap = Math.sin(t * Math.PI);
-            parts.magazine.position.set(0, 0, 0);
-            parts.magazine.rotation.set(0, 0, 0);
-            rig.gauge.scale.set(1, 1, 1);
-            parts.bagBody?.scale.set(1, 1, 1);
-            parts.bolt.position.set(-0.045 - snap * 0.014, 0.018, -0.31 + snap * 0.022);
-
-            if (this.poseLeftOut && defLeft) {
-              const reach = t < 0.35 ? smoothstep(t / 0.35) : 1.0;
-              this.poseLeftOut.pos = [
-                THREE.MathUtils.lerp(-0.064, -0.072, reach) + snap * 0.01,
-                THREE.MathUtils.lerp(-0.018, -0.004, reach),
-                THREE.MathUtils.lerp(-0.165, -0.242, reach) + snap * 0.016,
-              ];
-              this.poseLeftOut.rot = [
-                THREE.MathUtils.lerp(defLeft.rot[0], 0.12, reach),
-                THREE.MathUtils.lerp(defLeft.rot[1] + 0.06, 0.28, reach),
-                THREE.MathUtils.lerp(defLeft.rot[2], 1.38, reach),
-              ];
-              this.poseLeftOut.fingers[0].mcpCurl += 0.16 * reach;
-              this.poseLeftOut.fingers[0].pipCurl += 0.18 * reach;
-              this.poseLeftOut.thumb.cmcPitch += 0.14 * reach;
+          } else if (p < 0.74) {
+            const fillT = applyEase(clamp01((p - 0.42) / 0.28), 'outCubic');
+            const restoreRatio = THREE.MathUtils.lerp(0.28, 1.0, fillT);
+            rig.gauge.scale.set(restoreRatio * 0.45 + 0.55, restoreRatio * 0.45 + 0.55, Math.max(0.15, restoreRatio));
+            if (parts.bagBody) {
+              const plump = 0.72 + restoreRatio * 0.28;
+              parts.bagBody.scale.set(plump, plump, 1.0);
             }
           } else {
-            const settle = smoothstep((p - 0.9) / 0.1);
-            parts.magazine.position.set(0, 0, 0);
-            parts.magazine.rotation.set(0, 0, 0);
-            parts.bolt.position.set(-0.045, 0.018, -0.31);
             rig.gauge.scale.set(1, 1, 1);
             parts.bagBody?.scale.set(1, 1, 1);
+          }
 
-            if (this.poseLeftOut && defLeft && this.poseTmpA) {
-              copyHandPose(this.poseTmpA, defLeft);
-              this.poseTmpA.pos = [-0.072, -0.004, -0.242];
-              this.poseTmpA.rot = [0.12, 0.28, 1.38];
-              lerpHandPose(this.poseLeftOut, this.poseTmpA, defLeft, settle);
-            }
+          const snap = p >= 0.74 && p <= 0.9 ? pulseBell((p - 0.74) / 0.16, 0.45) : 0;
+          parts.bolt.position.set(-0.045 - snap * 0.016, 0.018, -0.31 + snap * 0.024);
+
+          if (this.poseRightOut && defRight) {
+            this.poseRightOut.pos = [defRight.pos[0] + bx, defRight.pos[1] + by, defRight.pos[2] + bz];
+            this.poseRightOut.rot = [defRight.rot[0], defRight.rot[1], defRight.rot[2] - pullT * 0.32];
+            setHandGrip(this.poseRightOut, 0.95, 0.0);
+          }
+
+          if (this.poseLeftOut && defLeft) {
+            evalVec3Track(
+              [
+                { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
+                { t: 0.14, v: [-0.06, -0.016, -0.175], ease: 'outCubic' },
+                { t: 0.72, v: [-0.06, -0.016, -0.175], ease: 'linear' },
+                { t: 0.82, v: [-0.068, 0.002, -0.258], ease: 'outBack' },
+                { t: 0.9, v: [-0.068, 0.002, -0.242], ease: 'smooth' },
+                { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
+              ],
+              p,
+              this.trackPosScratch
+            );
+            this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
+            this.poseLeftOut.rot = [defLeft.rot[0] + snap * 0.06, defLeft.rot[1] + 0.06, defLeft.rot[2]];
           }
         }
       } else if (this.currentId === 'torch') {
+        // Raised cleanly into viewport so red/cream butane canister + taped violet vial stay 100% visible & left sleeve stays on LEFT!
         const cantEnv =
-          p < 0.15 ? smoothstep(p / 0.15) : p < 0.88 ? 1.0 : 1.0 - smoothstep((p - 0.88) / 0.12);
+          p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
         const wheelStageEnv =
           p < 0.64
             ? 0
             : p < 0.72
-              ? smoothstep((p - 0.64) / 0.08)
+              ? applyEase((p - 0.64) / 0.08, 'outCubic')
               : p < 0.88
                 ? 1.0
-                : 1.0 - smoothstep((p - 0.88) / 0.12);
-        reloadTiltZ = -0.34 * cantEnv;
-        reloadTiltX = 0.16 * cantEnv;
-        reloadTiltY = -0.24 * wheelStageEnv;
-        reloadOffY = 0.04 * cantEnv;
+                : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
+        reloadTiltZ = -0.24 * cantEnv;
+        reloadTiltX = 0.18 * cantEnv;
+        reloadTiltY = -0.22 * wheelStageEnv;
+        reloadOffY = 0.085 * cantEnv;
+
+        if (crossedBeat(prevP, p, 0.3)) {
+          this.recoilPitchVel -= 0.75;
+          this.recoilRollVel -= 0.6;
+        }
+        if (crossedBeat(prevP, p, 0.66)) {
+          this.recoilPitchVel += 1.25;
+          this.recoilVelZ += 0.42;
+        }
+        if (crossedBeat(prevP, p, 0.78)) {
+          this.recoilRollVel += 0.9;
+        }
 
         if (parts.magazine && parts.wheel && this.poseLeftOut && defLeft) {
           this.poseLeftOut.visible = p < 0.985;
+          const dropT =
+            p < 0.34
+              ? applyEase(p / 0.34, 'outCubic')
+              : p < 0.68
+                ? 1.0 - applyEase((p - 0.34) / 0.34, 'outBack')
+                : 0.0;
+          parts.magazine.position.set(0, -0.12 - dropT * 0.115, 0);
+          parts.magazine.rotation.y = dropT * Math.PI * 1.5;
 
-          if (p < 0.34) {
-            const t = smoothstep(p / 0.34);
-            const enter = smoothstep(Math.min(1, p / 0.1));
-            parts.magazine.position.set(0, -0.12 - t * 0.24, 0);
-            parts.magazine.rotation.y = t * Math.PI * 1.6;
-            parts.wheel.rotation.x = 0;
-
-            this.poseLeftOut.pos = [
-              THREE.MathUtils.lerp(-0.085, -0.058, enter),
-              THREE.MathUtils.lerp(-0.24, -0.155, enter) - t * 0.22,
-              THREE.MathUtils.lerp(0.045, 0.032, enter),
-            ];
-            this.poseLeftOut.rot = [0.12, 0.28 - t * 0.12, 1.62];
-          } else if (p < 0.68) {
-            const t = smoothstep((p - 0.34) / 0.34);
-            parts.magazine.position.set(0, -0.12 - (1 - t) * 0.24, 0);
-            parts.magazine.rotation.y = (1 - t) * Math.PI * 1.6;
-            parts.wheel.rotation.x = 0;
-
-            this.poseLeftOut.pos = [-0.058, -0.155 - (1 - t) * 0.22, 0.032];
-            this.poseLeftOut.rot = [0.12, 0.28 - (1 - t) * 0.12, 1.62];
-          } else if (p < 0.88) {
-            const t = (p - 0.68) / 0.2;
-            const moveToWheel = smoothstep(Math.min(1, t / 0.25));
-            parts.magazine.position.set(0, -0.12, 0);
-            parts.magazine.rotation.y = 0;
-            parts.wheel.rotation.x = smoothstep(Math.max(0, (t - 0.15) / 0.85)) * Math.PI * 4;
+          if (p >= 0.68 && p <= 0.88) {
+            const wt = (p - 0.68) / 0.2;
+            parts.wheel.rotation.x = smoothstep(Math.max(0, (wt - 0.12) / 0.88)) * Math.PI * 4;
             this.torchSpinBoost = 1.0;
-
-            this.poseLeftOut.pos = [
-              THREE.MathUtils.lerp(-0.058, -0.066, moveToWheel),
-              THREE.MathUtils.lerp(-0.155, 0.054, moveToWheel),
-              THREE.MathUtils.lerp(0.032, 0.072, moveToWheel),
-            ];
-            this.poseLeftOut.rot = [
-              THREE.MathUtils.lerp(0.12, 0.08, moveToWheel),
-              THREE.MathUtils.lerp(0.28, 0.16, moveToWheel),
-              THREE.MathUtils.lerp(1.62, 1.34, moveToWheel),
-            ];
-            this.poseLeftOut.fingers[0].mcpCurl = 0.66;
-            this.poseLeftOut.fingers[0].pipCurl = 0.82;
-            this.poseLeftOut.thumb.cmcPitch = 0.4;
           } else {
-            const settle = smoothstep((p - 0.88) / 0.12);
-            parts.magazine.position.set(0, -0.12, 0);
-            parts.magazine.rotation.y = 0;
             parts.wheel.rotation.x = 0;
+          }
 
-            this.poseLeftOut.pos = [
-              THREE.MathUtils.lerp(-0.066, -0.095, settle),
-              THREE.MathUtils.lerp(0.054, -0.275, settle),
-              THREE.MathUtils.lerp(0.072, 0.042, settle),
-            ];
-            this.poseLeftOut.rot = [
-              THREE.MathUtils.lerp(0.08, 0.12, settle),
-              THREE.MathUtils.lerp(0.16, 0.28, settle),
-              THREE.MathUtils.lerp(1.34, 1.62, settle),
-            ];
+          // Continuous left-hand track staying cleanly on LEFT side (zero arm tangling!)
+          evalVec3Track(
+            [
+              { t: 0.0, v: [-0.14, -0.22, 0.04] },
+              { t: 0.12, v: [-0.072, -0.135, 0.022], ease: 'outCubic' },
+              { t: 0.34, v: [-0.082, -0.245, 0.025], ease: 'smooth' },
+              { t: 0.68, v: [-0.072, -0.135, 0.022], ease: 'outBack' },
+              { t: 0.76, v: [-0.095, 0.042, 0.032], ease: 'outCubic' },
+              { t: 0.88, v: [-0.095, 0.048, 0.032], ease: 'linear' },
+              { t: 1.0, v: [-0.14, -0.24, 0.04], ease: 'inOutQuart' },
+            ],
+            p,
+            this.trackPosScratch
+          );
+          this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
+          evalVec3Track(
+            [
+              { t: 0.0, v: [0.14, -0.22, 1.32] },
+              { t: 0.34, v: [0.14, -0.28, 1.42], ease: 'smooth' },
+              { t: 0.68, v: [0.14, -0.24, 1.38], ease: 'smooth' },
+              { t: 0.78, v: [0.1, -0.34, 1.12], ease: 'outCubic' },
+              { t: 0.88, v: [0.1, -0.34, 1.12], ease: 'linear' },
+              { t: 1.0, v: [0.14, -0.22, 1.32], ease: 'inOutQuart' },
+            ],
+            p,
+            this.trackRotScratch
+          );
+          this.poseLeftOut.rot = [this.trackRotScratch[0], this.trackRotScratch[1], this.trackRotScratch[2]];
+          if (p >= 0.7 && p <= 0.9) {
+            setPrecisionPinch(this.poseLeftOut, 0.88);
+          } else {
+            setHandGrip(this.poseLeftOut, 0.9, 0.0);
           }
         }
       } else if (this.currentId === 'shotgun') {
+        // Flour Sifter Scattergun — SINGLE continuous evalVec3Track across p=0..1 (MATHEMATICALLY ZERO 1-frame teleports!)
         const cantEnv =
-          p < 0.18 ? smoothstep(p / 0.18) : p < 0.88 ? 1.0 : 1.0 - smoothstep((p - 0.88) / 0.12);
-        reloadTiltX = 0.24 * cantEnv;
+          p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.9 ? 1.0 : 1.0 - applyEase((p - 0.9) / 0.1, 'inOutQuart');
+        reloadTiltX = 0.22 * cantEnv;
+        reloadTiltZ = -0.14 * cantEnv;
+        reloadOffY = 0.025 * cantEnv;
+
+        if (crossedBeat(prevP, p, 0.12)) {
+          this.recoilPitchVel += 0.95;
+          this.recoilRollVel -= 0.65;
+        }
+        if (crossedBeat(prevP, p, 0.62)) {
+          this.recoilPitchVel -= 1.35;
+          this.recoilVelZ += 0.5;
+          this.recoilRollVel += 0.85;
+        }
+        if (crossedBeat(prevP, p, 0.76) || crossedBeat(prevP, p, 0.86)) {
+          this.recoilRollVel -= 0.55;
+        }
+
+        // Hinged stainless top lid swings open 98° during pour (0.04..0.58), snaps shut cleanly on slap (0.58..0.66)!
+        if (parts.hopperLid) {
+          const lidOpen = evalScalarTrack(
+            [
+              { t: 0.0, v: 0.0 },
+              { t: 0.05, v: 0.0, ease: 'linear' },
+              { t: 0.16, v: 1.0, ease: 'outBack' },
+              { t: 0.58, v: 1.0, ease: 'linear' },
+              { t: 0.66, v: 0.0, ease: 'inCubic' },
+              { t: 1.0, v: 0.0, ease: 'linear' },
+            ],
+            p
+          );
+          parts.hopperLid.rotation.x = lidOpen * 1.72;
+        }
 
         if (parts.magazine && parts.crank && this.poseLeftOut && defLeft) {
           this.poseLeftOut.visible = p < 0.985;
 
-          if (p < 0.2) {
-            const t = smoothstep(p / 0.2);
-            parts.crank.rotation.x = THREE.MathUtils.lerp(parts.crank.rotation.x % (Math.PI * 2), 0, Math.min(1, dt * 10));
-            parts.magazine.visible = true;
-            parts.magazine.position.set(
-              THREE.MathUtils.lerp(-0.15, -0.115, t),
-              THREE.MathUtils.lerp(0.14, 0.23, t),
-              -0.12
-            );
-            parts.magazine.rotation.set(0, -0.22, 0);
-            if (parts.flourPour) {
-              parts.flourPour.visible = false;
-              parts.flourPour.position.set(-0.032, 0.145, -0.125);
-              parts.flourPour.rotation.set(0, 0, 0.12);
-            }
+          // Crank & dial drive cleanly during 0.70..0.90
+          const crankT = p >= 0.7 && p <= 0.9 ? applyEase((p - 0.7) / 0.2, 'inOutQuart') : p > 0.9 ? 1.0 : 0.0;
+          const crankTheta = p >= 0.7 && p <= 0.9 ? crankT * Math.PI * 4 : 0;
+          parts.crank.rotation.x = crankTheta;
+          if (parts.agitator) parts.agitator.rotation.y = crankTheta;
+          if (parts.needle) {
+            parts.needle.rotation.x = THREE.MathUtils.lerp(1.35, -1.25, crankT);
+          }
 
-            this.poseLeftOut.pos = [
-              THREE.MathUtils.lerp(-0.21, -0.185, t),
-              THREE.MathUtils.lerp(-0.08, 0.21, t),
-              THREE.MathUtils.lerp(-0.06, -0.05, t),
-            ];
-            this.poseLeftOut.rot = [0.1, 0.16, 1.48];
-          } else if (p < 0.62) {
-            const t = (p - 0.2) / 0.42;
-            parts.crank.rotation.x = THREE.MathUtils.lerp(parts.crank.rotation.x % (Math.PI * 2), 0, Math.min(1, dt * 10));
-            const pourEnv = Math.sin(t * Math.PI);
-            const pourTilt = pourEnv * 1.08;
-            parts.magazine.visible = true;
-            parts.magazine.position.set(-0.115, 0.23 - pourEnv * 0.02, -0.12);
-            parts.magazine.rotation.set(0, -0.22, -pourTilt);
+          // Compute live red crank knob hand target for p in [0.70, 0.90]
+          const sy = 0.005 + 0.07 * Math.cos(crankTheta);
+          const sz = 0.07 * Math.sin(crankTheta);
+          const knobX = -0.172;
+          const knobY = -0.046 + sy * Math.cos(0.26) - sz * Math.sin(0.26);
+          const knobZ = -0.088 + sy * Math.sin(0.26) + sz * Math.cos(0.26);
 
-            if (parts.flourPour) {
-              parts.flourPour.visible = pourEnv > 0.16;
-              parts.flourPour.position.set(-0.032, 0.148, -0.122);
-              parts.flourPour.rotation.set(0, 0, 0.14);
-              const s = 0.72 + pourEnv * 0.35;
-              parts.flourPour.scale.set(s, 0.7 + pourEnv * 0.38, s);
-            }
-
-            if (parts.flourMound) {
-              const fill = smoothstep((t - 0.12) / 0.82);
-              const level = THREE.MathUtils.lerp(this.reloadStartRatio, 1.0, fill);
-              parts.flourMound.position.y = THREE.MathUtils.lerp(0.005, 0.065, level);
-              parts.flourMound.scale.set(1.0, THREE.MathUtils.lerp(0.16, 0.44, level), 1.0);
-            }
-
-            this.poseLeftOut.pos = [-0.185 - pourEnv * 0.012, 0.21 - pourEnv * 0.018, -0.05];
-            this.poseLeftOut.rot = [0.1, 0.16, 1.48 - pourTilt * 0.42];
-          } else if (p < 0.9) {
-            const t = (p - 0.62) / 0.28;
-            if (parts.flourPour) parts.flourPour.visible = false;
-
-            if (t < 0.24) {
-              const exitT = smoothstep(t / 0.24);
-              parts.magazine.visible = true;
-              parts.magazine.position.set(-0.115 - exitT * 0.09, 0.23 + exitT * 0.14, -0.12);
-              parts.magazine.rotation.set(0, -0.22, 0);
-            } else {
-              parts.magazine.visible = false;
-            }
-
-            if (parts.flourMound) {
-              parts.flourMound.position.y = 0.065;
-              parts.flourMound.scale.set(1.0, 0.44, 1.0);
-            }
-
-            const spinProgress = smoothstep(THREE.MathUtils.clamp((t - 0.12) / 0.88, 0, 1));
-            const crankTheta = spinProgress * Math.PI * 4;
-            parts.crank.rotation.x = crankTheta;
-            if (parts.agitator) parts.agitator.rotation.y = crankTheta;
-
-            const sy = 0.005 + 0.07 * Math.cos(crankTheta);
-            const sz = 0.07 * Math.sin(crankTheta);
-            const knobX = -0.148;
-            const knobY = -0.04 + sy * Math.cos(0.26) - sz * Math.sin(0.26);
-            const knobZ = -0.14 + sy * Math.sin(0.26) + sz * Math.cos(0.26);
-
-            const targetHandX = knobX - 0.032;
-            const targetHandY = knobY - 0.008;
-            const targetHandZ = knobZ + 0.058;
-
-            const reachKnob = smoothstep(Math.min(1, t / 0.18));
-            this.poseLeftOut.pos = [
-              THREE.MathUtils.lerp(-0.185, targetHandX, reachKnob),
-              THREE.MathUtils.lerp(0.21, targetHandY, reachKnob),
-              THREE.MathUtils.lerp(-0.05, targetHandZ, reachKnob),
-            ];
-            this.poseLeftOut.rot = [
-              THREE.MathUtils.lerp(0.1, 0.08, reachKnob),
-              THREE.MathUtils.lerp(0.16, 0.24, reachKnob),
-              THREE.MathUtils.lerp(1.48, 1.52, reachKnob),
-            ];
-            for (let i = 0; i < 4; i++) {
-              this.poseLeftOut.fingers[i].mcpCurl = 0.85;
-              this.poseLeftOut.fingers[i].pipCurl = 1.05;
-              this.poseLeftOut.fingers[i].dipCurl = 0.72;
-            }
-            this.poseLeftOut.thumb.cmcPitch = 0.4;
+          // Single continuous left-hand position track staying strictly on LEFT side (smooth arc from pour -> lid slap -> crank!)
+          evalVec3Track(
+            [
+              { t: 0.0, v: [-0.24, -0.14, -0.06] },
+              { t: 0.16, v: [-0.165, 0.165, -0.075], ease: 'outCubic' },
+              { t: 0.32, v: [-0.175, 0.148, -0.078], ease: 'smooth' },
+              { t: 0.48, v: [-0.165, 0.155, -0.078], ease: 'smooth' },
+              { t: 0.56, v: [-0.2, 0.12, -0.095], ease: 'smooth' },
+              { t: 0.64, v: [-0.125, 0.11, -0.11], ease: 'smooth' },
+              { t: 0.7, v: [knobX, knobY, knobZ], ease: 'inOutQuart' },
+              { t: 0.9, v: [knobX, knobY, knobZ], ease: 'linear' },
+              { t: 1.0, v: [-0.22, -0.24, -0.05], ease: 'inOutQuart' },
+            ],
+            p,
+            this.trackPosScratch
+          );
+          if (p >= 0.7 && p <= 0.9) {
+            this.poseLeftOut.pos = [knobX, knobY, knobZ];
           } else {
-            const settle = smoothstep((p - 0.9) / 0.1);
-            parts.magazine.visible = false;
-            if (parts.flourPour) parts.flourPour.visible = false;
-            parts.crank.rotation.x = 0;
-            if (parts.agitator) parts.agitator.rotation.y = 0;
+            this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
+          }
 
-            this.poseLeftOut.pos = [
-              THREE.MathUtils.lerp(-0.18, -0.14, settle),
-              THREE.MathUtils.lerp(0.024, -0.26, settle),
-              THREE.MathUtils.lerp(-0.063, -0.04, settle),
-            ];
-            this.poseLeftOut.rot = [
-              THREE.MathUtils.lerp(0.08, 0.14, settle),
-              THREE.MathUtils.lerp(0.24, 0.3, settle),
-              THREE.MathUtils.lerp(1.52, 1.5, settle),
-            ];
+          evalVec3Track(
+            [
+              { t: 0.0, v: [0.14, -0.28, 1.15] },
+              { t: 0.16, v: [0.14, -0.32, 1.1], ease: 'smooth' },
+              { t: 0.32, v: [0.14, -0.34, 0.78], ease: 'smooth' },
+              { t: 0.48, v: [0.14, -0.32, 1.1], ease: 'smooth' },
+              { t: 0.56, v: [0.14, -0.3, 1.15], ease: 'smooth' },
+              { t: 0.64, v: [0.14, -0.28, 1.18], ease: 'smooth' },
+              { t: 0.7, v: [0.12, -0.24, 1.38], ease: 'inOutQuart' },
+              { t: 0.9, v: [0.12, -0.24, 1.38], ease: 'linear' },
+              { t: 1.0, v: [0.14, -0.24, 1.4], ease: 'inOutQuart' },
+            ],
+            p,
+            this.trackRotScratch
+          );
+          this.poseLeftOut.rot = [this.trackRotScratch[0], this.trackRotScratch[1], this.trackRotScratch[2]];
+
+          // Flour sack locked smoothly to left hand during 0.04..0.55!
+          const pourEnv = p >= 0.16 && p <= 0.48 ? Math.sin(((p - 0.16) / 0.32) * Math.PI) : 0;
+          parts.magazine.visible = p > 0.04 && p < 0.55;
+          if (parts.magazine.visible) {
+            parts.magazine.position.set(
+              this.poseLeftOut.pos[0] + 0.056,
+              this.poseLeftOut.pos[1] + 0.048,
+              this.poseLeftOut.pos[2] - 0.044
+            );
+            parts.magazine.rotation.set(0, -0.22, -pourEnv * 1.12);
+          }
+
+          if (parts.flourPour) {
+            parts.flourPour.visible = pourEnv > 0.1;
+            if (parts.flourPour.visible) {
+              parts.flourPour.position.set(-0.022, 0.148, -0.122);
+              parts.flourPour.rotation.set(0, 0, 0.16);
+              const s = 0.82 + pourEnv * 0.42;
+              parts.flourPour.scale.set(s, 0.84 + pourEnv * 0.44, s);
+            }
+          }
+
+          if (parts.flourMound && p >= 0.16 && p <= 0.5) {
+            const fill = applyEase(clamp01((p - 0.18) / 0.28), 'smooth');
+            const level = THREE.MathUtils.lerp(this.reloadStartRatio, 1.0, fill);
+            parts.flourMound.position.y = THREE.MathUtils.lerp(0.005, 0.065, level);
+            parts.flourMound.scale.set(1.0, THREE.MathUtils.lerp(0.16, 0.44, level), 1.0);
+          }
+
+          if (p >= 0.58 && p <= 0.67) {
+            setHandGrip(this.poseLeftOut, 0.36, 0.06);
+          } else {
+            setHandGrip(this.poseLeftOut, 0.96, 0.0);
           }
         }
       } else if (this.currentId === 'waffle') {
-        // Waffle Iron Shield Vent / Capacitor Reset (1.10s): clamshell cracks open 28° to vent heat!
-        const ventEnv = Math.sin(p * Math.PI);
-        reloadTiltY = 0.35 * ventEnv;
-        reloadTiltX = -0.22 * ventEnv;
+        // Waffle Iron Shield Vent — bold 42° clamshell open exposing sizzling heated waffle pockets + left hand gripping top walnut loop handle!
+        const openCurve = evalScalarTrack(
+          [
+            { t: 0.0, v: 0.0 },
+            { t: 0.16, v: 0.0, ease: 'linear' },
+            { t: 0.32, v: 1.0, ease: 'outBack' },
+            { t: 0.72, v: 1.0, ease: 'linear' },
+            { t: 0.84, v: 0.0, ease: 'inCubic' },
+            { t: 1.0, v: 0.0, ease: 'linear' },
+          ],
+          p
+        );
+        const cantEnv =
+          p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
+        reloadTiltY = 0.54 * cantEnv;
+        reloadTiltX = -0.26 * cantEnv;
+        reloadOffY = -0.02 * cantEnv;
+
+        if (crossedBeat(prevP, p, 0.24)) {
+          this.recoilPitchVel -= 0.7;
+          this.recoilRollVel += 0.65;
+        }
+        if (crossedBeat(prevP, p, 0.82)) {
+          this.recoilVelZ += 0.75;
+          this.recoilPitchVel += 1.45;
+          this.recoilRollVel -= 0.95;
+        }
+
         if (parts.clamshellPivot) {
-          parts.clamshellPivot.rotation.x = -0.49 * ventEnv; // ~28° open!
+          parts.clamshellPivot.rotation.x = -0.74 * openCurve;
         }
         if (parts.lowerHandle) {
-          parts.lowerHandle.rotation.x = 0.14 * ventEnv;
+          parts.lowerHandle.rotation.x = 0.22 * openCurve;
+        }
+        if (parts.steamVentFx) {
+          parts.steamVentFx.visible = openCurve > 0.18;
+          if (parts.steamVentFx.visible) {
+            const sc = 0.72 + openCurve * 1.1;
+            parts.steamVentFx.scale.set(sc, sc * 1.15, sc);
+            parts.steamVentFx.rotation.z = nowSec * 4.2;
+          }
         }
         if (parts.shellPips) {
           const pop = smoothstep(p);
@@ -1686,117 +2145,376 @@ export class WeaponSystem {
             if (pop > (i + 1) / 5) mat.color.setHex(0x2cf4e6);
           });
         }
-      } else if (this.currentId === 'steam') {
-        // Espresso Steam Wand (1.25s): close valve -> drop & replace teal condenser vial -> open pressure
-        const cantEnv = p < 0.15 ? smoothstep(p / 0.15) : p < 0.85 ? 1.0 : 1.0 - smoothstep((p - 0.85) / 0.15);
-        reloadTiltZ = 0.28 * cantEnv;
-        reloadTiltY = -0.25 * cantEnv;
-        if (parts.valveKnob) {
-          parts.valveKnob.rotation.x = p < 0.25 ? -1.4 * (1 - p / 0.25) : 0;
+
+        // Left hand enters clearly from lower-left and grasps the top walnut loop handle to pry open & slam shut!
+        if (this.poseLeftOut && defLeft) {
+          this.poseLeftOut.visible = p < 0.96;
+          evalVec3Track(
+            [
+              { t: 0.0, v: [-0.26, -0.22, 0.06] },
+              { t: 0.16, v: [-0.085, 0.195, 0.032], ease: 'outCubic' },
+              { t: 0.32, v: [-0.085, 0.215, -0.065], ease: 'outBack' },
+              { t: 0.72, v: [-0.085, 0.215, -0.065], ease: 'linear' },
+              { t: 0.84, v: [-0.085, 0.195, 0.032], ease: 'inCubic' },
+              { t: 1.0, v: [-0.26, -0.22, 0.06], ease: 'inOutQuart' },
+            ],
+            p,
+            this.trackPosScratch
+          );
+          this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
+          this.poseLeftOut.rot = [0.24 - openCurve * 0.22, -0.26, 0.96];
+          setHandGrip(this.poseLeftOut, 0.98, 0.0);
         }
-        if (parts.magazine) {
-          if (p < 0.48) {
-            const t = smoothstep(p / 0.48);
-            parts.magazine.position.set(0.056 + t * 0.04, 0.058 - t * 0.16, -0.01);
-            parts.magazine.rotation.z = -t * 0.5;
-          } else if (p < 0.88) {
-            const t = smoothstep((p - 0.48) / 0.4);
-            parts.magazine.position.set(0.056 + (1 - t) * 0.04, 0.058 - (1 - t) * 0.16, -0.01);
-            parts.magazine.rotation.z = -(1 - t) * 0.5;
-            rig.gauge.scale.set(1, THREE.MathUtils.lerp(this.reloadStartRatio, 1, t), 1);
-          } else {
-            parts.magazine.position.set(0.056, 0.058, -0.01);
-            parts.magazine.rotation.set(0, 0, 0);
+      } else if (this.currentId === 'steam') {
+        // Espresso Steam Wand — ZERO telekinetic floating! Vial position mathematically locked to left palm socket during p=0.22..0.76!
+        const cantEnv =
+          p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.9 ? 1.0 : 1.0 - applyEase((p - 0.9) / 0.1, 'inOutQuart');
+        reloadTiltZ = 0.24 * cantEnv;
+        reloadTiltY = -0.22 * cantEnv;
+
+        if (crossedBeat(prevP, p, 0.16)) {
+          this.recoilRollVel -= 0.55;
+        }
+        if (crossedBeat(prevP, p, 0.42)) {
+          this.recoilPitchVel += 0.95;
+          this.recoilRollVel += 0.75;
+        }
+        if (crossedBeat(prevP, p, 0.72)) {
+          this.recoilVelZ += 0.65;
+          this.recoilPitchVel -= 1.45;
+          this.recoilRollVel -= 0.95;
+        }
+
+        if (this.poseLeftOut && defLeft) {
+          this.poseLeftOut.visible = true;
+          evalVec3Track(
+            [
+              { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
+              { t: 0.14, v: [-0.072, 0.034, 0.015], ease: 'outCubic' }, // shut valve
+              { t: 0.24, v: [-0.048, 0.068, -0.015], ease: 'smooth' }, // grasp top vial
+              { t: 0.46, v: [-0.145, 0.165, 0.012], ease: 'inBack' }, // lift spent vial up-left
+              { t: 0.56, v: [-0.185, 0.095, 0.02], ease: 'smooth' }, // dip for fresh bright vial
+              { t: 0.72, v: [-0.048, 0.068, -0.015], ease: 'outBack' }, // slam fresh vial home!
+              { t: 0.84, v: [-0.072, 0.034, 0.015], ease: 'outCubic' }, // flick rotary valve open!
+              { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
+            ],
+            p,
+            this.trackPosScratch
+          );
+          this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
+          const valveFlick = p >= 0.74 && p <= 0.88 ? Math.sin(((p - 0.74) / 0.14) * Math.PI) * 0.35 : 0;
+          this.poseLeftOut.rot = [0.14, -0.28, 1.12 - valveFlick];
+          if (p > 0.1 && p < 0.88) {
+            setPrecisionPinch(this.poseLeftOut, 0.94);
+          }
+
+          if (parts.magazine) {
+            if (p >= 0.24 && p <= 0.72) {
+              // 100% locked directly to left-hand fingers — zero telekinetic air gap!
+              parts.magazine.position.set(
+                this.poseLeftOut.pos[0] + 0.048,
+                this.poseLeftOut.pos[1] + 0.016,
+                this.poseLeftOut.pos[2] - 0.01
+              );
+              const liftAmt = clamp01((this.poseLeftOut.pos[1] - 0.068) / 0.095);
+              parts.magazine.rotation.set(0, 0, liftAmt * 0.32);
+              if (p >= 0.54) {
+                const fill = clamp01((p - 0.54) / 0.18);
+                rig.gauge.scale.set(1, 1, THREE.MathUtils.lerp(this.reloadStartRatio, 1, fill));
+              }
+            } else {
+              parts.magazine.position.set(0.0, 0.084, -0.025);
+              parts.magazine.rotation.set(0, 0, 0);
+              if (p > 0.72) rig.gauge.scale.set(1, 1, 1);
+            }
+          }
+        }
+
+        if (parts.valveKnob) {
+          if (p < 0.2) {
+            parts.valveKnob.rotation.x = -1.4 * applyEase(p / 0.2, 'outCubic');
+          } else if (p >= 0.74 && p <= 0.88) {
+            parts.valveKnob.rotation.x = -1.4 * (1 - applyEase((p - 0.74) / 0.14, 'outBack'));
+          } else if (p > 0.88) {
+            parts.valveKnob.rotation.x = 0;
+          }
+        }
+        if (parts.steamVentFx) {
+          const hiss = p >= 0.28 && p <= 0.52 ? pulseBell((p - 0.28) / 0.24, 0.32) : 0;
+          parts.steamVentFx.visible = hiss > 0.05;
+          if (parts.steamVentFx.visible) {
+            const s = 0.55 + hiss * 1.15;
+            parts.steamVentFx.scale.setScalar(s);
+            parts.steamVentFx.rotation.y = nowSec * 8;
           }
         }
         if (parts.needle) {
-          parts.needle.rotation.z = THREE.MathUtils.lerp(1.8, -1.6, p);
+          parts.needle.rotation.z = THREE.MathUtils.lerp(1.8, -1.6, applyEase(clamp01((p - 0.65) / 0.25), 'outBack'));
         }
       } else if (this.currentId === 'boomerang') {
-        // Gyro spin flourish (0.55s)
-        const env = Math.sin(p * Math.PI);
-        reloadTiltZ = 0.26 * env;
+        // Pie Server Boomerang Gyro Spin Flourish (0.55s): upward toss + crisp 360° gyro spin + catch shock!
+        const toss = pulseBell(p, 0.45);
+        reloadTiltZ = 0.28 * toss;
+        reloadOffY = 0.03 * toss;
+        if (crossedBeat(prevP, p, 0.82)) {
+          this.recoilPitchVel -= 1.2;
+          this.recoilRollVel += 0.9;
+        }
         if (parts.bladePivot && parts.bladePivot.visible) {
-          parts.bladePivot.rotation.y = smoothstep(p) * Math.PI * 2;
+          parts.bladePivot.rotation.y = applyEase(p, 'outBack') * Math.PI * 2;
+          parts.bladePivot.position.set(0, -0.02 + toss * 0.065, 0.02);
+        }
+        if (this.poseRightOut && defRight) {
+          const open = pulseBell(p, 0.45);
+          for (let i = 0; i < 4; i++) {
+            this.poseRightOut.fingers[i].mcpCurl *= 1 - 0.55 * open;
+            this.poseRightOut.fingers[i].pipCurl *= 1 - 0.55 * open;
+          }
+          this.poseRightOut.wristPitch = (defRight.wristPitch ?? 0) - 0.16 * open;
         }
       } else if (this.currentId === 'mixer') {
-        // Retro Hand Mixer (1.25s): pull rear cyan battery clip back & slam fresh cell in
-        const cantEnv = p < 0.18 ? smoothstep(p / 0.18) : p < 0.88 ? 1.0 : 1.0 - smoothstep((p - 0.88) / 0.12);
-        reloadTiltY = -0.35 * cantEnv;
-        reloadTiltX = 0.16 * cantEnv;
-        if (parts.magazine) {
-          if (p < 0.42) {
-            const t = smoothstep(p / 0.42);
-            parts.magazine.position.set(0, 0.015 - t * 0.14, 0.125 + t * 0.14);
-          } else if (p < 0.85) {
-            const t = smoothstep((p - 0.42) / 0.43);
-            parts.magazine.position.set(0, 0.015 - (1 - t) * 0.14, 0.125 + (1 - t) * 0.14);
-            rig.gauge.scale.set(1, THREE.MathUtils.lerp(this.reloadStartRatio, 1, t), 1);
-          } else {
-            parts.magazine.position.set(0, 0.015, 0.125);
+        // Retro Electric Hand Mixer — clean balanced cant showcasing rear cyan battery while left sleeve stays anchored bottom-LEFT!
+        const cantEnv =
+          p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
+        reloadTiltY = 0.26 * cantEnv;
+        reloadTiltX = 0.2 * cantEnv;
+        reloadTiltZ = -0.18 * cantEnv;
+        reloadOffY = 0.045 * cantEnv;
+
+        if (crossedBeat(prevP, p, 0.32)) {
+          this.recoilVelZ -= 0.45;
+          this.recoilPitchVel -= 0.8;
+        }
+        if (crossedBeat(prevP, p, 0.78)) {
+          this.recoilVelZ += 0.68;
+          this.recoilPitchVel += 1.3;
+          this.recoilRollVel += 1.0;
+          this.mixerSpinBoost = 0.75;
+        }
+
+        if (this.poseLeftOut && defLeft) {
+          this.poseLeftOut.visible = true;
+          evalVec3Track(
+            [
+              { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
+              { t: 0.14, v: [-0.052, 0.024, 0.125], ease: 'outCubic' }, // grab rear battery
+              { t: 0.32, v: [-0.155, 0.115, 0.145], ease: 'inBack' }, // visibly pull spent cyan cell UP-LEFT into clear view!
+              { t: 0.56, v: [-0.185, 0.035, 0.12], ease: 'smooth' }, // bring fresh glowing cell from LEFT!
+              { t: 0.78, v: [-0.052, 0.024, 0.125], ease: 'outBack' }, // slam fresh cell home!
+              { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
+            ],
+            p,
+            this.trackPosScratch
+          );
+          this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
+          this.poseLeftOut.rot = [0.16, -0.34, 1.18];
+          if (p > 0.1 && p < 0.86) {
+            setPrecisionPinch(this.poseLeftOut, 0.96);
+          }
+
+          if (parts.magazine) {
+            if (p >= 0.14 && p <= 0.78) {
+              // Locked directly to left hand so glowing cyan battery visibly detaches UP-LEFT, swaps, and slams in!
+              parts.magazine.position.set(
+                this.poseLeftOut.pos[0] + 0.052,
+                this.poseLeftOut.pos[1] - 0.008,
+                this.poseLeftOut.pos[2] - 0.005
+              );
+              if (p >= 0.48) {
+                const fill = clamp01((p - 0.48) / 0.26);
+                rig.gauge.scale.set(1, THREE.MathUtils.lerp(this.reloadStartRatio, 1, fill), 1);
+              }
+            } else {
+              parts.magazine.position.set(0, 0.015, 0.125);
+              if (p > 0.78) rig.gauge.scale.set(1, 1, 1);
+            }
           }
         }
       } else if (this.currentId === 'cookie') {
-        // Cookie Press (1.40s): unscrew front die cap -> pull plunger rod back -> insert fresh dough stack -> re-cap
-        const cantEnv = p < 0.16 ? smoothstep(p / 0.16) : p < 0.88 ? 1.0 : 1.0 - smoothstep((p - 0.88) / 0.12);
-        reloadTiltZ = 0.25 * cantEnv;
-        reloadTiltY = -0.22 * cantEnv;
+        // Cookie Press / Spritz Gun — bold left-camera tilt showcasing retracted plunger, unscrewed cap, and golden dough stack sliding in!
+        const cantEnv =
+          p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
+        reloadTiltZ = 0.22 * cantEnv;
+        reloadTiltY = -0.34 * cantEnv;
+        reloadTiltX = 0.14 * cantEnv;
+        reloadOffY = 0.025 * cantEnv;
+
+        if (crossedBeat(prevP, p, 0.24)) {
+          this.recoilRollVel -= 0.7;
+        }
+        if (crossedBeat(prevP, p, 0.62)) {
+          this.recoilVelZ += 0.5;
+          this.recoilPitchVel += 0.9;
+        }
+        if (crossedBeat(prevP, p, 0.84)) {
+          this.recoilVelZ += 0.6;
+          this.recoilRollVel += 1.05;
+        }
+
         if (parts.hopperLid) {
           if (p < 0.28) {
-            const t = smoothstep(p / 0.28);
-            parts.hopperLid.position.set(-t * 0.08, 0.025 - t * 0.12, -0.295 - t * 0.05);
-            parts.hopperLid.rotation.z = t * Math.PI * 1.2;
-          } else if (p > 0.68) {
-            const t = smoothstep((p - 0.68) / 0.26);
-            parts.hopperLid.position.set(-(1 - t) * 0.08, 0.025 - (1 - t) * 0.12, -0.295 - (1 - t) * 0.05);
-            parts.hopperLid.rotation.z = (1 - t) * Math.PI * 1.2;
+            const t = applyEase(p / 0.28, 'outCubic');
+            parts.hopperLid.position.set(-t * 0.095, 0.025 - t * 0.075, -0.295 - t * 0.055);
+            parts.hopperLid.rotation.z = t * Math.PI * 1.4;
+          } else if (p < 0.68) {
+            parts.hopperLid.position.set(-0.095, -0.05, -0.35);
+            parts.hopperLid.rotation.z = Math.PI * 1.4;
+          } else if (p < 0.9) {
+            const t = applyEase((p - 0.68) / 0.22, 'outBack');
+            parts.hopperLid.position.set(-(1 - t) * 0.095, 0.025 - (1 - t) * 0.075, -0.295 - (1 - t) * 0.055);
+            parts.hopperLid.rotation.z = (1 - t) * Math.PI * 1.4;
+          } else {
+            parts.hopperLid.position.set(0, 0.025, -0.295);
+            parts.hopperLid.rotation.z = 0;
           }
         }
         if (parts.bolt) {
-          const pullBack = p < 0.5 ? smoothstep(p / 0.5) : 1.0;
-          parts.bolt.position.z = THREE.MathUtils.lerp(-0.04, 0.11, pullBack);
+          const pullBack = p < 0.35 ? applyEase(p / 0.35, 'outCubic') : 1.0;
+          parts.bolt.position.z = THREE.MathUtils.lerp(-0.04, 0.145, pullBack);
         }
-        if (parts.magazine && p >= 0.3 && p <= 0.72) {
-          const t = smoothstep((p - 0.3) / 0.42);
-          rig.gauge.scale.set(1, 1, THREE.MathUtils.lerp(this.reloadStartRatio, 1, t));
-          parts.magazine.position.set(0, 0.025 + (1 - t) * 0.12, -0.28 - (1 - t) * 0.08);
-        } else if (parts.magazine && p > 0.72) {
+        if (parts.magazine && p >= 0.3 && p <= 0.68) {
+          const t = applyEase((p - 0.3) / 0.38, 'outBack');
+          rig.gauge.scale.set(1, 1, THREE.MathUtils.lerp(0.35, 1, clamp01(t)));
+          parts.magazine.position.set(-(1 - t) * 0.04, 0.025 + (1 - t) * 0.095, -0.28 - (1 - t) * 0.11);
+        } else if (parts.magazine && p > 0.68) {
           parts.magazine.position.set(0, 0.025, -0.28);
           rig.gauge.scale.set(1, 1, 1);
         }
-      } else if (this.currentId === 'siphon') {
-        // Whipped Cream Siphon (1.50s): twist out side cryo cartridge -> slam in fresh N2O cell
-        const cantEnv = p < 0.16 ? smoothstep(p / 0.16) : p < 0.88 ? 1.0 : 1.0 - smoothstep((p - 0.88) / 0.12);
-        reloadTiltZ = -0.26 * cantEnv;
-        reloadTiltY = 0.24 * cantEnv;
-        if (parts.magazine) {
-          if (p < 0.42) {
-            const t = smoothstep(p / 0.42);
-            parts.magazine.position.set(-0.048 - t * 0.09, 0.052 - t * 0.15, -0.01);
-            parts.magazine.rotation.y = t * Math.PI * 1.5;
-          } else if (p < 0.86) {
-            const t = smoothstep((p - 0.42) / 0.44);
-            parts.magazine.position.set(-0.048 - (1 - t) * 0.09, 0.052 - (1 - t) * 0.15, -0.01);
-            parts.magazine.rotation.y = (1 - t) * Math.PI * 1.5;
-            rig.gauge.scale.set(1, THREE.MathUtils.lerp(this.reloadStartRatio, 1, t), 1);
-          } else {
-            parts.magazine.position.set(-0.048, 0.052, -0.01);
-            parts.magazine.rotation.set(0, 0, 0.72);
+
+        if (this.poseLeftOut && defLeft) {
+          this.poseLeftOut.visible = true;
+          evalVec3Track(
+            [
+              { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
+              { t: 0.14, v: [-0.056, -0.008, -0.275], ease: 'outCubic' },
+              { t: 0.28, v: [-0.118, -0.068, -0.32], ease: 'smooth' },
+              { t: 0.48, v: [-0.088, 0.085, -0.33], ease: 'outCubic' },
+              { t: 0.65, v: [-0.058, -0.004, -0.27], ease: 'outBack' },
+              { t: 0.86, v: [-0.056, -0.008, -0.275], ease: 'outBack' },
+              { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
+            ],
+            p,
+            this.trackPosScratch
+          );
+          this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
+          const twist = p < 0.28 ? (p / 0.28) * 0.38 : p > 0.68 && p < 0.88 ? ((0.88 - p) / 0.2) * 0.38 : 0;
+          this.poseLeftOut.rot = [0.22, 0.34, 0.94 - twist];
+          if (p > 0.1 && p < 0.9) {
+            setPrecisionPinch(this.poseLeftOut, 0.92);
           }
         }
+      } else if (this.currentId === 'siphon') {
+        // Café Whipped Cream Siphon — LEFT-facing cant (-0.30 yaw) so left arm enters cleanly from bottom-LEFT (kills double-right-arm stacking!)
+        const cantEnv =
+          p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
+        reloadTiltZ = -0.14 * cantEnv;
+        reloadTiltY = -0.3 * cantEnv;
+        reloadOffY = 0.03 * cantEnv;
+
+        if (crossedBeat(prevP, p, 0.34)) {
+          this.recoilRollVel -= 0.8;
+          this.recoilPitchVel -= 0.55;
+        }
+        if (crossedBeat(prevP, p, 0.78)) {
+          this.recoilVelZ += 0.55;
+          this.recoilRollVel += 1.1;
+          this.recoilPitchVel += 0.95;
+        }
+
+        if (this.poseLeftOut && defLeft) {
+          this.poseLeftOut.visible = true;
+          evalVec3Track(
+            [
+              { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
+              { t: 0.14, v: [-0.095, 0.048, 0.012], ease: 'outCubic' }, // grab frosted-teal N2O cartridge
+              { t: 0.38, v: [-0.2, 0.135, 0.03], ease: 'inBack' }, // visibly unscrew UP-LEFT into clear view!
+              { t: 0.56, v: [-0.215, -0.045, 0.04], ease: 'smooth' }, // fetch fresh bright cyan charger from lower-left!
+              { t: 0.78, v: [-0.095, 0.048, 0.012], ease: 'outBack' }, // thread & hiss-lock fresh charger home!
+              { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
+            ],
+            p,
+            this.trackPosScratch
+          );
+          this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
+          const spinTwist = p > 0.14 && p < 0.8 ? Math.sin(p * Math.PI * 6) * 0.22 : 0;
+          this.poseLeftOut.rot = [0.14, -0.26, 1.08 + spinTwist];
+          if (p > 0.12 && p < 0.84) {
+            setPrecisionPinch(this.poseLeftOut, 0.94);
+          }
+
+          if (parts.magazine) {
+            if (p >= 0.14 && p <= 0.78) {
+              // Locked cleanly to left fingers so cartridge unmistakably unscrews UP-LEFT, swaps, and threads back!
+              parts.magazine.position.set(
+                this.poseLeftOut.pos[0] + 0.047,
+                this.poseLeftOut.pos[1] + 0.004,
+                this.poseLeftOut.pos[2] - 0.022
+              );
+              const spin = p < 0.44 ? ((p - 0.14) / 0.3) * Math.PI * 2 : ((0.78 - p) / 0.34) * Math.PI * 2;
+              parts.magazine.rotation.set(0, spin, 0.72);
+              if (p >= 0.52) {
+                const fill = clamp01((p - 0.52) / 0.26);
+                rig.gauge.scale.set(1, THREE.MathUtils.lerp(this.reloadStartRatio, 1, fill), 1);
+              }
+            } else {
+              parts.magazine.position.set(-0.048, 0.052, -0.01);
+              parts.magazine.rotation.set(0, 0, 0.72);
+              if (p > 0.78) rig.gauge.scale.set(1, 1, 1);
+            }
+          }
+        }
+        if (parts.steamVentFx) {
+          const hiss =
+            (p >= 0.22 && p <= 0.44 ? pulseBell((p - 0.22) / 0.22, 0.32) : 0) +
+            (p >= 0.74 && p <= 0.88 ? pulseBell((p - 0.74) / 0.14, 0.32) * 0.8 : 0);
+          parts.steamVentFx.visible = hiss > 0.05;
+          if (parts.steamVentFx.visible) {
+            parts.steamVentFx.scale.setScalar(0.55 + hiss * 1.15);
+            parts.steamVentFx.rotation.z = nowSec * 10;
+          }
+        }
+        if (parts.needle) {
+          parts.needle.rotation.z = THREE.MathUtils.lerp(1.7, -1.5, applyEase(clamp01((p - 0.62) / 0.28), 'outBack'));
+        }
       } else if (this.currentId === 'rollingpin') {
-        // Rolling Pin (0.85s): spin maple barrel fast & flare collar fins briefly
+        // Heavy Wooden Rolling Pin Flourish (matches 12_fp_heavy_wooden_rolling_pin.mp4!):
+        // Spin maple barrel fast & flare violet fins -> left hand opens palm under barrel -> confident palm-tap knock w/ flour puff -> re-grip!
+        const tap = pulseBell(clamp01((p - 0.28) / 0.42), 0.45);
         const env = Math.sin(p * Math.PI);
-        reloadOffY = 0.04 * env;
+        reloadOffY = 0.045 * env - tap * 0.025;
+        reloadTiltZ = -0.22 * env + tap * 0.14;
+        if (crossedBeat(prevP, p, 0.47)) {
+          this.recoilPitchVel -= 1.35;
+          this.recoilRollVel += 0.95;
+          this.bareHandFlourTimer = 0.46;
+        }
         if (parts.spinCore) {
-          parts.spinCore.rotation.x += dt * 24;
+          parts.spinCore.rotation.x += dt * 28;
         }
         if (parts.shellPips) {
           for (const fin of parts.shellPips) {
             const ang = (fin.userData.baseAngle as number) ?? 0;
-            const r = 0.058 + 0.012 * env;
+            const r = 0.058 + 0.014 * env;
             fin.position.set(0, Math.cos(ang) * r, Math.sin(ang) * r);
-            fin.rotation.z = 0.31 * env;
+            fin.rotation.z = 0.314 * env;
+          }
+        }
+        if (this.poseLeftOut && defLeft) {
+          evalVec3Track(
+            [
+              { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
+              { t: 0.24, v: [-0.085, -0.072, 0.068], ease: 'outCubic' },
+              { t: 0.48, v: [-0.065, -0.048, 0.058], ease: 'outBack' },
+              { t: 0.68, v: [-0.095, -0.078, 0.072], ease: 'smooth' },
+              { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
+            ],
+            p,
+            this.trackPosScratch
+          );
+          this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
+          this.poseLeftOut.rot = [0.22, 0.24, 0.65 + (1 - env) * 0.87];
+          if (p > 0.15 && p < 0.78) {
+            setHandGrip(this.poseLeftOut, 0.24, 0.08, 0.22, 0.2);
           }
         }
       }
@@ -1902,12 +2620,13 @@ export class WeaponSystem {
           }
         }
       } else if (this.currentId === 'waffle') {
-        // Waffle Iron Shield: bash punch + perimeter emitter extension + clamshell vent flash
+        // Waffle Iron Shield: bold bash lunge + perimeter emitter extension + clamshell vent flash
         if (this.shieldBashAnim > 0) {
           const bash = Math.sin(this.shieldBashAnim * Math.PI);
-          reloadOffZ = this.shieldBashAnim > 0.68 ? 0.06 : -0.22 * bash;
-          reloadTiltY = -0.28 * bash;
-          if (parts.lowerHandle) parts.lowerHandle.rotation.x = Math.sin(this.shieldBashAnim * Math.PI * 2) * 0.14;
+          reloadOffZ = this.shieldBashAnim > 0.72 ? 0.075 : -0.26 * bash;
+          reloadTiltY = -0.48 * bash;
+          reloadTiltZ = 0.22 * bash;
+          if (parts.lowerHandle) parts.lowerHandle.rotation.x = Math.sin(this.shieldBashAnim * Math.PI * 2) * 0.16;
         }
         if (parts.clamshellPivot) {
           parts.clamshellPivot.rotation.x = -0.35 * this.shieldParryFlash;
@@ -1999,44 +2718,49 @@ export class WeaponSystem {
       }
     }
 
-    // Directional Melee Combo Arc (Knife & Rolling Pin!)
+    // Directional Melee Combo Arc with Bold Anticipation -> Strike Apex (delayed smear!) -> Heroic Follow-Through
     let slashX = 0;
     let slashY = 0;
     let slashRotZ = 0;
     let slashRotY = 0;
     let slashRotX = 0;
     if (this.swingAnim > 0) {
-      this.swingAnim = Math.max(0, this.swingAnim - dt * (this.currentId === 'rollingpin' ? 3.6 : 4.8));
-      const s = Math.sin(this.swingAnim * Math.PI);
+      this.swingAnim = Math.max(0, this.swingAnim - dt * (this.currentId === 'rollingpin' ? 3.2 : 4.2));
+      if (this.pendingSlashArc && this.swingAnim <= 0.64) {
+        this.spawnSlashArc(player, this.pendingSlashArc.heavy, this.pendingSlashArc.customColor);
+        this.pendingSlashArc = null;
+      }
+      const { windup, strike } = evalMeleeSwingCurve(this.swingAnim);
       if (this.currentId === 'rollingpin' && this.isHeavySwing) {
-        // Two-handed overhead Gravity Slam!
-        slashY = s * 0.14 - (1 - this.swingAnim) * 0.08;
-        slashRotX = -s * 1.15;
+        // Bold two-handed overhead windup -> heroic lower-third slam follow-through (pin stays visible on screen!)
+        slashY = windup * 0.16 - strike * 0.075;
+        slashRotX = windup * 0.46 - strike * 0.42;
       } else {
         const comboStep = this.swingCombo % 3;
         if (comboStep === 0) {
-          slashX = -s * 0.24;
-          slashY = s * 0.04;
-          slashRotZ = s * 1.15;
-          slashRotY = s * 0.72;
+          slashX = windup * 0.13 - strike * 0.28;
+          slashY = windup * 0.1 + strike * 0.03;
+          slashRotZ = -windup * 0.56 + strike * 1.24;
+          slashRotY = -windup * 0.34 + strike * 0.82;
         } else if (comboStep === 1) {
-          slashX = s * 0.08;
-          slashY = s * 0.03;
-          slashRotZ = -s * 1.05;
-          slashRotY = -s * 0.65;
+          slashX = -windup * 0.1 + strike * 0.14;
+          slashY = windup * 0.08 + strike * 0.02;
+          slashRotZ = windup * 0.48 - strike * 1.14;
+          slashRotY = windup * 0.3 - strike * 0.74;
         } else {
-          slashY = -s * 0.14;
-          slashRotX = -s * 1.25;
+          slashY = windup * 0.15 - strike * 0.13;
+          slashRotX = windup * 0.5 - strike * 1.22;
         }
       }
 
       if (this.currentId === 'knife' && this.poseRightOut && this.poseLeftOut && !this.isReloading) {
+        const gripT = clamp01(strike + windup * 0.5);
         for (let i = 0; i < 4; i++) {
-          this.poseRightOut.fingers[i].mcpCurl += 0.14 * s;
-          this.poseRightOut.fingers[i].pipCurl += 0.16 * s;
+          this.poseRightOut.fingers[i].mcpCurl += 0.15 * gripT;
+          this.poseRightOut.fingers[i].pipCurl += 0.18 * gripT;
         }
-        this.poseRightOut.thumb.ipCurl += 0.12 * s;
-        this.poseRightOut.wristPitch = (this.poseRightOut.wristPitch ?? 0) - 0.16 * s;
+        this.poseRightOut.thumb.ipCurl += 0.14 * gripT;
+        this.poseRightOut.wristPitch = (this.poseRightOut.wristPitch ?? 0) - 0.18 * strike + 0.12 * windup;
         if (this.isHeavySwing) {
           this.poseLeftOut.visible = false;
         }
@@ -2071,7 +2795,8 @@ export class WeaponSystem {
 
     vm.rotation.x = baseRotX + this.recoilPitch + breathPitch + equipPitch + sprintRotX + reloadTiltX + slashRotX;
     vm.rotation.y = baseRotY + sprintRotY + reloadTiltY + slashRotY - this.swayX * 2.0;
-    vm.rotation.z = baseRotZ + sprintRotZ + slideCantZ + swayRoll + this.strafeTilt + reloadTiltZ + slashRotZ;
+    vm.rotation.z =
+      baseRotZ + sprintRotZ + slideCantZ + swayRoll + this.strafeTilt + this.recoilRoll + reloadTiltZ + slashRotZ;
 
     if (this.currentId === 'knife') {
       (rig.gauge.material as THREE.MeshBasicMaterial).color.setHex(
@@ -2101,7 +2826,7 @@ export class WeaponSystem {
       this.swingCombo++;
       this.isHeavySwing = isHeavyAlt;
       this.audio.playKnifeSlash(isHeavyAlt);
-      this.spawnSlashArc(player, isHeavyAlt);
+      this.pendingSlashArc = { heavy: isHeavyAlt };
       if (isHeavyAlt) {
         player.velocity.x += baseFwd.x * 11.2;
         player.velocity.z += baseFwd.z * 11.2;
@@ -2121,7 +2846,7 @@ export class WeaponSystem {
     } else if (spec.id === 'waffle') {
       this.audio.playWaffleBash();
       this.shieldBashAnim = 1.0;
-      this.spawnSlashArc(player, false, 0xffae2b);
+      this.spawnSlashArc(player, false, 0x3ef5ff);
     } else if (spec.id === 'steam') {
       this.steamValveAnim = 1.0;
       if (isHeavyAlt) {
@@ -2156,14 +2881,14 @@ export class WeaponSystem {
         this.audio.playRollingPinSlam();
         const fwdXZ = new THREE.Vector3(baseFwd.x, 0, baseFwd.z);
         if (fwdXZ.lengthSq() > 0.001) fwdXZ.normalize();
-        const slamPos = player.position.clone().addScaledVector(fwdXZ, 2.1);
-        slamPos.y += 0.35;
-        this.spawnBurstSphere(slamPos, 0xa86bff, 0.6, 5.5, 0.72, 0.34);
+        const slamPos = player.position.clone().addScaledVector(fwdXZ, 2.4);
+        slamPos.y = player.position.y + 0.08;
+        this.spawnBurstSphere(slamPos, 0xa86bff, 0.55, 4.2, 0.72, 0.34);
         this.triggerAreaAttack(slamPos, 5.5, 115 * superMult, 'rollingpin');
         this.callbacks.onComicPopup('GRAVITY SLAM!', slamPos.clone().add(new THREE.Vector3(0, 1.0, 0)), '#a86bff');
       } else {
         this.audio.playRollingPinSwing(false);
-        this.spawnSlashArc(player, false, 0xa86bff);
+        this.pendingSlashArc = { heavy: false, customColor: 0xa86bff };
       }
     }
 
@@ -2171,6 +2896,14 @@ export class WeaponSystem {
       spec.id === 'shotgun' || spec.id === 'siphon' ? 2.65 : spec.isMelee || spec.id === 'waffle' ? 0.8 : 1.05;
     this.recoilPitchVel +=
       spec.id === 'shotgun' || spec.id === 'siphon' ? 6.2 : spec.isMelee || spec.id === 'waffle' ? -2.0 : 1.95;
+    this.recoilRollVel +=
+      spec.id === 'shotgun' || spec.id === 'siphon'
+        ? -2.2
+        : spec.id === 'cookie'
+          ? -1.4
+          : spec.id === 'mixer' || spec.id === 'frosting'
+            ? (Math.random() - 0.5) * 1.4
+            : 0;
     this.crosshairBloom = Math.min(1.0, this.crosshairBloom + (spec.id === 'shotgun' ? 0.85 : 0.24));
 
     player.addRecoil(
@@ -2183,6 +2916,8 @@ export class WeaponSystem {
     if (!spec.isMelee && spec.id !== 'waffle' && spec.id !== 'boomerang') {
       this.muzzleLight.color.setHex(spec.color);
       this.muzzleLightTimer = 0.07;
+      this.muzzleFxDuration = spec.id === 'shotgun' || spec.id === 'siphon' ? 0.14 : 0.09;
+      this.muzzleFxTimer = this.muzzleFxDuration;
     }
 
     // Physical projectile and alt-area weapons handle their own hit detection
@@ -2239,20 +2974,24 @@ export class WeaponSystem {
   }
 
   private launchSiphonCanister(origin: THREE.Vector3, dir: THREE.Vector3, damage: number): void {
+    // Sleek swirling cryo-whipped-cream orb launched cleanly forward from nozzle (NEVER a giant mason jar blocking camera!)
     const group = new THREE.Group();
     const foamMat = createStylizedMaterial({
-      color: 0xdffeff,
+      color: 0xe6feff,
       emissive: 0x2cf4e6,
-      emissiveIntensity: 0.65,
-      rimColor: 0xff5da2,
+      emissiveIntensity: 0.55,
+      rimColor: 0x8ef7ff,
     });
-    const capMat = createStylizedMaterial({ color: 0xc9262c, roughness: 0.3, metalness: 0.3 });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 12), foamMat);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 12), capMat);
-    cap.position.y = 0.13;
-    group.add(body, cap);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), foamMat);
+    orb.userData.skipNormalOutline = true;
+    const swirlHalo = createPainterlyPuffCloud([
+      [0, 0, 0, 0.24, 0x9ef8ff],
+      [0.04, 0.03, 0, 0.16, 0xf2feff],
+      [-0.04, -0.02, 0, 0.16, 0x56f5ff],
+    ]);
+    group.add(orb, swirlHalo);
 
-    const startPos = origin.clone().addScaledVector(dir, 0.72);
+    const startPos = origin.clone().addScaledVector(dir, 1.25).add(new THREE.Vector3(0, -0.06, 0));
     group.position.copy(startPos);
     this.scene.add(group);
 
@@ -2269,28 +3008,32 @@ export class WeaponSystem {
   }
 
   private spawnSlashArc(player: PlayerController, heavy: boolean, customColor?: number): void {
-    const geom = new THREE.RingGeometry(0.45, heavy ? 1.15 : 0.82, 18, 1, -Math.PI * 0.38, Math.PI * 0.76);
+    // Feathered painterly curved blade-smear plane (ZERO flat untextured ring wedge!)
+    const geom = new THREE.PlaneGeometry(heavy ? 1.35 : 1.05, heavy ? 0.58 : 0.44);
     const mat = new THREE.MeshBasicMaterial({
-      color: customColor ?? (heavy ? 0xffae2b : 0x2cf4e6),
+      map: getSlashArcTex(),
+      color: customColor ?? (heavy ? 0xffae2b : 0x4ef6ff),
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
     });
     const arc = new THREE.Mesh(geom, mat);
-    const pos = player.getEyePosition().addScaledVector(player.getForward(), 1.15);
+    arc.userData.skipNormalOutline = true;
+    const pos = player.getEyePosition().addScaledVector(player.getForward(), 1.32);
     arc.position.copy(pos);
     arc.quaternion.copy(this.camera.quaternion);
-    arc.rotateX(Math.PI * 0.42);
-    arc.rotateZ((this.swingCombo % 2 === 0 ? 1 : -1) * 0.35);
+    arc.rotateZ((this.swingCombo % 2 === 0 ? 1 : -1) * 0.42);
     this.scene.add(arc);
 
     this.burstFx.push({
       mesh: arc,
-      life: 0.17,
-      maxLife: 0.17,
-      startScale: 1.0,
-      endScale: heavy ? 2.45 : 1.85,
-      startOpacity: 0.85,
+      life: 0.14,
+      maxLife: 0.14,
+      startScale: 0.78,
+      endScale: heavy ? 1.45 : 1.25,
+      startOpacity: 0.72,
     });
   }
 
@@ -2302,23 +3045,40 @@ export class WeaponSystem {
     opacity: number,
     duration: number
   ): void {
-    const geom = new THREE.SphereGeometry(radius, 16, 12);
-    const mat = new THREE.MeshBasicMaterial({
+    // Ground-hugging glowing radial shockwave ring + soft rising painterly dust/energy mist (ZERO giant faceted domes!)
+    const group = new THREE.Group();
+    group.position.copy(pos);
+
+    const ringGeo = new THREE.PlaneGeometry(radius * 2.2, radius * 2.2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      map: getShockRingTex(),
       color,
       transparent: true,
-      opacity,
+      opacity: Math.min(opacity, 0.78),
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
     });
-    const sphere = new THREE.Mesh(geom, mat);
-    sphere.position.copy(pos);
-    this.scene.add(sphere);
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    ring.userData.skipNormalOutline = true;
+
+    const mist = createPainterlyPuffCloud([
+      [0, 0.18, 0, radius * 0.9, color],
+      [-radius * 0.5, 0.24, radius * 0.3, radius * 0.65, 0xf8f3eb],
+      [radius * 0.5, 0.22, -radius * 0.25, radius * 0.65, 0xf8f3eb],
+    ]);
+    group.add(ring, mist);
+    this.scene.add(group);
 
     this.burstFx.push({
-      mesh: sphere,
+      mesh: group,
       life: duration,
       maxLife: duration,
-      startScale: 1.0,
-      endScale,
-      startOpacity: opacity,
+      startScale: 0.45,
+      endScale: Math.min(endScale, 3.4),
+      startOpacity: Math.min(opacity, 0.72),
     });
   }
 }

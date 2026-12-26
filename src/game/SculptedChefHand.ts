@@ -728,7 +728,18 @@ function buildOneSculptedHand(side: 'left' | 'right'): THREE.Group {
   cuffHole.scale.set(1.15, 0.82, 1.0);
   cuffHole.position.set(0, 0, 0.004);
 
-  sleeveGroup.add(sleeveMesh, sleeveInk, cuffHole);
+  // Crimson chef coat cuff trim band + brushed silver cuff snap button (matches Muse Video 2 & NB3 keyframes!)
+  const trimMat = createStylizedMaterial({ color: 0xb8242c, roughness: 0.72, metalness: 0.0, rimColor: 0xe68888, rimStrength: 0.1 });
+  const cuffTrim = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.0036, 7, 22), trimMat);
+  cuffTrim.scale.set(1.15, 0.82, 1.0);
+  cuffTrim.position.set(0, 0, 0.011);
+
+  const btnMat = createStylizedMaterial({ color: 0xd8dee6, roughness: 0.28, metalness: 0.45, rimColor: 0xffffff, rimStrength: 0.2 });
+  const cuffBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 0.004, 12), btnMat);
+  cuffBtn.rotation.z = Math.PI / 2;
+  cuffBtn.position.set(isLeft ? -0.059 : 0.059, 0.006, 0.036);
+
+  sleeveGroup.add(sleeveMesh, sleeveInk, cuffHole, cuffTrim, cuffBtn);
   g.add(sleeveGroup);
 
   return g;
@@ -739,25 +750,42 @@ export function prewarmSculptedHandTextures(renderer: THREE.WebGLRenderer): void
   renderer.initTexture(getComicSleeveTex());
 }
 
+export interface BareChefHandsRig {
+  root: THREE.Group;
+  leftHand: THREE.Group;
+  rightHand: THREE.Group;
+  leftBasePos: THREE.Vector3;
+  rightBasePos: THREE.Vector3;
+  leftBaseRot: THREE.Euler;
+  rightBaseRot: THREE.Euler;
+}
+
 /**
  * Builds the Act 1 Bakery seamless sculpted anatomical chef hands pair
- * framed identically to the Act 1 concept art (dorsal backs of hands angled
- * gracefully downward & inward over the prep island & cookie rack!).
+ * with exposed left/right pivots for breathing, sprint arm-pump, interact reach/grab,
+ * and baker flour-dust clap/rub flourish animations.
  */
-export function createSeamlessBareChefHands(): THREE.Group {
+export function createSeamlessBareChefHandsRig(): BareChefHandsRig {
   const root = new THREE.Group();
 
   const leftHand = buildOneSculptedHand('left');
-  leftHand.position.set(-0.17, -0.14, -0.266);
-  // Concept-art framing: arched matte chef hands reaching right over the butcher-block tabletop framing the cookie rack!
-  leftHand.rotation.set(0.29, -0.44, 0.24);
+  const leftBasePos = new THREE.Vector3(-0.17, -0.14, -0.266);
+  const leftBaseRot = new THREE.Euler(0.29, -0.44, 0.24, 'XYZ');
+  leftHand.position.copy(leftBasePos);
+  leftHand.rotation.copy(leftBaseRot);
   leftHand.scale.setScalar(1.08);
 
   const rightHand = buildOneSculptedHand('right');
-  rightHand.position.set(0.18, -0.146, -0.263);
-  rightHand.rotation.set(0.26, 0.42, -0.26);
+  const rightBasePos = new THREE.Vector3(0.18, -0.146, -0.263);
+  const rightBaseRot = new THREE.Euler(0.26, 0.42, -0.26, 'XYZ');
+  rightHand.position.copy(rightBasePos);
+  rightHand.rotation.copy(rightBaseRot);
   rightHand.scale.setScalar(1.08);
 
   root.add(leftHand, rightHand);
-  return root;
+  return { root, leftHand, rightHand, leftBasePos, rightBasePos, leftBaseRot, rightBaseRot };
+}
+
+export function createSeamlessBareChefHands(): THREE.Group {
+  return createSeamlessBareChefHandsRig().root;
 }

@@ -87,10 +87,19 @@ export interface CampaignDebugAPI {
   };
 }
 
+export interface AnimDebugAPI {
+  equip: (id: WeaponId | null) => void;
+  trigger: (action: 'idle' | 'fire' | 'heavy' | 'reload' | 'grab' | 'flour_rub' | 'ads_on' | 'ads_off') => void;
+  step: (dt: number, sprint?: boolean, slide?: boolean) => void;
+  setFreezeLoop: (frozen: boolean) => void;
+  renderNow: () => void;
+}
+
 declare global {
   interface Window {
     __YYB_GRAYBOX__?: GrayboxDebugAPI;
     __YYB_CAMPAIGN__?: CampaignDebugAPI;
+    __YYB_ANIM__?: AnimDebugAPI;
   }
 }
 
@@ -130,6 +139,7 @@ export class Game {
   private hitstopTimer = 0;
   private titleOrbitAngle = 0;
   private wakeUpFade = 0;
+  private animFreezeLoop = false;
   private warmEnvMap!: THREE.Texture;
   private shipEnvMap!: THREE.Texture;
 
@@ -487,6 +497,7 @@ export class Game {
       triggerInteract: () => {
         const closest = this.findClosestInteractable();
         if (!closest) return false;
+        this.weapons.triggerBareHandAction('grab');
         closest.onInteract();
         return true;
       },
@@ -515,6 +526,40 @@ export class Game {
         pages: this.collectedPages.size,
         kills: this.kills,
       }),
+    };
+
+    window.__YYB_ANIM__ = {
+      equip: (id: WeaponId | null) => {
+        if (id === null) {
+          this.weapons.clearAllUnlocked();
+        } else {
+          if (!this.weapons.unlocked.has(id)) {
+            this.weapons.unlockWeapon(id, true);
+          } else {
+            this.weapons.equip(id);
+          }
+        }
+      },
+      trigger: (action) => {
+        this.weapons.debugTriggerAction(action, this.player);
+      },
+      step: (dt: number, sprint = false, slide = false) => {
+        this.weapons.debugStep(dt, this.player, sprint, slide);
+      },
+      setFreezeLoop: (frozen: boolean) => {
+        this.animFreezeLoop = frozen;
+      },
+      renderNow: () => {
+        this.post.update(0.016, {
+          speedlines: 0,
+          damageFlash: 0,
+          superGlow: 0,
+          vignette: 0.25,
+          bloomStrength: this.mode === 'bakery' ? 0.14 : 0.22,
+          isBakery: this.mode === 'bakery',
+        });
+        this.post.render();
+      },
     };
   }
 
@@ -1062,20 +1107,19 @@ export class Game {
       }
     }
 
-    // 4. Spawn Tracer & Distinct Persistent Kitchen Impact Decal on Walls for all 11 Weapons!
+    // 4. Spawn Barrel-Aligned Tracer & Distinct Persistent Kitchen Impact Decal on Walls for all 11 Weapons!
     if (!isMeleeSwing) {
-      const muzzlePos = origin
-        .clone()
-        .addScaledVector(dir, 0.55)
-        .add(new THREE.Vector3(0, -0.1, 0));
+      const muzzlePos = this.weapons.getMuzzleWorldPosition();
       const tracerRadius =
         spec.id === 'torch'
-          ? 0.045
+          ? 0.03
           : spec.id === 'cookie'
-            ? 0.04
+            ? 0.028
             : spec.id === 'steam'
-              ? 0.036
-              : 0.025;
+              ? 0.026
+              : spec.id === 'shotgun'
+                ? 0.014
+                : 0.02;
       this.weapons.spawnTracer(muzzlePos, endPoint, spec.color, tracerRadius);
     }
 
@@ -1237,6 +1281,7 @@ export class Game {
 
   private loop(now: number): void {
     requestAnimationFrame((t) => this.loop(t));
+    if (this.animFreezeLoop) return;
     const rawDt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
@@ -1361,6 +1406,7 @@ export class Game {
           : this.findClosestInteractable();
       this.hud.setInteractPrompt(Boolean(closest), closest?.label ?? '');
       if (closest && this.input.wasPressed('KeyE')) {
+        this.weapons.triggerBareHandAction('grab');
         closest.onInteract();
         shortcutConsumed = true;
       }
