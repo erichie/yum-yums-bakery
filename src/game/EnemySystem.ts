@@ -119,8 +119,62 @@ export class EnemySystem {
     this.spawn('stalker', new THREE.Vector3(35, 4.05, -38), 16); // Upper cryo lurker!
   }
 
-  public spawnBoss(): EnemyInstance {
-    const boss = this.spawn('boss', new THREE.Vector3(0, 0.9, -73), 38);
+  public populateStrikeGraybox(): void {
+    this.clear();
+
+    // Encounter 1: Zone 1 Detention Block & Security Concourse (4 enemies)
+    this.spawn('skitter', new THREE.Vector3(-3, 0, -4), 16);
+    this.spawn('skitter', new THREE.Vector3(4, 0, -7), 16);
+    this.spawn('trooper', new THREE.Vector3(0, 0, -11.5), 18);
+    this.spawn('trooper', new THREE.Vector3(-8, 4.05, -14), 22); // Upper security catwalk sniper!
+
+    // Encounter 2: Zone 2 Cryo-Cargo Conveyor Trench (6 enemies)
+    this.spawn('skitter', new THREE.Vector3(-4, 0, -40), 22);
+    this.spawn('skitter', new THREE.Vector3(5, 0, -44), 22);
+    this.spawn('trooper', new THREE.Vector3(-6, 4.65, -54), 26); // Mid-trench cross-bridge!
+    this.spawn('trooper', new THREE.Vector3(6, 4.65, -54), 26); // Mid-trench cross-bridge!
+    this.spawn('stalker', new THREE.Vector3(12, 0, -62), 20); // East flank lane lurker!
+    this.spawn('brute', new THREE.Vector3(0, 0, -70), 22); // North trench barricade brute!
+
+    // Encounter 3: Zone 3 3-Tier Central Culinary Atrium (6 enemies)
+    this.spawn('skitter', new THREE.Vector3(-8, 0, -94), 20);
+    this.spawn('skitter', new THREE.Vector3(8, 0, -98), 20);
+    this.spawn('trooper', new THREE.Vector3(-19.5, 4.45, -104), 26); // Tier 2 West Mezzanine!
+    this.spawn('trooper', new THREE.Vector3(19.5, 4.45, -108), 26); // Tier 2 East Mezzanine!
+    this.spawn('brute', new THREE.Vector3(0, 0, -114), 20); // Core ring guard!
+    this.spawn('stalker', new THREE.Vector3(10, 0, -118), 20);
+
+    // Encounter 4A: Zone 4A West Mess Hall, Test Kitchen & Sub-Zero Freezer (8 enemies)
+    this.spawn('trooper', new THREE.Vector3(-46, 0, -98), 18); // Inspecting rolling pin!
+    this.spawn('trooper', new THREE.Vector3(-53, 0, -104), 18); // Panicking at Speed-10 Stand Mixer!
+    this.spawn('skitter', new THREE.Vector3(-44, 0, -110), 18);
+    this.spawn('skitter', new THREE.Vector3(-58, 0, -112), 18);
+    this.spawn('brute', new THREE.Vector3(-64, 0, -106), 19); // Guarding freezer door!
+    this.spawn('stalker', new THREE.Vector3(-73, 0, -104), 18); // Freezer cryo ambush!
+    this.spawn('stalker', new THREE.Vector3(-79, 0, -114), 18);
+    this.spawn('brute', new THREE.Vector3(-75, 0, -120), 18); // West Power Coupling defender!
+
+    // Encounter 4B: Zone 4B East Hydroponics Bio-Dome Chasm & Control Deck (7 enemies)
+    this.spawn('stalker', new THREE.Vector3(46, -2.0, -100), 20); // Sunken basin!
+    this.spawn('stalker', new THREE.Vector3(52, -2.0, -112), 20);
+    this.spawn('trooper', new THREE.Vector3(55, 2.45, -96), 24); // Mid chasm bridge sniper!
+    this.spawn('trooper', new THREE.Vector3(60, 2.45, -108), 24);
+    this.spawn('skitter', new THREE.Vector3(73, 6.05, -100), 20); // Upper Control Deck!
+    this.spawn('skitter', new THREE.Vector3(75, 6.05, -110), 20);
+    this.spawn('brute', new THREE.Vector3(76, 6.05, -116), 20); // East Power Coupling defender!
+
+    // Encounter 5: Zone 5 Orbital Viewing Promenade Honor Guard Gauntlet (7 enemies)
+    this.spawn('skitter', new THREE.Vector3(-6, 0, -138), 22);
+    this.spawn('skitter', new THREE.Vector3(6, 0, -140), 22);
+    this.spawn('trooper', new THREE.Vector3(-13.5, 4.75, -158), 28); // West Sniper Alcove!
+    this.spawn('trooper', new THREE.Vector3(13.5, 4.75, -158), 28); // East Sniper Alcove!
+    this.spawn('stalker', new THREE.Vector3(0, 1.5, -158), 22);
+    this.spawn('brute', new THREE.Vector3(-5, 3.0, -176), 22); // Airlock Honor Guard!
+    this.spawn('brute', new THREE.Vector3(5, 3.0, -176), 22); // Airlock Honor Guard!
+  }
+
+  public spawnBoss(pos = new THREE.Vector3(0, 0.9, -73)): EnemyInstance {
+    const boss = this.spawn('boss', pos.clone(), 46);
     boss.alerted = true;
     this.audio.playAlienBark(0.58);
     this.callbacks.onSubtitle('OVERLORD GORDON-X9', BOSS_BARKS[0], 5.0);
@@ -304,20 +358,22 @@ export class EnemySystem {
     // Boss phase transitions!
     if (e.type === 'boss') {
       const ratio = e.hp / e.maxHp;
+      const arenaFloorY = Math.max(0, e.homePos.y - 0.9);
+      const addZ = e.homePos.z + 10;
       if (e.bossPhase === 1 && ratio < 0.65) {
         e.bossPhase = 2;
         this.audio.playAlienBark(0.5);
         this.callbacks.onSubtitle('OVERLORD GORDON-X9', BOSS_BARKS[3], 5.0);
-        this.spawn('skitter', new THREE.Vector3(-8, 0, -64), 35);
-        this.spawn('skitter', new THREE.Vector3(8, 0, -64), 35);
-        this.spawnShockwave(e.position.clone());
+        this.spawn('skitter', new THREE.Vector3(-8, arenaFloorY, addZ), 40);
+        this.spawn('skitter', new THREE.Vector3(8, arenaFloorY, addZ), 40);
+        this.spawnShockwave(new THREE.Vector3(e.position.x, arenaFloorY, e.position.z));
       } else if (e.bossPhase === 2 && ratio < 0.32) {
         e.bossPhase = 3;
         this.audio.playAlienBark(0.45);
         this.callbacks.onSubtitle('OVERLORD GORDON-X9', BOSS_BARKS[4], 5.0);
-        this.spawn('trooper', new THREE.Vector3(-9, 0, -59), 35);
-        this.spawn('trooper', new THREE.Vector3(9, 0, -59), 35);
-        this.spawnShockwave(e.position.clone());
+        this.spawn('trooper', new THREE.Vector3(-9, arenaFloorY, addZ + 5), 40);
+        this.spawn('trooper', new THREE.Vector3(9, arenaFloorY, addZ + 5), 40);
+        this.spawnShockwave(new THREE.Vector3(e.position.x, arenaFloorY, e.position.z));
       }
     }
 
@@ -411,13 +467,13 @@ export class EnemySystem {
       new THREE.MeshBasicMaterial({ color: 0xffae2b, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
     );
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(center.x, 0.22, center.z);
+    mesh.position.set(center.x, center.y + 0.22, center.z);
     this.scene.add(mesh);
     this.shockwaves.push({
       mesh,
       center: center.clone(),
       radius: 1.0,
-      maxRadius: 24,
+      maxRadius: 28,
       speed: 11.5,
       hitPlayer: false,
     });
@@ -488,17 +544,25 @@ export class EnemySystem {
       const slowMult = e.frostedTimer > 0 ? 0.45 : 1.0;
       const moveSpeed = e.speed * slowMult * (e.type === 'boss' && e.bossPhase === 3 ? 1.28 : 1.0);
 
-      // Keep melee enemies rushing & ranged enemies at mid-range
+      // Keep melee enemies rushing & ranged enemies at mid-range, leashed cleanly to their arena/catwalk!
+      const isElevatedPerch = e.type === 'trooper' && e.homePos.y > 1.8;
+      const leashDist = isElevatedPerch ? 2.4 : e.type === 'boss' ? 16.0 : 12.0;
       const preferredDist = e.type === 'trooper' ? 8.5 : e.type === 'boss' ? 9.0 : 1.85;
-      if (dist > preferredDist && verticalDiff < 4.2) {
+      const prevX = e.position.x;
+      const prevZ = e.position.z;
+      if (!isElevatedPerch && dist > preferredDist && verticalDiff < 4.2) {
         const dir = toPlayer.clone().normalize();
         e.position.x += dir.x * moveSpeed * dt;
         e.position.z += dir.z * moveSpeed * dt;
-      } else if (e.type === 'trooper' && dist < 5.5) {
+      } else if (e.type === 'trooper' && dist < (isElevatedPerch ? 22 : 5.5)) {
         // Strafe sidestep
         const strafe = new THREE.Vector3(-toPlayer.z, 0, toPlayer.x).normalize();
-        e.position.x += strafe.x * moveSpeed * 0.65 * dt;
-        e.position.z += strafe.z * moveSpeed * 0.65 * dt;
+        e.position.x += strafe.x * moveSpeed * 0.55 * dt;
+        e.position.z += strafe.z * moveSpeed * 0.55 * dt;
+      }
+      if (Math.hypot(e.position.x - e.homePos.x, e.position.z - e.homePos.z) > leashDist) {
+        e.position.x = prevX;
+        e.position.z = prevZ;
       }
 
       // Subtle bounce gait + articulated limb animation!
@@ -536,7 +600,8 @@ export class EnemySystem {
           }
           // Periodic Jumpable Shockwave Ring in Phase 2+!
           if (e.bossPhase >= 2 && Math.random() < 0.45) {
-            this.spawnShockwave(e.position.clone());
+            const arenaFloorY = Math.max(0, e.homePos.y - 0.9);
+            this.spawnShockwave(new THREE.Vector3(e.position.x, arenaFloorY, e.position.z));
           }
           e.attackCooldown = e.bossPhase === 3 ? 1.25 : 1.75;
         }
@@ -585,7 +650,7 @@ export class EnemySystem {
       if (!sw.hitPlayer) {
         const horizDist = Math.hypot(playerPos.x - sw.center.x, playerPos.z - sw.center.z);
         // Player can Destiny Double-Jump right over the ring!
-        if (Math.abs(horizDist - sw.radius) < 0.95 && playerPos.y < 1.15) {
+        if (Math.abs(horizDist - sw.radius) < 0.95 && playerPos.y < sw.center.y + 1.15) {
           sw.hitPlayer = true;
           this.callbacks.onPlayerDamage(22);
           this.callbacks.onComicPopup('JUMP OVER IT!', playerPos.clone().add(new THREE.Vector3(0, 1.6, 0)), '#ff2e55');

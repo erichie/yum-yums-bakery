@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+  <defs>
+    <pattern id="grid" width="47.2" height="47.2" patternUnits="userSpaceOnUse">
+      <path d="M 47.2 0 L 0 0 0 47.2" fill="none" stroke="#1e293b" stroke-width="1"/>
+    </pattern>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrowPink" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f472b6"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2dd4bf"/>
+    </marker>
+  </defs>
+
+  <rect width="2560" height="1440" fill="#0b1220"/>
+  <rect x="430" y="106" width="995" height="1296" fill="url(#grid)" stroke="#334155" stroke-width="2"/>
+
+  <!-- Header Title Block -->
+  <rect x="0" y="0" width="2560" height="86" fill="#0f172a"/>
+  <line x1="0" y1="86" x2="2560" y2="86" stroke="#38bdf8" stroke-width="2"/>
+  <text x="44" y="42" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="900" fill="#f8fafc" letter-spacing="1.8">M.V. EPICUREAN — 6-ZONE HALO / DESTINY STRIKE TOP-DOWN ARENA BLUEPRINT</text>
+  <text x="44" y="68" font-family="Consolas, monospace" font-size="15" fill="#7dd3fc">FOOTPRINT: 168m E-W (X: -84..+84) × 264m N-S (Z: +16..-248)  ·  38+ ENEMIES ACROSS 6 ENCOUNTERS  ·  1:1 PARITY WITH GrayboxWorld.ts  ·  SCALE: 1m = 4.72px</text>
+  <text x="2516" y="44" text-anchor="end" font-family="Consolas, monospace" font-size="16" font-weight="700" fill="#ffbe0b">SHEET A-201 · REV 2.0 (STRIKE)</text>
+  <text x="2516" y="68" text-anchor="end" font-family="Consolas, monospace" font-size="14" fill="#94a3b8">NORTH = -Z (UP) · UNITS: METERS</text>
+
+  <!-- Left Column: Strike Progression Pacing -->
+  <text x="44" y="152" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" fill="#38bdf8" letter-spacing="1.4">STRIKE ENCOUNTER PACING</text>
+  
+    <rect x="44" y="180" width="370" height="96" rx="8" fill="#111c30" stroke="#334155" stroke-width="1.5"/>
+    <text x="60" y="206" font-size="14" font-weight="800" fill="#ffbe0b" letter-spacing="0.8">BEAT 1 · BREAKOUT</text>
+    <text x="60" y="228" font-size="15" font-weight="700" fill="#e2e8f0">Zone 1 Detention</text>
+    <text x="60" y="252" font-size="13" fill="#94a3b8">4 enemies · Secret cell vent + upper security catwalk</text>
+    <rect x="44" y="292" width="370" height="96" rx="8" fill="#111c30" stroke="#334155" stroke-width="1.5"/>
+    <text x="60" y="318" font-size="14" font-weight="800" fill="#ffbe0b" letter-spacing="0.8">BEAT 2 · PUSH</text>
+    <text x="60" y="340" font-size="15" font-weight="700" fill="#e2e8f0">Zone 2 Cargo Trench</text>
+    <text x="60" y="364" font-size="13" fill="#94a3b8">6 enemies · 3-lane push + overhead crane cross-bridge</text>
+    <rect x="44" y="404" width="370" height="96" rx="8" fill="#111c30" stroke="#334155" stroke-width="1.5"/>
+    <text x="60" y="430" font-size="14" font-weight="800" fill="#ffbe0b" letter-spacing="0.8">BEAT 3 · HUB LOCK</text>
+    <text x="60" y="452" font-size="15" font-weight="700" fill="#e2e8f0">Zone 3 3-Tier Atrium</text>
+    <text x="60" y="476" font-size="13" fill="#94a3b8">6 enemies · 3 decks (0 / 4.2 / 8.4m) + North Blast Lock</text>
+    <rect x="44" y="516" width="370" height="96" rx="8" fill="#111c30" stroke="#334155" stroke-width="1.5"/>
+    <text x="60" y="542" font-size="14" font-weight="800" fill="#ffbe0b" letter-spacing="0.8">BEAT 4A · WEST LOOP</text>
+    <text x="60" y="564" font-size="15" font-weight="700" fill="#e2e8f0">Mess Hall & Freezer</text>
+    <text x="60" y="588" font-size="13" fill="#94a3b8">8 enemies · Comedy arena + Pantry Vault + West Coupling</text>
+    <rect x="44" y="628" width="370" height="96" rx="8" fill="#111c30" stroke="#334155" stroke-width="1.5"/>
+    <text x="60" y="654" font-size="14" font-weight="800" fill="#ffbe0b" letter-spacing="0.8">BEAT 4B · EAST LOOP</text>
+    <text x="60" y="676" font-size="15" font-weight="700" fill="#e2e8f0">Hydroponics Chasm</text>
+    <text x="60" y="700" font-size="13" fill="#94a3b8">7 enemies · Sunken basin (-2m) → Control Deck (+6m)</text>
+    <rect x="44" y="740" width="370" height="96" rx="8" fill="#111c30" stroke="#334155" stroke-width="1.5"/>
+    <text x="60" y="766" font-size="14" font-weight="800" fill="#ffbe0b" letter-spacing="0.8">BEAT 5 · GAUNTLET</text>
+    <text x="60" y="788" font-size="15" font-weight="700" fill="#e2e8f0">Orbital Promenade</text>
+    <text x="60" y="812" font-size="13" fill="#94a3b8">7 enemies · Stepped climb (0→3m) + Honor Guard Brutes</text>
+    <rect x="44" y="852" width="370" height="96" rx="8" fill="#111c30" stroke="#334155" stroke-width="1.5"/>
+    <text x="60" y="878" font-size="14" font-weight="800" fill="#ffbe0b" letter-spacing="0.8">BEAT 6 · FINALE</text>
+    <text x="60" y="900" font-size="15" font-weight="700" fill="#e2e8f0">Grand Galley Bridge</text>
+    <text x="60" y="924" font-size="13" fill="#94a3b8">Gordon-X9 Boss · Wraparound U-catwalks + Shuttle Bay</text>
+
+  <!-- Scale Bar & Compass (Bottom Left) -->
+  <rect x="44" y="990" width="370" height="390" rx="8" fill="#111c30" stroke="#334155" stroke-width="1.5"/>
+  <text x="64" y="1024" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="#38bdf8" letter-spacing="1">LEGEND &amp; SCALE (1m = 4.72px)</text>
+  <line x1="64" y1="1062" x2="252.8" y2="1062" stroke="#f8fafc" stroke-width="3"/>
+  <line x1="64" y1="1054" x2="64" y2="1070" stroke="#f8fafc" stroke-width="2"/>
+  <line x1="158.4" y1="1056" x2="158.4" y2="1068" stroke="#f8fafc" stroke-width="2"/>
+  <line x1="252.8" y1="1054" x2="252.8" y2="1070" stroke="#f8fafc" stroke-width="2"/>
+  <text x="64" y="1086" font-family="Consolas, monospace" font-size="13" fill="#cbd5e1">0m</text>
+  <text x="148" y="1086" font-family="Consolas, monospace" font-size="13" fill="#cbd5e1">20m</text>
+  <text x="242" y="1086" font-family="Consolas, monospace" font-size="13" fill="#cbd5e1">40m</text>
+
+  <g font-family="Consolas, monospace" font-size="13.5" fill="#cbd5e1">
+    <rect x="64" y="1110" width="22" height="14" fill="#2cf4e6" fill-opacity="0.22" stroke="#2cf4e6" stroke-width="1.5"/>
+    <text x="98" y="1122">Elevated Catwalk / Mezzanine / Bridge</text>
+    <rect x="64" y="1142" width="22" height="14" fill="#ffbe0b" fill-opacity="0.24" stroke="#ffbe0b" stroke-width="1.5"/>
+    <text x="98" y="1154">Tier 3 High Deck (Y=6.0m / 8.4m)</text>
+    <circle cx="75" cy="1182" r="6" fill="#06b6d4" fill-opacity="0.4" stroke="#2cf4e6" stroke-width="1.8"/>
+    <text x="98" y="1187">Anti-Grav Jump Pad (16 total)</text>
+    <circle cx="75" cy="1214" r="5" fill="#fb7185" stroke="#1e1b4b"/>
+    <text x="98" y="1219">Enemy Spawn (37 adds + Gordon-X9)</text>
+    <polygon points="75,1239 82,1246 75,1253 68,1246" fill="#ffbe0b"/>
+    <text x="98" y="1251">Recipe Book Page (#1..#7)</text>
+    <rect x="64" y="1272" width="22" height="14" rx="3" fill="#ff5da2" stroke="#fff"/>
+    <text x="98" y="1284">Power Coupling (Unlocks Zone 5)</text>
+    <line x1="64" y1="1312" x2="88" y2="1312" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6,4"/>
+    <text x="98" y="1317">Main Strike Route &amp; Loop Shortcuts</text>
+    <line x1="64" y1="1344" x2="88" y2="1344" stroke="#ffbe0b" stroke-width="2" stroke-dasharray="4,3"/>
+    <text x="98" y="1349">Secret Crouch/Slide Vent Bypass</text>
+  </g>
+
+  <!-- Map Drawing Layer -->
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="836.4" y="1326.9" width="47.2" height="47.2" fill="#142336" stroke="#4cc9f0" stroke-width="2"/>
+    <rect x="798.6" y="1326.9" width="37.8" height="33" fill="#182b3f" stroke="#f72585" stroke-width="1.5" stroke-dasharray="5,4"/>
+    <rect x="793.9" y="1223" width="132.2" height="103.8" fill="#142336" stroke="#4cc9f0" stroke-width="2.2"/>
+    <rect x="836.4" y="1175.8" width="47.2" height="47.2" fill="#132033" stroke="#4cc9f0" stroke-width="2"/>
+    <rect x="775" y="911.5" width="169.9" height="264.3" fill="#142238" stroke="#4cc9f0" stroke-width="2.4"/>
+    <rect x="756.2" y="703.8" width="207.7" height="207.7" fill="#182742" stroke="#56cfe1" stroke-width="2.6"/>
+    <rect x="680.6" y="769.9" width="75.5" height="113.3" fill="#1a223a" stroke="#b5179e" stroke-width="2"/>
+    <rect x="539" y="713.3" width="141.6" height="179.4" fill="#1c223c" stroke="#f72585" stroke-width="2.4"/>
+    <rect x="557.9" y="892.6" width="75.5" height="47.2" fill="#221f3d" stroke="#ffbe0b" stroke-width="1.8" stroke-dasharray="6,4"/>
+    <rect x="463.5" y="666.1" width="75.5" height="188.8" fill="#142b42" stroke="#48cae4" stroke-width="2.4"/>
+    <rect x="539" y="666.1" width="217.1" height="47.2" fill="#15263d" stroke="#72efdd" stroke-width="1.8" stroke-dasharray="6,4"/>
+    <rect x="963.8" y="779.4" width="75.5" height="56.6" fill="#132b3b" stroke="#2ec4b6" stroke-width="2"/>
+    <rect x="1039.4" y="713.3" width="151" height="179.4" fill="#0f2f3f" stroke="#2cf4e6" stroke-width="2.4"/>
+    <rect x="1181" y="713.3" width="75.5" height="160.5" fill="#15324a" stroke="#4cc9f0" stroke-width="2.4"/>
+    <rect x="963.8" y="666.1" width="226.6" height="47.2" fill="#162d47" stroke="#72efdd" stroke-width="1.8" stroke-dasharray="6,4"/>
+    <rect x="784.5" y="430.1" width="151" height="273.8" fill="#192542" stroke="#90e0ef" stroke-width="2.4"/>
+    <rect x="746.7" y="184.6" width="226.6" height="245.4" fill="#1a2144" stroke="#ff5da2" stroke-width="2.8"/>
+    <rect x="916.6" y="128" width="56.6" height="56.6" fill="#192e42" stroke="#ffbe0b" stroke-width="2.2"/>
+    <rect x="793.9" y="1223" width="132.2" height="18.9" fill="#2cf4e6" fill-opacity="0.16" stroke="#2cf4e6" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <rect x="793.9" y="1241.9" width="23.6" height="66.1" fill="#2cf4e6" fill-opacity="0.14" stroke="#2cf4e6" stroke-width="1.4" stroke-dasharray="4,3"/>
+    <rect x="902.5" y="1241.9" width="23.6" height="66.1" fill="#2cf4e6" fill-opacity="0.14" stroke="#2cf4e6" stroke-width="1.4" stroke-dasharray="4,3"/>
+    <rect x="775" y="939.8" width="26" height="207.7" fill="#2cf4e6" fill-opacity="0.16" stroke="#2cf4e6" stroke-width="1.5" stroke-dasharray="5,3"/>
+    <rect x="919" y="939.8" width="26" height="207.7" fill="#2cf4e6" fill-opacity="0.16" stroke="#2cf4e6" stroke-width="1.5" stroke-dasharray="5,3"/>
+    <rect x="801" y="1031.9" width="118" height="23.6" fill="#2cf4e6" fill-opacity="0.22" stroke="#2cf4e6" stroke-width="1.8"/>
+    <rect x="756.2" y="703.8" width="21.2" height="207.7" fill="#2cf4e6" fill-opacity="0.15" stroke="#2cf4e6" stroke-width="1.3" stroke-dasharray="4,3"/>
+    <rect x="942.6" y="703.8" width="21.2" height="207.7" fill="#2cf4e6" fill-opacity="0.15" stroke="#2cf4e6" stroke-width="1.3" stroke-dasharray="4,3"/>
+    <rect x="777.4" y="890.3" width="165.2" height="21.2" fill="#2cf4e6" fill-opacity="0.15" stroke="#2cf4e6" stroke-width="1.3" stroke-dasharray="4,3"/>
+    <rect x="777.4" y="703.8" width="165.2" height="21.2" fill="#2cf4e6" fill-opacity="0.15" stroke="#2cf4e6" stroke-width="1.3" stroke-dasharray="4,3"/>
+    <rect x="775" y="798.2" width="169.9" height="18.9" fill="#ffbe0b" fill-opacity="0.22" stroke="#ffbe0b" stroke-width="1.8"/>
+    <rect x="633.4" y="859.6" width="56.6" height="33" fill="#2cf4e6" fill-opacity="0.18" stroke="#2cf4e6" stroke-width="1.5"/>
+    <rect x="1058.2" y="798.2" width="122.7" height="18.9" fill="#2cf4e6" fill-opacity="0.22" stroke="#2cf4e6" stroke-width="1.6"/>
+    <rect x="1110.2" y="741.6" width="18.9" height="132.2" fill="#2cf4e6" fill-opacity="0.22" stroke="#2cf4e6" stroke-width="1.6"/>
+    <rect x="1181" y="713.3" width="75.5" height="160.5" fill="#ffbe0b" fill-opacity="0.14" stroke="#ffbe0b" stroke-width="1.6" stroke-dasharray="5,3"/>
+    <rect x="784.5" y="515" width="23.6" height="66.1" fill="#2cf4e6" fill-opacity="0.18" stroke="#2cf4e6" stroke-width="1.5"/>
+    <rect x="911.9" y="515" width="23.6" height="66.1" fill="#2cf4e6" fill-opacity="0.18" stroke="#2cf4e6" stroke-width="1.5"/>
+    <rect x="756.2" y="231.8" width="23.6" height="169.9" fill="#2cf4e6" fill-opacity="0.18" stroke="#2cf4e6" stroke-width="1.6"/>
+    <rect x="940.2" y="231.8" width="23.6" height="169.9" fill="#2cf4e6" fill-opacity="0.18" stroke="#2cf4e6" stroke-width="1.6"/>
+    <rect x="779.8" y="382.9" width="160.5" height="18.9" fill="#2cf4e6" fill-opacity="0.18" stroke="#2cf4e6" stroke-width="1.6"/>
+    <rect x="848.7" y="949.3" width="22.7" height="198.2" fill="#334155" stroke="#64748b" stroke-width="1.2"/>
+    <rect x="812.8" y="1105" width="14.2" height="28.3" fill="#475569" stroke="#94a3b8" stroke-width="1.1"/>
+    <rect x="893" y="1105" width="14.2" height="28.3" fill="#475569" stroke="#94a3b8" stroke-width="1.1"/>
+    <rect x="812.8" y="1048.4" width="14.2" height="28.3" fill="#475569" stroke="#94a3b8" stroke-width="1.1"/>
+    <rect x="893" y="1048.4" width="14.2" height="28.3" fill="#475569" stroke="#94a3b8" stroke-width="1.1"/>
+    <rect x="812.8" y="991.8" width="14.2" height="28.3" fill="#475569" stroke="#94a3b8" stroke-width="1.1"/>
+    <rect x="893" y="991.8" width="14.2" height="28.3" fill="#475569" stroke="#94a3b8" stroke-width="1.1"/>
+    <rect x="841.1" y="961.1" width="37.8" height="14.2" fill="#475569" stroke="#94a3b8" stroke-width="1.2"/>
+    <rect x="841.1" y="788.8" width="37.8" height="37.8" fill="#3b2c5c" stroke="#ff5da2" stroke-width="1.8"/>
+    <circle cx="860" cy="807.7" r="12" fill="none" stroke="#ffbe0b" stroke-width="2.2"/>
+    <rect x="798.6" y="845.4" width="18.9" height="18.9" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="902.5" y="845.4" width="18.9" height="18.9" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="798.6" y="751" width="18.9" height="18.9" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="902.5" y="751" width="18.9" height="18.9" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="595.7" y="798.2" width="18.9" height="18.9" fill="#5c3a4d" stroke="#ff5da2" stroke-width="1.4"/>
+    <rect x="624" y="836" width="18.9" height="18.9" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="567.4" y="760.5" width="18.9" height="18.9" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="624" y="751" width="18.9" height="18.9" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="496.6" y="788.8" width="9.4" height="37.8" fill="#334e68" stroke="#72efdd" stroke-width="1"/>
+    <rect x="496.6" y="732.2" width="9.4" height="37.8" fill="#334e68" stroke="#72efdd" stroke-width="1"/>
+    <circle cx="1077.1" cy="854.9" r="7" fill="#0e7490" stroke="#2cf4e6" stroke-width="1.4"/>
+    <circle cx="1077.1" cy="760.5" r="7" fill="#0e7490" stroke="#2cf4e6" stroke-width="1.4"/>
+    <circle cx="1124.3" cy="807.7" r="7" fill="#0e7490" stroke="#2cf4e6" stroke-width="1.4"/>
+    <circle cx="1162.1" cy="854.9" r="7" fill="#0e7490" stroke="#2cf4e6" stroke-width="1.4"/>
+    <circle cx="1162.1" cy="760.5" r="7" fill="#0e7490" stroke="#2cf4e6" stroke-width="1.4"/>
+    <circle cx="1124.3" cy="873.8" r="7" fill="#0e7490" stroke="#2cf4e6" stroke-width="1.4"/>
+    <rect x="831.7" y="590.6" width="56.6" height="37.8" fill="#263859" stroke="#90e0ef" stroke-width="1.2" stroke-dasharray="3,2"/>
+    <rect x="831.7" y="486.7" width="56.6" height="37.8" fill="#263859" stroke="#90e0ef" stroke-width="1.2" stroke-dasharray="3,2"/>
+    <rect x="812.8" y="651.9" width="23.6" height="9.4" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="883.6" y="651.9" width="23.6" height="9.4" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="817.5" y="552.8" width="23.6" height="9.4" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="878.9" y="552.8" width="23.6" height="9.4" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="838.8" y="236.6" width="42.5" height="179.4" fill="#0f3d56" fill-opacity="0.55" stroke="#2cf4e6" stroke-width="1.4"/>
+    <rect x="806.7" y="367.3" width="12.3" height="12.3" fill="#475569" stroke="#cbd5e1" stroke-width="1.2"/>
+    <rect x="901.1" y="367.3" width="12.3" height="12.3" fill="#475569" stroke="#cbd5e1" stroke-width="1.2"/>
+    <rect x="806.7" y="301.2" width="12.3" height="12.3" fill="#475569" stroke="#cbd5e1" stroke-width="1.2"/>
+    <rect x="901.1" y="301.2" width="12.3" height="12.3" fill="#475569" stroke="#cbd5e1" stroke-width="1.2"/>
+    <rect x="806.7" y="235.1" width="12.3" height="12.3" fill="#475569" stroke="#cbd5e1" stroke-width="1.2"/>
+    <rect x="901.1" y="235.1" width="12.3" height="12.3" fill="#475569" stroke="#cbd5e1" stroke-width="1.2"/>
+    <rect x="831.7" y="194.1" width="56.6" height="37.8" fill="#591c3e" stroke="#ff5da2" stroke-width="2"/>
+    <rect x="935.5" y="146.9" width="18.9" height="18.9" fill="#3b4c63" stroke="#ffbe0b" stroke-width="1.8"/>
+    <polyline points="860,1355.2 860,1204.2 860,911.5 860,703.8 860,430.1 860,231.8" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="10,6" marker-end="url(#arrowCyan)"/>
+    <polyline points="775,807.7 605.1,807.7 501.3,788.8 501.3,689.7 765.6,689.7 793.9,722.7" fill="none" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8,5" marker-end="url(#arrowPink)"/>
+    <polyline points="945,807.7 1119.6,807.7 1218.7,807.7 1218.7,689.7 954.4,689.7 935.5,722.7" fill="none" stroke="#2dd4bf" stroke-width="2.2" stroke-dasharray="8,5" marker-end="url(#arrowTeal)"/>
+    <polyline points="836.4,1350.5 817.5,1350.5 817.5,1317.4" fill="none" stroke="#ffbe0b" stroke-width="1.8" stroke-dasharray="4,3"/>
+    <polyline points="595.7,883.2 595.7,921" fill="none" stroke="#ffbe0b" stroke-width="1.8" stroke-dasharray="4,3"/>
+    <circle cx="909.6" cy="1291.5" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="930.8" cy="1142.8" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="786.8" cy="883.2" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="933.2" cy="883.2" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="786.8" cy="732.2" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="933.2" cy="732.2" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="772.7" cy="807.7" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="947.3" cy="807.7" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="1067.7" cy="807.7" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="1162.1" cy="807.7" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="1152.6" cy="845.4" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="1152.6" cy="769.9" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="768" cy="411.2" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="952" cy="411.2" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="768" cy="213" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="952" cy="213" r="5.2" fill="#06b6d4" fill-opacity="0.35" stroke="#2cf4e6" stroke-width="1.8"/>
+    <circle cx="845.8" cy="1279.7" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="878.9" cy="1265.5" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="860" cy="1241.9" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="822.2" cy="1232.5" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="841.1" cy="1109.8" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="883.6" cy="1090.9" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="831.7" cy="1043.7" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="888.3" cy="1043.7" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="916.6" cy="1005.9" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="860" cy="977.6" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="822.2" cy="854.9" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="897.8" cy="836" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="775" cy="807.7" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="945" cy="788.8" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="860" cy="760.5" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="907.2" cy="741.6" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="642.9" cy="836" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="609.8" cy="807.7" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="652.3" cy="769.9" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="586.2" cy="760.5" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="557.9" cy="807.7" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="510.7" cy="807.7" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="501.3" cy="741.6" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="510.7" cy="703.8" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="1077.1" cy="826.6" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="1105.4" cy="760.5" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="1119.6" cy="845.4" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="1143.2" cy="788.8" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="1199.8" cy="826.6" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="1209.3" cy="769.9" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="1218.7" cy="741.6" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="831.7" cy="647.2" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="888.3" cy="618.9" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="798.6" cy="552.8" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="921.4" cy="552.8" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="860" cy="533.9" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="836.4" cy="467.8" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="883.6" cy="467.8" r="3.4" fill="#fb7185" stroke="#1e1b4b" stroke-width="0.9"/>
+    <circle cx="860" cy="213" r="8" fill="#ff2a6d" stroke="#fff" stroke-width="2"/>
+    <g><polygon points="909.6,1275 916.6,1282 909.6,1289 902.6,1282" fill="#ffbe0b" stroke="#0f172a" stroke-width="1.2"/><text x="909.6" y="1285" text-anchor="middle" font-size="8" font-weight="800" fill="#0f172a">P1</text></g>
+    <g><polygon points="786.8,951.7 793.8,958.7 786.8,965.7 779.8,958.7" fill="#ffbe0b" stroke="#0f172a" stroke-width="1.2"/><text x="786.8" y="961.7" text-anchor="middle" font-size="8" font-weight="800" fill="#0f172a">P2</text></g>
+    <g><polygon points="860,800.7 867,807.7 860,814.7 853,807.7" fill="#ffbe0b" stroke="#0f172a" stroke-width="1.2"/><text x="860" y="810.7" text-anchor="middle" font-size="8" font-weight="800" fill="#0f172a">P3</text></g>
+    <g><polygon points="595.7,914 602.7,921 595.7,928 588.7,921" fill="#ffbe0b" stroke="#0f172a" stroke-width="1.2"/><text x="595.7" y="924" text-anchor="middle" font-size="8" font-weight="800" fill="#0f172a">P4</text></g>
+    <g><polygon points="482.4,829 489.4,836 482.4,843 475.4,836" fill="#ffbe0b" stroke="#0f172a" stroke-width="1.2"/><text x="482.4" y="839" text-anchor="middle" font-size="8" font-weight="800" fill="#0f172a">P5</text></g>
+    <g><polygon points="1124.3,725.2 1131.3,732.2 1124.3,739.2 1117.3,732.2" fill="#ffbe0b" stroke="#0f172a" stroke-width="1.2"/><text x="1124.3" y="735.2" text-anchor="middle" font-size="8" font-weight="800" fill="#0f172a">P6</text></g>
+    <g><polygon points="860,206 867,213 860,220 853,213" fill="#ffbe0b" stroke="#0f172a" stroke-width="1.2"/><text x="860" y="216" text-anchor="middle" font-size="8" font-weight="800" fill="#0f172a">P7</text></g>
+    <g><rect x="481.8" y="695.8" width="20" height="16" rx="3" fill="#ff5da2" stroke="#fff" stroke-width="1.3"/><text x="491.8" y="706.8" text-anchor="middle" font-size="7" font-weight="800" fill="#fff">W-PWR</text></g>
+    <g><rect x="1218.2" y="752.5" width="20" height="16" rx="3" fill="#ff5da2" stroke="#fff" stroke-width="1.3"/><text x="1228.2" y="763.5" text-anchor="middle" font-size="7" font-weight="800" fill="#fff">E-PWR</text></g>
+    <g><circle cx="860" cy="1355.2" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="860" y="1358.4" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">06</text></g>
+    <g><circle cx="822.2" cy="1232.5" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="822.2" y="1235.7" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">07</text></g>
+    <g><circle cx="860" cy="1138.1" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="860" y="1141.3" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">08</text></g>
+    <g><circle cx="860" cy="1043.7" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="860" y="1046.9" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">09</text></g>
+    <g><circle cx="808.1" cy="854.9" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="808.1" y="858.1" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">10</text></g>
+    <g><circle cx="916.6" cy="807.7" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="916.6" y="810.9000000000001" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">11</text></g>
+    <g><circle cx="661.8" cy="873.8" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="661.8" y="877" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">12</text></g>
+    <g><circle cx="605.1" cy="807.7" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="605.1" y="810.9000000000001" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">13</text></g>
+    <g><circle cx="491.8" cy="703.8" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="491.8" y="707" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">14</text></g>
+    <g><circle cx="1105.4" cy="779.4" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="1105.4" y="782.6" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">15</text></g>
+    <g><circle cx="1218.7" cy="760.5" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="1218.7" y="763.7" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">16</text></g>
+    <g><circle cx="860" cy="571.7" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="860" y="574.9000000000001" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">17</text></g>
+    <g><circle cx="860" cy="401.8" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="860" y="405" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">18</text></g>
+    <g><circle cx="952" cy="326.2" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="952" y="329.4" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">19</text></g>
+    <g><circle cx="860" cy="213" r="8.5" fill="#0f172a" stroke="#ffbe0b" stroke-width="1.6"/><text x="860" y="216.2" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffbe0b">20</text></g>
+    <text x="860" y="1364.6" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.1" fill="#4cc9f0">ZONE 1: DETENTION BLOCK</text>
+    <text x="860" y="1161.7" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.1" fill="#4cc9f0">ZONE 2: CRYO-CARGO CONVEYOR TRENCH</text>
+    <text x="860" y="899.7" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.1" fill="#56cfe1">ZONE 3: 3-TIER CULINARY ATRIUM</text>
+    <text x="609.8" y="878.5" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.1" fill="#f472b6">ZONE 4A: MESS HALL & TEST KITCHEN</text>
+    <text x="501.3" y="843.1" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.1" fill="#72efdd">FREEZER</text>
+    <text x="1114.9" y="878.5" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.1" fill="#2cf4e6">ZONE 4B: HYDROPONICS BIO-DOME</text>
+    <text x="1218.7" y="862" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.1" fill="#ffbe0b">CTRL DECK</text>
+    <text x="860" y="685" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.1" fill="#90e0ef">ZONE 5: ORBITAL PROMENADE GAUNTLET</text>
+    <text x="860" y="413.6" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.1" fill="#ff5da2">ZONE 6: GRAND GALLEY BRIDGE SANCTUM</text>
+    <text x="945" y="137.4" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.1" fill="#ffbe0b">SHUTTLE BAY</text>
+  </g>
+
+  <!-- Right Column: POI Directory & Exploration Design Notes -->
+  <rect x="1455" y="106" width="1065" height="635" rx="10" fill="#111c30" stroke="#334155" stroke-width="1.8"/>
+  <text x="1480" y="146" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="800" fill="#ffbe0b" letter-spacing="1.2">CANONICAL STRIKE POI DIRECTORY (POI-06 .. POI-20)</text>
+  <line x1="1480" y1="162" x2="2495" y2="162" stroke="#334155" stroke-width="1.5"/>
+  <text x="1480" y="215" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-06</tspan> <tspan fill="#7dd3fc">[0, 12]</tspan> — Z1: Holding Cell #4 + Secret Vent Bypass</text>
+    <text x="1480" y="248" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-07</tspan> <tspan fill="#7dd3fc">[-8, -14]</tspan> — Z1: 2-Tier Cellblock Pit & Security Catwalk (Y=3.8m)</text>
+    <text x="1480" y="281" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-08</tspan> <tspan fill="#7dd3fc">[0, -34]</tspan> — Z2: Cryo-Cargo 3-Lane Conveyor Entry</text>
+    <text x="1480" y="314" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-09</tspan> <tspan fill="#7dd3fc">[0, -54]</tspan> — Z2: Mid-Trench Cross-Bridge & Crane Gantries (Y=4.4m)</text>
+    <text x="1480" y="347" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-10</tspan> <tspan fill="#7dd3fc">[-11, -94]</tspan> — Z3: 3-Tier Central Atrium & Holo-Donut Reactor</text>
+    <text x="1480" y="380" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-11</tspan> <tspan fill="#7dd3fc">[12, -104]</tspan> — Z3: Tier 3 Upper Reactor Gantry (Y=8.4m) & Page #3</text>
+    <text x="1480" y="413" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-12</tspan> <tspan fill="#7dd3fc">[-42, -90]</tspan> — Z4A: Cafeteria Overlook Balcony (Y=3.8m)</text>
+    <text x="1480" y="446" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-13</tspan> <tspan fill="#7dd3fc">[-54, -104]</tspan> — Z4A: Speed-10 Stand Mixer Arena & Secret Pantry Vent</text>
+    <text x="1480" y="479" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-14</tspan> <tspan fill="#7dd3fc">[-78, -126]</tspan> — Z4A: Sub-Zero Freezer & West Power Coupling</text>
+    <text x="1480" y="512" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-15</tspan> <tspan fill="#7dd3fc">[52, -110]</tspan> — Z4B: Hydroponics Sunken Basin (Y=-2.0m) & Spice Vats</text>
+    <text x="1480" y="545" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-16</tspan> <tspan fill="#7dd3fc">[76, -114]</tspan> — Z4B: Upper Control Deck (Y=6.0m) & East Power Coupling</text>
+    <text x="1480" y="578" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-17</tspan> <tspan fill="#7dd3fc">[0, -154]</tspan> — Z5: Orbital Viewing Promenade Ascending Gauntlet</text>
+    <text x="1480" y="611" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-18</tspan> <tspan fill="#7dd3fc">[0, -190]</tspan> — Z6: Grand Galley Bridge Runway & Cover Pillars</text>
+    <text x="1480" y="644" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-19</tspan> <tspan fill="#7dd3fc">[19.5, -206]</tspan> — Z6: Bridge Upper U-Catwalk Overlook (Y=7.4m)</text>
+    <text x="1480" y="677" font-size="15.5" font-family="Consolas, monospace" fill="#e2e8f0"><tspan fill="#ffbe0b" font-weight="700">POI-20</tspan> <tspan fill="#7dd3fc">[0, -230]</tspan> — Z6: Boss Dais (Gordon-X9) & Escape Shuttle Hangar</text>
+
+  <rect x="1455" y="766" width="1065" height="636" rx="10" fill="#111c30" stroke="#334155" stroke-width="1.8"/>
+  <text x="1480" y="806" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="800" fill="#38bdf8" letter-spacing="1.2">HALO / DESTINY STRIKE ARCHITECTURE &amp; EXPLORATION NOTES</text>
+  <line x1="1480" y1="822" x2="2495" y2="822" stroke="#334155" stroke-width="1.5"/>
+  <g font-family="Consolas, monospace" font-size="15.5" fill="#cbd5e1">
+    <text x="1480" y="860" fill="#7dd3fc" font-weight="700">1. SCALE &amp; BREATHING ROOM (3.1× LARGER THAN V1):</text>
+    <text x="1480" y="888">   • Total journey exceeds 420m including West &amp; East branching loops (up from ~86m linear).</text>
+    <text x="1480" y="914">   • Alternates tight Prey/Dead Space airlocks (10m wide) with massive 44m–48m combat arenas.</text>
+
+    <text x="1480" y="958" fill="#f472b6" font-weight="700">2. ZERO-BACKTRACK LOOPING EXPLORATION:</text>
+    <text x="1480" y="986">   • West Wing loops: Atrium → Cafeteria Overlook / Test Kitchen → Sub-Zero Freezer →</text>
+    <text x="1480" y="1012">     North-West Cryo Service Bypass straight back to Atrium North-West (no U-turn slog).</text>
+    <text x="1480" y="1038">   • East Wing loops: Atrium → Sunken Bio-Dome (-2m) → Mid Bridges (+2.2m) → Control Deck</text>
+    <text x="1480" y="1064">     (+6.0m) → Elevated North-East Irrigation Walkway directly onto Atrium Tier 2 (+4.2m).</text>
+
+    <text x="1480" y="1108" fill="#ffbe0b" font-weight="700">3. SECRET DETOURS &amp; REWARDING COLLECTIBLES:</text>
+    <text x="1480" y="1136">   • Detention Slide Vent (X=-5, Z=+11) bypasses cell front &amp; flanks guard pit from West.</text>
+    <text x="1480" y="1162">   • Mess Hall Pantry Vent (X=-56, Z=-86) hides Dry Goods Vault &amp; Recipe Page #4.</text>
+    <text x="1480" y="1188">   • Atrium Tier-3 Reactor Gantry (Y=+8.4m) rewards double-jump / jump-pad mastery (Page #3).</text>
+
+    <text x="1480" y="1232" fill="#2cf4e6" font-weight="700">4. VERTICAL COMBAT &amp; MULTI-PHASE FINALE:</text>
+    <text x="1480" y="1260">   • Every single arena offers at least 2 elevation tiers with sniper lanes &amp; flank drops.</text>
+    <text x="1480" y="1286">   • Zone 5 Orbital Promenade climbs 0m → 1.5m → 3.0m into the 2-Story Bridge Sanctum.</text>
+    <text x="1480" y="1312">   • Zone 6 Bridge features full U-shaped upper catwalks (Y=7.4m), 4 jump pads, 6 cover</text>
+    <text x="1480" y="1338">     pillars, Boss Gordon-X9 Dais, and an unobstructed NE Escape Shuttle Hangar Bay.</text>
+  </g>
+</svg>

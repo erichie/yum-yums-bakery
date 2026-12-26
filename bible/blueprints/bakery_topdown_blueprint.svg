@@ -1,0 +1,411 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+  <defs>
+    <style>
+      .bg { fill: #0d1522; }
+      .grid-minor { stroke: #152238; stroke-width: 1; }
+      .grid-major { stroke: #1e3252; stroke-width: 1.5; }
+      .border-outer { fill: none; stroke: #2c4a75; stroke-width: 3; }
+      .border-inner { fill: none; stroke: #1e3252; stroke-width: 1.5; }
+      .panel-bg { fill: #0a111c; fill-opacity: 0.92; stroke: #2c4a75; stroke-width: 1.5; }
+      .title-h1 { font-family: 'Segoe UI', Arial, sans-serif; font-size: 30px; font-weight: 700; fill: #e8f1ff; letter-spacing: 2px; }
+      .title-sub { font-family: 'Consolas', monospace; font-size: 15px; fill: #38e8d4; letter-spacing: 1.5px; }
+      .sec-hdr { font-family: 'Segoe UI', Arial, sans-serif; font-size: 18px; font-weight: 700; fill: #e8f1ff; letter-spacing: 1.5px; }
+      .label { font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; font-weight: 600; fill: #e8f1ff; }
+      .label-sm { font-family: 'Consolas', monospace; font-size: 12px; fill: #b8cde8; }
+      .label-dim { font-family: 'Consolas', monospace; font-size: 13px; font-weight: 700; fill: #e8f1ff; }
+      .label-cyan { font-family: 'Consolas', monospace; font-size: 13px; font-weight: 700; fill: #38e8d4; }
+      .label-amber { font-family: 'Consolas', monospace; font-size: 13px; font-weight: 700; fill: #ffaa33; }
+      .label-red { font-family: 'Consolas', monospace; font-size: 13px; font-weight: 700; fill: #ff5a7a; }
+      .wall { fill: #20324d; stroke: #e8f1ff; stroke-width: 2.5; }
+      .wall-brick { fill: #2b263b; stroke: #e8f1ff; stroke-width: 2.5; }
+      .cover { fill: #192b45; stroke: #e8f1ff; stroke-width: 2; }
+      .cover-wood { fill: #26384f; stroke: #e8f1ff; stroke-width: 2; }
+      .dim-line { stroke: #e8f1ff; stroke-width: 1.25; fill: none; }
+      .dim-tick { stroke: #e8f1ff; stroke-width: 1.5; }
+      .flow-lane { stroke: #38e8d4; stroke-width: 2.5; stroke-dasharray: 10 6; fill: none; }
+      .sightline { stroke: #38e8d4; stroke-width: 1.75; stroke-dasharray: 4 5; fill: none; opacity: 0.85; }
+      .hazard-zone { fill: #ff5a7a; fill-opacity: 0.12; stroke: #ff5a7a; stroke-width: 2; stroke-dasharray: 8 5; }
+      .poi-badge { fill: #0d1522; stroke: #ffaa33; stroke-width: 2; }
+      .poi-text { font-family: 'Consolas', monospace; font-size: 12px; font-weight: 700; fill: #ffaa33; text-anchor: middle; dominant-baseline: central; }
+      .leader { stroke: #8aa8cf; stroke-width: 1.2; fill: none; }
+      .leader-amber { stroke: #ffaa33; stroke-width: 1.4; fill: none; }
+      .leader-red { stroke: #ff5a7a; stroke-width: 1.4; fill: none; }
+    </style>
+
+    <!-- Blueprint Grid Pattern (1m = 52px; minor 0.5m = 26px) -->
+    <pattern id="bpGrid" width="52" height="52" patternUnits="userSpaceOnUse">
+      <path d="M 26 0 L 26 52 M 0 26 L 52 26" class="grid-minor"/>
+      <path d="M 52 0 L 0 0 0 52" class="grid-major"/>
+    </pattern>
+
+    <!-- Architectural Cover Hatch -->
+    <pattern id="coverHatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="10" stroke="#3a5a85" stroke-width="1.5"/>
+    </pattern>
+
+    <!-- Hazard Hatch -->
+    <pattern id="hazardHatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <line x1="0" y1="0" x2="0" y2="12" stroke="#ff5a7a" stroke-width="1.5" stroke-opacity="0.35"/>
+    </pattern>
+
+    <!-- Arrow Markers -->
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#38e8d4"/>
+    </marker>
+    <marker id="arrowWhite" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 2 L 8 5 L 0 8 z" fill="#e8f1ff"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ffaa33"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas Background & Drafting Grid -->
+  <rect width="2560" height="1440" class="bg"/>
+  <rect x="30" y="30" width="2500" height="1380" fill="url(#bpGrid)"/>
+  <rect x="30" y="30" width="2500" height="1380" class="border-outer"/>
+  <rect x="40" y="40" width="2480" height="1360" class="border-inner"/>
+
+  <!-- Top Sheet Header Bar -->
+  <rect x="40" y="40" width="2480" height="72" fill="#09101a" stroke="#2c4a75" stroke-width="1.5"/>
+  <text x="68" y="72" class="title-h1">YUM YUM'S BAKERY — ACT 1 TOP-DOWN ARENA FLOW BLUEPRINT</text>
+  <text x="68" y="96" class="title-sub">PLAN VIEW (X-Z PLANE @ Y=0.0..4.6m) • 1:1 COORDINATE PARITY WITH BakeryPrologue.ts • SCALE 1m = 48px</text>
+  <text x="2492" y="72" class="label-cyan" text-anchor="end">SHEET A-101 • REV 1.0</text>
+  <text x="2492" y="96" class="label-sm" text-anchor="end">UNITS: METERS (RIGHT-HANDED THREE.JS: -Z NORTH / +X EAST)</text>
+
+  <!-- ===================================================================== -->
+  <!-- BAKERY PLAN GEOMETRY (Origin (0,0) = (835, 590), Scale = 48 px/m)     -->
+  <!-- X: -8..+8 => 451..1219 (16m=768px) | Z: -7..+7 => 254..926 (14m=672px)-->
+  <!-- ===================================================================== -->
+
+  <!-- Exterior Twilight Streetscape Zone (South of Z = +7) -->
+  <rect x="330" y="938" width="1020" height="415" fill="#0b1220" stroke="#1e3252" stroke-dasharray="6 4"/>
+  <text x="348" y="962" class="label-sm">EXTERIOR TWILIGHT STREETSCAPE (Z = +7.0m .. +18.0m) • VIEWABLE THROUGH STOREFRONT GLAZING</text>
+
+  <!-- Sidewalk & Street Break Line -->
+  <line x1="330" y1="1038" x2="1350" y2="1038" stroke="#2c4a75" stroke-width="1.5" stroke-dasharray="14 6"/>
+  <text x="1338" y="1056" class="label-sm" text-anchor="end">SIDEWALK APRON (+7.0..+9.0m)</text>
+
+  <!-- Alien Silhouettes outside window: (-2.4, 7.65) -> (719.8, 957.2), (2.2, 7.65) -> (940.6, 957.2) -->
+  <circle cx="719.8" cy="980" r="14" class="hazard-zone"/>
+  <circle cx="719.8" cy="980" r="6" fill="#ff5a7a"/>
+  <circle cx="940.6" cy="980" r="14" class="hazard-zone"/>
+  <circle cx="940.6" cy="980" r="6" fill="#ff5a7a"/>
+  <line x1="719.8" y1="994" x2="670" y2="1024" class="leader-red"/>
+  <line x1="940.6" y1="994" x2="985" y2="1024" class="leader-red"/>
+  <text x="664" y="1028" class="label-red" text-anchor="end">ALIEN SILHOUETTE (-2.4, +7.65)</text>
+  <text x="991" y="1028" class="label-red">ALIEN SILHOUETTE (+2.2, +7.65)</text>
+
+  <!-- Broken Distance Band to Twilight Buildings -->
+  <path d="M 330 1090 L 815 1090 L 825 1078 L 845 1102 L 855 1090 L 1350 1090" stroke="#3a5a85" stroke-width="1.5" fill="none"/>
+  <text x="835" y="1080" class="label-sm" text-anchor="middle">DISTANCE BREAK — EXTERIOR SKYLINE AT Z = +16.0m .. +18.0m</text>
+
+  <!-- 4 Streetscape Buildings -->
+  <g opacity="0.72">
+    <rect x="385" y="1130" width="150" height="115" fill="#171a33" stroke="#ff5a7a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="460" y="1182" class="label-sm" text-anchor="middle">BLDG (-8, 16)</text>
+    <text x="460" y="1200" class="label-sm" text-anchor="middle">H = 9.0m</text>
+
+    <rect x="630" y="1155" width="150" height="115" fill="#171a33" stroke="#ff5a7a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="705" y="1207" class="label-sm" text-anchor="middle">BLDG (-2, 18)</text>
+    <text x="705" y="1225" class="label-sm" text-anchor="middle">H = 13.0m</text>
+
+    <rect x="885" y="1142" width="150" height="115" fill="#171a33" stroke="#ff5a7a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="960" y="1194" class="label-sm" text-anchor="middle">BLDG (+5, 17)</text>
+    <text x="960" y="1212" class="label-sm" text-anchor="middle">H = 10.0m</text>
+
+    <rect x="1135" y="1130" width="150" height="115" fill="#171a33" stroke="#ff5a7a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="1210" y="1182" class="label-sm" text-anchor="middle">BLDG (+11, 16)</text>
+    <text x="1210" y="1200" class="label-sm" text-anchor="middle">H = 12.0m</text>
+  </g>
+
+  <!-- Main Interior Floor Slab (16m x 14m @ S=48px/m: X=451..1219, Z=254..926) -->
+  <rect x="451" y="254" width="768" height="672" fill="#111d30" stroke="none"/>
+
+  <!-- Polished Marble Reflector Strip: (0, +2.6), 7.2m x 3.2m => X: 662.2..1007.8, Z: 638..791.6 -->
+  <rect x="662.2" y="638" width="345.6" height="153.6" fill="#162844" stroke="#38e8d4" stroke-width="1" stroke-dasharray="4 4" opacity="0.8"/>
+  <text x="835" y="656" class="label-cyan" text-anchor="middle" opacity="0.85">POLISHED FLOOR REFLECTOR STRIP (7.2m × 3.2m)</text>
+
+  <!-- Overhead Abduction Saucer & Tractor Beam Projection (Centered at (0, -0.5) => (835, 566)) -->
+  <circle cx="835" cy="566" r="297.6" fill="url(#hazardHatch)" stroke="#ff5a7a" stroke-width="1.5" stroke-dasharray="10 6" opacity="0.55"/>
+  <circle cx="835" cy="566" r="230.4" fill="none" stroke="#ff5a7a" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.7"/>
+  <circle cx="835" cy="566" r="172.8" fill="#38e8d4" fill-opacity="0.06" stroke="#38e8d4" stroke-width="1.5" stroke-dasharray="6 4"/>
+
+  <!-- Overhead Skylight Cutout Footprint (x: -2.4..+2.4, z: -2..+2 => 719.8..950.2, 494..686) -->
+  <rect x="719.8" y="494" width="230.4" height="192" fill="#38e8d4" fill-opacity="0.08" stroke="#38e8d4" stroke-width="2" stroke-dasharray="8 4"/>
+  <line x1="719.8" y1="494" x2="950.2" y2="686" stroke="#38e8d4" stroke-width="1" stroke-dasharray="3 5" opacity="0.5"/>
+  <line x1="950.2" y1="494" x2="719.8" y2="686" stroke="#38e8d4" stroke-width="1" stroke-dasharray="3 5" opacity="0.5"/>
+
+  <!-- Perimeter Structural Walls -->
+  <rect x="439" y="242" width="792" height="24" class="wall-brick"/>
+  <rect x="439" y="266" width="24" height="648" class="wall"/>
+  <rect x="1207" y="266" width="24" height="648" class="wall"/>
+  <rect x="439" y="914" width="36" height="24" class="wall"/>
+  <rect x="1195" y="914" width="36" height="24" class="wall"/>
+  <rect x="475" y="920" width="720" height="12" fill="#38e8d4" fill-opacity="0.35" stroke="#38e8d4" stroke-width="2"/>
+  <text x="835" y="906" class="label-cyan" text-anchor="middle">STOREFRONT GLAZING (15.0m WIDE × 2.3m HIGH ABOVE 1.3m WAINSCOTING)</text>
+
+  <!-- Chalkboard Menu on West Wall (x = -7.7, z = -1.2 => X=465.4, Z: 455.6..609.2) -->
+  <rect x="464" y="455.6" width="7" height="153.6" fill="#ffaa33"/>
+  <line x1="464" y1="532.4" x2="392" y2="532.4" class="leader-amber"/>
+  <text x="386" y="528" class="label-amber" text-anchor="end">CHALKBOARD MENU</text>
+  <text x="386" y="544" class="label-sm" text-anchor="end">(-7.7, 2.4, -1.2) • 3.2m</text>
+
+  <!-- Brick Hearth Oven: (0, -6.0), 3.2m x 1.7m => X: 758.2..911.8, Z: 261.2..342.8 -->
+  <rect x="758.2" y="261.2" width="153.6" height="81.6" fill="url(#coverHatch)" stroke="#ff5a7a" stroke-width="2.5"/>
+  <rect x="758.2" y="261.2" width="153.6" height="81.6" fill="#ff5a7a" fill-opacity="0.14"/>
+  <rect x="799" y="336" width="72" height="9" fill="#ffaa33" stroke="#ff5a7a" stroke-width="1.5"/>
+  <text x="835" y="298" class="label" text-anchor="middle">BRICK HEARTH OVEN</text>
+  <text x="835" y="316" class="label-sm" text-anchor="middle">3.2m × 1.7m • H=2.6m</text>
+
+  <!-- Stand Mixer Counter: (-5.8, -5.6), 2.2m x 1.2m => X: 503.8..609.4, Z: 292.4..350.0 -->
+  <rect x="503.8" y="292.4" width="105.6" height="57.6" class="cover-wood"/>
+  <rect x="503.8" y="292.4" width="105.6" height="57.6" fill="url(#coverHatch)" opacity="0.6"/>
+  <circle cx="556.6" cy="321.2" r="10" fill="#ff5a7a" stroke="#e8f1ff" stroke-width="1.5"/>
+  <text x="556.6" y="368" class="label" text-anchor="middle">STAND MIXER COUNTER</text>
+  <text x="556.6" y="384" class="label-sm" text-anchor="middle">(-5.8, -5.6) • 2.2×1.2m</text>
+
+  <!-- Recipe Book Counter: (+4.5, -5.6), 2.0m x 1.2m => X: 1003..1099, Z: 292.4..350.0 -->
+  <rect x="1003" y="292.4" width="96" height="57.6" class="cover-wood"/>
+  <rect x="1003" y="292.4" width="96" height="57.6" fill="url(#coverHatch)" opacity="0.6"/>
+  <rect x="1040" y="307" width="22" height="28" fill="#ffaa33" stroke="#e8f1ff" stroke-width="1.5"/>
+  <text x="1051" y="368" class="label" text-anchor="middle">RECIPE BOOK COUNTER</text>
+  <text x="1051" y="384" class="label-sm" text-anchor="middle">(+4.5, -5.6) • 2.0×1.2m</text>
+
+  <!-- Central Butcher-Block Prep Island: (0, -0.5), 6.5m x 2.0m => X: 679..991, Z: 518..614 -->
+  <rect x="679" y="518" width="312" height="96" class="cover-wood"/>
+  <rect x="686.2" y="522.8" width="297.6" height="86.4" fill="url(#coverHatch)" stroke="#8aa8cf" stroke-width="1" stroke-dasharray="4 3"/>
+  <!-- Station 1: Cookie Tray (-2.1, -0.5) => (734.2, 566) -->
+  <rect x="712.6" y="550" width="43.2" height="32" fill="#203857" stroke="#ffaa33" stroke-width="1.8"/>
+  <text x="734.2" y="542" class="label-amber" text-anchor="middle">1. COOKIES</text>
+  <!-- Station 2: Velvet Cake (0, -0.5) => (835, 566) -->
+  <circle cx="835" cy="566" r="20" fill="#5e243a" stroke="#ffaa33" stroke-width="2"/>
+  <circle cx="835" cy="566" r="12" fill="#ff5a7a" stroke="#e8f1ff" stroke-width="1.2"/>
+  <text x="835" y="539" class="label-amber" text-anchor="middle">2. CAKE</text>
+  <!-- Station 3: Crème Brûlée (+2.1, -0.5) => (935.8, 566) -->
+  <circle cx="919" cy="566" r="8" fill="#ffaa33" fill-opacity="0.35" stroke="#ffaa33" stroke-width="1.5"/>
+  <circle cx="939" cy="576" r="8" fill="#ffaa33" fill-opacity="0.35" stroke="#ffaa33" stroke-width="1.5"/>
+  <circle cx="958" cy="566" r="8" fill="#ffaa33" fill-opacity="0.35" stroke="#ffaa33" stroke-width="1.5"/>
+  <text x="938" y="542" class="label-amber" text-anchor="middle">3. BRÛLÉE</text>
+
+  <text x="835" y="632" class="label" text-anchor="middle">BUTCHER-BLOCK PREP ISLAND • 6.5m × 2.0m (H=1.06m)</text>
+
+  <!-- Pastry Display Counter: (-4.2, +3.6), 4.2m x 1.2m => X: 532.6..734.2, Z: 734..791.6 -->
+  <rect x="532.6" y="734" width="201.6" height="57.6" class="cover"/>
+  <rect x="535" y="737.6" width="196.8" height="50.4" fill="#38e8d4" fill-opacity="0.16" stroke="#38e8d4" stroke-width="1.5"/>
+  <text x="633.4" y="767" class="label" text-anchor="middle">PASTRY DISPLAY (4.2m × 1.2m)</text>
+
+  <!-- Hanging Pendant Lamps (3x) -->
+  <circle cx="667" cy="532.4" r="7" fill="none" stroke="#ffaa33" stroke-width="1.5" stroke-dasharray="2 2"/>
+  <circle cx="1003" cy="532.4" r="7" fill="none" stroke="#ffaa33" stroke-width="1.5" stroke-dasharray="2 2"/>
+  <circle cx="835" cy="743.6" r="7" fill="none" stroke="#ffaa33" stroke-width="1.5" stroke-dasharray="2 2"/>
+
+  <!-- Player Spawn Marker: (0, +4.2) => (835, 791.6) -->
+  <circle cx="835" cy="791.6" r="16" fill="#38e8d4" fill-opacity="0.2" stroke="#38e8d4" stroke-width="2.5"/>
+  <polygon points="835,768 825,790 845,790" fill="#38e8d4"/>
+  <text x="835" y="826" class="label-cyan" text-anchor="middle">PLAYER SPAWN (0.0, 0.2, +4.2)</text>
+  <text x="835" y="842" class="label-sm" text-anchor="middle">YAW = 0° (FACING NORTH -Z)</text>
+
+  <!-- ARENA FLOW LANES & DESTINY SIGHTLINE VECTORS -->
+  <path d="M 820 770 C 770 720, 734 655, 734 602" class="flow-lane" marker-end="url(#arrowCyan)"/>
+  <path d="M 705 552 C 645 495, 645 375, 775 352" class="flow-lane" marker-end="url(#arrowCyan)"/>
+  <path d="M 855 354 C 878 422, 855 478, 840 516" class="flow-lane" marker-end="url(#arrowCyan)"/>
+  <path d="M 872 791 L 1105 791 L 1105 430 L 960 430" class="flow-lane" marker-end="url(#arrowCyan)"/>
+  <path d="M 798 791 L 762 791 L 762 672 L 505 672 L 505 426 L 650 426" class="flow-lane" marker-end="url(#arrowCyan)"/>
+
+  <!-- Key Sightline Vectors -->
+  <line x1="835" y1="766" x2="835" y2="352" class="sightline" marker-end="url(#arrowCyan)"/>
+  <rect x="841" y="438" width="144" height="22" fill="#0d1522" fill-opacity="0.9" stroke="#38e8d4" stroke-width="1"/>
+  <text x="913" y="453" class="label-cyan" text-anchor="middle">9.34m AXIS SIGHTLINE</text>
+  <line x1="835" y1="810" x2="835" y2="1055" class="sightline" marker-end="url(#arrowCyan)"/>
+
+  <!-- Callouts for Skylight & Abduction Saucer (Fit cleanly in X: 1245..1535) -->
+  <line x1="950.2" y1="494" x2="1248" y2="465" class="leader"/>
+  <text x="1254" y="456" class="label-cyan">SKYLIGHT CUTOUT (4.8×4.0m)</text>
+  <text x="1254" y="473" class="label-sm">X:-2.4..+2.4 • Z:-2..+2 • Y=4.6m</text>
+
+  <line x1="1132.6" y1="566" x2="1248" y2="566" class="leader-red"/>
+  <text x="1254" y="558" class="label-red">SAUCER ENVELOPE (Ø 12.4m)</text>
+  <text x="1254" y="575" class="label-sm">Y=9.5m → 5.6m • BEAM Ø 7.2m</text>
+
+  <!-- POI MARKERS (POI-01 .. POI-05) -->
+  <line x1="852" y1="791.6" x2="995" y2="838" class="leader-amber"/>
+  <rect x="995" y="825" width="66" height="26" rx="4" class="poi-badge"/>
+  <text x="1028" y="838" class="poi-text">POI-01</text>
+
+  <line x1="679" y1="566" x2="595" y2="566" class="leader-amber"/>
+  <rect x="529" y="553" width="66" height="26" rx="4" class="poi-badge"/>
+  <text x="562" y="566" class="poi-text">POI-02</text>
+
+  <line x1="758.2" y1="302" x2="685" y2="302" class="leader-amber"/>
+  <rect x="619" y="289" width="66" height="26" rx="4" class="poi-badge"/>
+  <text x="652" y="302" class="poi-text">POI-03</text>
+
+  <line x1="532.6" y1="762.8" x2="395" y2="762.8" class="leader-amber"/>
+  <rect x="329" y="750" width="66" height="26" rx="4" class="poi-badge"/>
+  <text x="362" y="763" class="poi-text">POI-04</text>
+
+  <line x1="930" y1="510" x2="1254" y2="395" class="leader-amber"/>
+  <rect x="1254" y="382" width="66" height="26" rx="4" class="poi-badge"/>
+  <text x="1287" y="395" class="poi-text">POI-05</text>
+
+  <!-- ARCHITECTURAL DIMENSION CHAINS -->
+  <!-- Top Overall Width: 16.0m (x: 451..1219) -->
+  <line x1="451" y1="242" x2="451" y2="155" class="dim-line"/>
+  <line x1="1219" y1="242" x2="1219" y2="155" class="dim-line"/>
+  <line x1="451" y1="168" x2="1219" y2="168" class="dim-line" marker-start="url(#arrowWhite)" marker-end="url(#arrowWhite)"/>
+  <rect x="750" y="155" width="170" height="24" fill="#0d1522"/>
+  <text x="835" y="172" class="label-dim" text-anchor="middle">16.00 m (X: -8..+8)</text>
+
+  <!-- Sub-widths -->
+  <line x1="679" y1="242" x2="679" y2="194" class="dim-line" opacity="0.6"/>
+  <line x1="991" y1="242" x2="991" y2="194" class="dim-line" opacity="0.6"/>
+  <line x1="451" y1="206" x2="679" y2="206" class="dim-line" marker-start="url(#arrowWhite)" marker-end="url(#arrowWhite)"/>
+  <text x="565" y="198" class="label-sm" text-anchor="middle">4.75m WEST AISLE</text>
+  <line x1="679" y1="206" x2="991" y2="206" class="dim-line" marker-start="url(#arrowWhite)" marker-end="url(#arrowWhite)"/>
+  <text x="835" y="198" class="label-sm" text-anchor="middle">6.50m PREP ISLAND</text>
+  <line x1="991" y1="206" x2="1219" y2="206" class="dim-line" marker-start="url(#arrowWhite)" marker-end="url(#arrowWhite)"/>
+  <text x="1105" y="198" class="label-sm" text-anchor="middle">4.75m EAST AISLE</text>
+
+  <!-- Left Overall Depth: 14.0m (shifted far left so Chalkboard callout at x=386 is 100% clear) -->
+  <line x1="439" y1="254" x2="130" y2="254" class="dim-line"/>
+  <line x1="439" y1="926" x2="130" y2="926" class="dim-line"/>
+  <line x1="145" y1="254" x2="145" y2="926" class="dim-line" marker-start="url(#arrowWhite)" marker-end="url(#arrowWhite)"/>
+  <text x="130" y="590" class="label-dim" text-anchor="middle" transform="rotate(-90 130 590)">14.00 m INTERIOR DEPTH (Z: -7.0 .. +7.0)</text>
+
+  <line x1="439" y1="518" x2="185" y2="518" class="dim-line" opacity="0.5"/>
+  <line x1="439" y1="614" x2="185" y2="614" class="dim-line" opacity="0.5"/>
+  <line x1="200" y1="254" x2="200" y2="518" class="dim-line" marker-start="url(#arrowWhite)" marker-end="url(#arrowWhite)"/>
+  <text x="188" y="386" class="label-sm" text-anchor="middle" transform="rotate(-90 188 386)">5.50m NORTH</text>
+  <line x1="200" y1="518" x2="200" y2="614" class="dim-line" marker-start="url(#arrowWhite)" marker-end="url(#arrowWhite)"/>
+  <text x="188" y="566" class="label-sm" text-anchor="middle" transform="rotate(-90 188 566)">2.0m</text>
+  <line x1="200" y1="614" x2="200" y2="926" class="dim-line" marker-start="url(#arrowWhite)" marker-end="url(#arrowWhite)"/>
+  <text x="188" y="770" class="label-sm" text-anchor="middle" transform="rotate(-90 188 770)">6.50m SOUTH</text>
+
+  <!-- ===================================================================== -->
+  <!-- RIGHT SIDEBAR: COMPASS, SCALE BAR, POI DIRECTORY, LEGEND & NOTES      -->
+  <!-- ===================================================================== -->
+  <rect x="1555" y="135" width="935" height="1235" class="panel-bg"/>
+
+  <!-- Section 1: Axis Compass & Metric Scale Bar -->
+  <rect x="1575" y="155" width="895" height="175" fill="#0d1727" stroke="#2c4a75" stroke-width="1"/>
+  <text x="1595" y="183" class="sec-hdr">ORIENTATION COMPASS &amp; DRAFTING SCALE</text>
+
+  <!-- Compass Rose -->
+  <g transform="translate(1685, 252)">
+    <circle cx="0" cy="0" r="46" fill="none" stroke="#2c4a75" stroke-width="1.5"/>
+    <line x1="0" y1="32" x2="0" y2="-38" stroke="#38e8d4" stroke-width="2.5" marker-end="url(#arrowCyan)"/>
+    <line x1="-32" y1="0" x2="38" y2="0" stroke="#e8f1ff" stroke-width="2" marker-end="url(#arrowWhite)"/>
+    <text x="0" y="-44" class="label-cyan" text-anchor="middle">-Z NORTH (FORWARD)</text>
+    <text x="0" y="59" class="label-sm" text-anchor="middle">+Z SOUTH</text>
+    <text x="46" y="4" class="label-dim">+X EAST</text>
+    <text x="-44" y="4" class="label-sm" text-anchor="end">-X WEST</text>
+  </g>
+
+  <!-- Exact Scale Bar (1m = 48px => 5m = 240px, 8m = 384px) -->
+  <g transform="translate(1940, 232)">
+    <text x="0" y="-12" class="label">GRAPHIC SCALE BAR (1m = 48px • 1:1 METRIC)</text>
+    <rect x="0" y="0" width="48" height="14" fill="#e8f1ff"/>
+    <rect x="48" y="0" width="48" height="14" fill="#162844" stroke="#e8f1ff" stroke-width="1"/>
+    <rect x="96" y="0" width="48" height="14" fill="#e8f1ff"/>
+    <rect x="144" y="0" width="48" height="14" fill="#162844" stroke="#e8f1ff" stroke-width="1"/>
+    <rect x="192" y="0" width="48" height="14" fill="#e8f1ff"/>
+    <rect x="240" y="0" width="144" height="14" fill="#38e8d4" fill-opacity="0.3" stroke="#38e8d4" stroke-width="1"/>
+    <text x="0" y="34" class="label-sm" text-anchor="middle">0m</text>
+    <text x="48" y="34" class="label-sm" text-anchor="middle">1m</text>
+    <text x="96" y="34" class="label-sm" text-anchor="middle">2m</text>
+    <text x="144" y="34" class="label-sm" text-anchor="middle">3m</text>
+    <text x="192" y="34" class="label-sm" text-anchor="middle">4m</text>
+    <text x="240" y="34" class="label-sm" text-anchor="middle">5m</text>
+    <text x="384" y="34" class="label-cyan" text-anchor="middle">8m</text>
+    <text x="0" y="64" class="label-sm">BAKERY AREA: 16.0m × 14.0m = 224.0 m² • CLEAR HEIGHT: 4.60m</text>
+  </g>
+
+  <!-- Section 2: POI-01 .. POI-05 Directory -->
+  <rect x="1575" y="350" width="895" height="335" fill="#0d1727" stroke="#2c4a75" stroke-width="1"/>
+  <text x="1595" y="380" class="sec-hdr">CANONICAL POINT-OF-INTEREST DIRECTORY (POI-01 .. POI-05)</text>
+  <line x1="1595" y1="392" x2="2450" y2="392" stroke="#2c4a75" stroke-width="1"/>
+
+  <g transform="translate(1595, 412)">
+    <rect x="0" y="0" width="66" height="26" rx="4" class="poi-badge"/><text x="33" y="13" class="poi-text">POI-01</text>
+    <text x="84" y="12" class="label">Player Spawn Overview</text>
+    <text x="84" y="29" class="label-sm">[0.0, 0.2, +4.2]m • Eye Y=1.82m • Faces North (-Z) toward Prep Island &amp; Oven (9.34m axis)</text>
+
+    <rect x="0" y="54" width="66" height="26" rx="4" class="poi-badge"/><text x="33" y="67" class="poi-text">POI-02</text>
+    <text x="84" y="66" class="label">Butcher-Block Prep Island &amp; 3 Baking Stations</text>
+    <text x="84" y="83" class="label-sm">Cookies [-2.1, -0.5] • Velvet Cake [0, -0.5] • Brûlée [+2.1, -0.5] • Mixer [-5.8, -5.6] • Book [+4.5, -5.6]</text>
+
+    <rect x="0" y="108" width="66" height="26" rx="4" class="poi-badge"/><text x="33" y="121" class="poi-text">POI-03</text>
+    <text x="84" y="120" class="label">Brick Hearth Oven &amp; North Service Lane</text>
+    <text x="84" y="137" class="label-sm">[0.0, 1.3, -6.0]m • 3.2×2.6×1.7m hearth • Batch 1/3 oven mouth interactable at [0, 1.25, -4.8]</text>
+
+    <rect x="0" y="162" width="66" height="26" rx="4" class="poi-badge"/><text x="33" y="175" class="poi-text">POI-04</text>
+    <text x="84" y="174" class="label">Pastry Display Case &amp; Storefront Window</text>
+    <text x="84" y="191" class="label-sm">[-4.2, 1.06, +3.6]m • Croissant/Donut/Macaron case • 15.0m storefront glass + Alien Silhouettes</text>
+
+    <rect x="0" y="216" width="66" height="26" rx="4" class="poi-badge"/><text x="33" y="229" class="poi-text">POI-05</text>
+    <text x="84" y="228" class="label">Ceiling Skylight &amp; Abduction Tractor Shaft</text>
+    <text x="84" y="245" class="label-sm">[0.0, 4.6, 0.0]m • 4.8×4.0m roof aperture • Saucer descends Y=9.5m → 5.6m over island</text>
+  </g>
+
+  <!-- Section 3: Blueprint Legend -->
+  <rect x="1575" y="705" width="895" height="285" fill="#0d1727" stroke="#2c4a75" stroke-width="1"/>
+  <text x="1595" y="735" class="sec-hdr">ARCHITECTURAL LEGEND &amp; COLOR CODING</text>
+  <line x1="1595" y1="747" x2="2450" y2="747" stroke="#2c4a75" stroke-width="1"/>
+
+  <g transform="translate(1595, 768)">
+    <!-- Col 1 -->
+    <rect x="0" y="0" width="38" height="18" class="wall"/>
+    <text x="52" y="14" class="label">Structural Perimeter Wall (0.5m thick, H=4.6m)</text>
+
+    <rect x="0" y="34" width="38" height="18" class="cover-wood"/>
+    <rect x="0" y="34" width="38" height="18" fill="url(#coverHatch)" opacity="0.6"/>
+    <text x="52" y="48" class="label">Solid Waist-High Cover / Prep Counter (H=1.0–1.06m)</text>
+
+    <rect x="0" y="68" width="38" height="18" fill="#38e8d4" fill-opacity="0.25" stroke="#38e8d4" stroke-width="2"/>
+    <text x="52" y="82" class="label-cyan">Glazing / Skylight Aperture (4.8m×4.0m) / Reflector</text>
+
+    <line x1="0" y1="111" x2="38" y2="111" class="flow-lane" marker-end="url(#arrowCyan)"/>
+    <text x="52" y="116" class="label-cyan">Primary Baking Loop &amp; Perimeter Flank Lanes</text>
+
+    <line x1="0" y1="145" x2="38" y2="145" class="sightline" marker-end="url(#arrowCyan)"/>
+    <text x="52" y="150" class="label-cyan">Unobstructed Sightline Vector (9.34m Central Axis)</text>
+
+    <!-- Col 2 -->
+    <rect x="460" y="0" width="54" height="22" rx="4" class="poi-badge"/><text x="487" y="11" class="poi-text">POI-##</text>
+    <text x="528" y="15" class="label-amber">Canonical POI / Interactive Station Marker</text>
+
+    <rect x="460" y="34" width="38" height="18" class="hazard-zone"/>
+    <text x="528" y="48" class="label-red">Abduction Tractor Beam / Alien Hazard Projection</text>
+
+    <circle cx="479" cy="77" r="10" fill="#38e8d4" fill-opacity="0.2" stroke="#38e8d4" stroke-width="2"/>
+    <polygon points="479,66 473,77 485,77" fill="#38e8d4"/>
+    <text x="528" y="82" class="label-cyan">Player Spawn &amp; Initial Facing Vector (Yaw=0°)</text>
+
+    <line x1="460" y1="111" x2="498" y2="111" class="dim-line" marker-start="url(#arrowWhite)" marker-end="url(#arrowWhite)"/>
+    <text x="528" y="116" class="label-dim">Exact Dimension Callout (Meters, 1:1 Code Parity)</text>
+
+    <circle cx="479" cy="145" r="7" fill="none" stroke="#ffaa33" stroke-width="1.5" stroke-dasharray="2 2"/>
+    <text x="528" y="150" class="label-amber">Overhead Pendant Lamp Pool (Y=3.80m)</text>
+  </g>
+
+  <!-- Section 4: Spatial & Gameplay Notes -->
+  <rect x="1575" y="1010" width="895" height="225" fill="#0d1727" stroke="#2c4a75" stroke-width="1"/>
+  <text x="1595" y="1040" class="sec-hdr">ARENA FLOW &amp; ENCOUNTER DESIGN NOTES</text>
+  <line x1="1595" y1="1052" x2="2450" y2="1052" stroke="#2c4a75" stroke-width="1"/>
+  <text x="1595" y="1080" class="label-sm">• PROLOGUE PACING: 3-stage interactive baking loop teaches movement, [E] interact, Frosting Bag &amp; Torch.</text>
+  <text x="1595" y="1106" class="label-sm">• CIRCULATION: 4.75m east/west aisles and 3.65m north oven gap ensure zero bottlenecking around the island.</text>
+  <text x="1595" y="1132" class="label-sm">• DESTINY MOVEMENT LOCK: Double-jump/glide disabled (isInBakery = true); sprint 10.6 m/s &amp; slide 15.8 m/s active.</text>
+  <text x="1595" y="1158" class="label-sm">• ABDUCTION FINALE: Saucer hovers above skylight [0, -0.5]; Mixer [-5.8, -5.6] &amp; Recipe Book [+4.5, -5.6] levitate.</text>
+  <text x="1595" y="1184" class="label-sm">• PROPS &amp; REFLECTIONS: Hanging Copper Pan Rack at Y=3.45m frames overhead view; Floor Reflector spans 7.2×3.2m.</text>
+  <text x="1595" y="1210" class="label-sm">• COLLIDERS: Rapier3D static boxes wrap floor, 4 walls, island, pastry base, oven, and side counters.</text>
+
+  <!-- Title Block Footer -->
+  <rect x="1575" y="1255" width="895" height="95" fill="#09101a" stroke="#38e8d4" stroke-width="1.5"/>
+  <text x="1595" y="1286" class="label-cyan">PROJECT: YUM YUM'S BAKERY — MASTER GAME BIBLE</text>
+  <text x="1595" y="1310" class="label">DRAWING: ACT 1 BAKERY TOP-DOWN ARENA FLOW (2560 × 1440 px)</text>
+  <text x="1595" y="1332" class="label-sm">SOURCE: src/game/BakeryPrologue.ts • src/game/Game.ts</text>
+  <text x="2450" y="1286" class="label-amber" text-anchor="end">SCALE: 1m = 48px</text>
+  <text x="2450" y="1310" class="label-dim" text-anchor="end">POIs: POI-01 .. POI-05</text>
+  <text x="2450" y="1332" class="label-sm" text-anchor="end">MILESTONE M3 • SHEET 1 OF 4</text>
+</svg>

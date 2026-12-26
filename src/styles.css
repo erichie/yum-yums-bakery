@@ -589,6 +589,37 @@ body,
   transition: width 0.12s ease-out;
 }
 
+/* Desktop-Only Gray-Box Wing Switcher Pill (Top-Right below Recipe Book; never overlaps Boss Bar!) */
+.graybox-wing-pill {
+  position: fixed;
+  top: 66px;
+  right: 22px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: rgba(11, 10, 24, 0.86);
+  color: var(--cyan);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 22;
+}
+
+.graybox-wing-pill.visible {
+  display: inline-flex;
+}
+
+.graybox-wing-pill:hover {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
 /* Spider-Verse Comic Onomatopoeia Popups */
 .comic-pop {
   position: fixed;
@@ -835,7 +866,7 @@ body,
 
 #hud-root.touch-layout .hud-bottom-left {
   bottom: auto;
-  top: 74px;
+  top: 86px;
   left: 10px;
   gap: 4px;
 }
@@ -923,6 +954,10 @@ body,
 }
 
 #hud-root.touch-layout #interact-prompt {
+  display: none !important;
+}
+
+#hud-root.touch-layout .graybox-wing-pill {
   display: none !important;
 }
 

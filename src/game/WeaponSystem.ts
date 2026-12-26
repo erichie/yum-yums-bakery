@@ -360,6 +360,10 @@ export class WeaponSystem {
     this.rigs.set(id, rig);
   }
 
+  public setViewmodelVisible(visible: boolean): void {
+    this.root.visible = visible;
+  }
+
   public clearAllUnlocked(): void {
     this.unlocked.clear();
     this.currentId = null;

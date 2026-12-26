@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { RECIPE_PAGES } from './NarrativeData';
 import { WeaponId, WeaponSpec } from './WeaponSystem';
 import { WorldBubbleAnchor } from './AlienShipBuilder';
+import { GrayboxWing } from './GrayboxWorld';
 
 export type ChapterId = 'bakery' | 'detention' | 'messhall' | 'hydroponics' | 'bridge';
 
 export interface HudCallbacks {
   onStartChapter: (chapter: ChapterId) => void;
+  onStartGraybox: (wing?: GrayboxWing) => void;
+  onSwitchGrayboxWing: () => void;
   onResume: () => void;
   onRespawn: () => void;
   onCloseRecipeBook: () => void;
@@ -52,6 +55,7 @@ export class HUD {
   private bossBar!: HTMLDivElement;
   private bossFill!: HTMLDivElement;
   private bossPhaseText!: HTMLSpanElement;
+  private grayboxWingPill!: HTMLButtonElement;
 
   private waypointEl!: HTMLDivElement;
   private waypointLabelEl!: HTMLDivElement;
@@ -126,6 +130,10 @@ export class HUD {
         <div class="boss-track"><div class="boss-fill" id="boss-fill" style="width:100%"></div></div>
       </div>
 
+      <button type="button" id="graybox-wing-pill" class="graybox-wing-pill">
+        GRAY-BOX: BAKERY <span class="kbd">G</span>
+      </button>
+
       <div id="interact-prompt">
         <span class="kbd">E</span> <span id="interact-text">Interact</span>
       </div>
@@ -174,6 +182,7 @@ export class HUD {
         </p>
         <div class="menu-actions">
           <button class="comic-btn" id="btn-play-campaign">PLAY FULL CAMPAIGN</button>
+          <button class="comic-btn secondary" id="btn-play-graybox">GRAY-BOX BLOCKOUT</button>
           <button class="comic-btn secondary" id="btn-toggle-touch-title">
             MOBILE TOUCH: ${initialTouchMode ? 'ON' : 'OFF'}
           </button>
@@ -306,6 +315,7 @@ export class HUD {
     this.bossBar = this.root.querySelector('#boss-bar')!;
     this.bossFill = this.root.querySelector('#boss-fill')!;
     this.bossPhaseText = this.root.querySelector('#boss-phase-text')!;
+    this.grayboxWingPill = this.root.querySelector('#graybox-wing-pill')!;
 
     this.waypointEl = this.root.querySelector('#waypoint-marker')!;
     this.waypointLabelEl = this.root.querySelector('#waypoint-label')!;
@@ -315,6 +325,14 @@ export class HUD {
     // Event bindings
     this.root.querySelector('#btn-play-campaign')!.addEventListener('click', () => {
       this.callbacks.onStartChapter('bakery');
+    });
+
+    this.root.querySelector('#btn-play-graybox')!.addEventListener('click', () => {
+      this.callbacks.onStartGraybox('bakery');
+    });
+
+    this.grayboxWingPill.addEventListener('click', () => {
+      this.callbacks.onSwitchGrayboxWing();
     });
 
     this.root.querySelectorAll('.chapter-card').forEach((card) => {
@@ -368,7 +386,18 @@ export class HUD {
     this.root.classList.toggle('touch-layout', enabled);
   }
 
+  public setGrayboxMode(active: boolean, wing: GrayboxWing = 'bakery'): void {
+    this.grayboxWingPill.classList.toggle('visible', active);
+    if (active) {
+      this.grayboxWingPill.innerHTML =
+        wing === 'bakery'
+          ? `GRAY-BOX: BAKERY <span class="kbd">G</span>`
+          : `GRAY-BOX: M.V. EPICUREAN <span class="kbd">G</span>`;
+    }
+  }
+
   public showTitle(): void {
+    this.setGrayboxMode(false);
     this.titleOverlay.classList.remove('hidden');
     this.pauseOverlay.classList.add('hidden');
     this.gameOverOverlay.classList.add('hidden');
@@ -389,10 +418,12 @@ export class HUD {
   }
 
   public showGameOver(): void {
+    this.setGrayboxMode(false);
     this.gameOverOverlay.classList.remove('hidden');
   }
 
   public showVictory(pagesCount: number, kills: number): void {
+    this.setGrayboxMode(false);
     this.root.querySelector('#victory-summary')!.textContent = `You defeated Grand Overlord Gordon-X9, neutralized ${kills} confused alien crewmen, recovered ${pagesCount}/7 Recipe Book pages, and dropped your bakery shuttle straight back onto Main Street!`;
     this.victoryOverlay.classList.remove('hidden');
   }
