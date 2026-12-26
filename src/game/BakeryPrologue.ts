@@ -203,16 +203,23 @@ export class BakeryPrologue {
     addBox(0, 2.3, -7, 16, 4.6, 0.5, brickMat, true);
     addBox(-8, 2.3, 0, 0.5, 4.6, 14, wallMat, true);
     addBox(8, 2.3, 0, 0.5, 4.6, 14, wallMat, true);
-    // Front wall lower wainscoting + glass storefront
-    addBox(0, 0.65, 7, 16, 1.3, 0.5, wallMat, true);
-    addBox(0, 4.0, 7, 16, 1.2, 0.5, wallMat, true);
+    // Front wall lower dark wood wainscoting + tall mullioned storefront windows (concept-matched!)
+    addBox(0, 0.55, 7, 16, 1.1, 0.5, wallMat, true);
+    addBox(0, 4.15, 7, 16, 0.9, 0.5, brickMat, true);
+    const mullionMat = createStylizedMaterial({ color: 0x1e222a, roughness: 0.48, metalness: 0.55, rimColor: 0x6ea8d6, rimStrength: 0.28 });
+    for (const mx of [-7.2, -3.6, 0, 3.6, 7.2]) {
+      addBox(mx, 2.4, 6.95, 0.14, 2.7, 0.22, mullionMat, false);
+    }
+    addBox(0, 1.12, 6.95, 15.2, 0.12, 0.24, mullionMat, false);
+    addBox(0, 3.68, 6.95, 15.2, 0.12, 0.24, mullionMat, false);
     const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x99d6ff,
+      color: 0x5c8ab5,
       transparent: true,
-      opacity: 0.24,
-      roughness: 0.1,
+      opacity: 0.22,
+      roughness: 0.08,
+      metalness: 0.12,
     });
-    addBox(0, 2.4, 7, 15, 2.3, 0.12, glassMat, true);
+    addBox(0, 2.4, 7, 15, 2.55, 0.1, glassMat, true);
 
     // Ceiling with skylight cutout framing
     addBox(-5.2, 4.6, 0, 5.6, 0.4, 14, ceilingMat, true);
@@ -220,30 +227,134 @@ export class BakeryPrologue {
     addBox(0, 4.6, -4.5, 4.8, 0.4, 5, ceilingMat, true);
     addBox(0, 4.6, 4.5, 4.8, 0.4, 5, ceilingMat, true);
 
-    // Warm Wooden Prep Counters (Procedural wood grain Normal + Roughness Map!)
+    // Warm Wooden Prep Counters & Dark Walnut Paneled Cabinetry (concept-matched!)
     const woodPbr = ProceduralPBR.woodCounter(3, 1);
     const woodMat = createStylizedMaterial({
       map: woodPbr.map,
       normalMap: woodPbr.normalMap,
-      normalScale: 0.95,
+      normalScale: 1.05,
       roughnessMap: woodPbr.roughnessMap,
       rimColor: 0xffcf77,
+      rimStrength: 0.2,
     });
     const baseCabinetMat = createStylizedMaterial({
-      color: 0x4b747a,
-      roughness: 0.5,
+      color: 0x462b1c,
+      roughness: 0.54,
+      metalness: 0.08,
+      rimColor: 0xffc072,
+      rimStrength: 0.18,
+    });
+    const cabinetTrimMat = createStylizedMaterial({
+      color: 0x331d12,
+      roughness: 0.62,
+      rimColor: 0xffb35c,
+      rimStrength: 0.15,
+    });
+    const brassMat = createStylizedMaterial({
+      color: 0xc9963a,
+      roughness: 0.28,
+      metalness: 0.78,
       rimColor: 0xffe4a8,
     });
+    const steelMat = createStylizedMaterial({
+      color: 0xc2cbd6,
+      roughness: 0.24,
+      metalness: 0.82,
+      rimColor: 0xe6f2ff,
+    });
 
-    // Center Butcher-Block Prep Island (Cookies & Cake & Brûlée stations!)
+    // Center Butcher-Block Prep Island with Paneled Walnut Drawers & Brass Pulls!
     addBox(0, 0.48, -0.5, 6.2, 0.96, 1.8, baseCabinetMat, true);
     addBox(0, 1.0, -0.5, 6.5, 0.12, 2.0, woodMat, true, true);
+    for (const faceZ of [0.41, -1.41]) {
+      for (const dx of [-2.2, -0.74, 0.74, 2.2]) {
+        // Recessed cabinet door panel + upper drawer + brass handle
+        addBox(dx, 0.36, faceZ, 1.24, 0.56, 0.04, cabinetTrimMat, false);
+        addBox(dx, 0.78, faceZ, 1.24, 0.18, 0.04, cabinetTrimMat, false);
+        addBox(dx, 0.78, faceZ + (faceZ > 0 ? 0.035 : -0.035), 0.26, 0.035, 0.035, brassMat, false);
+        addBox(dx, 0.42, faceZ + (faceZ > 0 ? 0.035 : -0.035), 0.04, 0.18, 0.035, brassMat, false);
+      }
+    }
+
+    // Island Tabletop Bakery Props (Stainless Mixing Bowls + Whisks + Wooden Rolling Pin + Flour Patches!)
+    const flourPatchMat = new THREE.MeshStandardMaterial({
+      color: 0xf4eee2,
+      roughness: 0.96,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+    });
+    for (const [fx, fz, fr] of [[-1.15, -0.35, 0.55], [0.95, -0.6, 0.42], [-2.55, -0.8, 0.36]]) {
+      const fp = new THREE.Mesh(new THREE.CircleGeometry(fr, 16), flourPatchMat);
+      fp.rotation.x = -Math.PI / 2;
+      fp.position.set(fx, 1.066, fz);
+      this.group.add(fp);
+    }
+    for (const [bx, bz, sc] of [[-1.05, -0.72, 1.0], [1.02, -0.25, 0.88]]) {
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.24 * sc, 16, 12, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58), steelMat);
+      bowl.position.set(bx, 1.2 * sc, bz);
+      addInkOutline(bowl, 1.04);
+      const batter = new THREE.Mesh(new THREE.CircleGeometry(0.2 * sc, 14), createStylizedMaterial({ color: 0xf5dfb3, roughness: 0.38 }));
+      batter.rotation.x = -Math.PI / 2;
+      batter.position.set(bx, 1.17 * sc, bz);
+      const whiskHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 0.32, 8), steelMat);
+      whiskHandle.position.set(bx + 0.1, 1.3 * sc, bz);
+      whiskHandle.rotation.z = -0.62;
+      this.group.add(bowl, batter, whiskHandle);
+    }
+    const islandPin = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.42, 12), woodMat);
+    islandPin.rotation.z = Math.PI / 2;
+    islandPin.rotation.y = 0.25;
+    islandPin.position.set(-1.32, 1.1, 0.05);
+    addInkOutline(islandPin, 1.05);
+    this.group.add(islandPin);
+
+    // Window Café Counter Bar & Wooden Barstools along Storefront Window (Z = +6.15, concept-matched!)
+    addBox(3.4, 1.05, 6.2, 6.2, 0.1, 0.72, woodMat, true, true);
+    for (const sx of [1.4, 3.4, 5.4]) {
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.07, 14), woodMat);
+      seat.position.set(sx, 0.72, 5.45);
+      addInkOutline(seat, 1.04);
+      this.group.add(seat);
+      for (const [lx, lz] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.018, 0.72, 8), cabinetTrimMat);
+        leg.position.set(sx + lx, 0.36, 5.45 + lz);
+        this.group.add(leg);
+      }
+    }
+
+    // Back Brick Wall Shelves Stocked with Flour Jars + Commercial Stainless Speed Rack!
+    for (const sx of [-4.5, 4.4]) {
+      for (const sy of [2.15, 2.95]) {
+        addBox(sx, sy, -6.52, 2.8, 0.08, 0.46, woodMat, false, true);
+        for (let j = -1; j <= 1; j++) {
+          const jar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.11, 0.26, 10),
+            createStylizedMaterial({ color: j === 0 ? 0xf2e4c9 : 0xd6b086, roughness: 0.3, rimColor: 0xffe0a3 })
+          );
+          jar.position.set(sx + j * 0.72, sy + 0.17, -6.5);
+          addInkOutline(jar, 1.04);
+          const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.04, 10), brassMat);
+          lid.position.y = 0.14;
+          jar.add(lid);
+          this.group.add(jar);
+        }
+      }
+    }
+    // Tall Sheet-Pan Speed Rack left of Brick Hearth Oven (x = -2.65, z = -6.1)
+    for (const [px, pz] of [[-3.1, -6.4], [-2.2, -6.4], [-3.1, -5.8], [-2.2, -5.8]]) {
+      addBox(px, 1.05, pz, 0.045, 2.1, 0.045, steelMat, false);
+    }
+    for (let ty = 0.45; ty <= 1.9; ty += 0.28) {
+      addBox(-2.65, ty, -6.1, 0.85, 0.03, 0.56, steelMat, false);
+    }
 
     // Pastry Display Counter near front window — stocked with 3D croissants, donuts, macarons!
     addBox(-4.2, 0.52, 3.6, 4.2, 1.04, 1.2, baseCabinetMat, true);
-    addBox(-4.2, 1.35, 3.6, 4.1, 0.65, 1.05, glassMat, false);
+    addBox(-4.2, 1.04, 3.6, 4.3, 0.08, 1.28, woodMat, false, true);
+    addBox(-4.2, 1.38, 3.6, 4.1, 0.65, 1.05, glassMat, false);
     const pastries = ModelFactory.createPastryAssortment();
-    pastries.position.set(-4.2, 1.06, 3.6);
+    pastries.position.set(-4.2, 1.09, 3.6);
     this.group.add(pastries);
 
     // Hanging Copper Pots & Pans Rack over the central island!
@@ -308,19 +419,60 @@ export class BakeryPrologue {
     );
     this.group.add(flourDust);
 
-    // Stylized Twilight Streetscape Outside Storefront Window!
-    const buildingMat = createStylizedMaterial({ color: 0x262044, rimColor: 0xff5da2, rimStrength: 0.45 });
+    // Rainy Twilight City Streetscape + Glowing Distant Hovering Alien Saucer Outside Storefront Window!
+    const buildingMat = createStylizedMaterial({ color: 0x24293a, roughness: 0.78, rimColor: 0x6288b5, rimStrength: 0.35 });
+    const winWarmMat = new THREE.MeshBasicMaterial({ color: 0xffcc77 });
+    const winCoolMat = new THREE.MeshBasicMaterial({ color: 0x6ba8d6 });
     for (const [bx, bh, bz] of [
-      [-8, 9, 16],
-      [-2, 13, 18],
-      [5, 10, 17],
-      [11, 12, 16],
+      [-8, 10, 17],
+      [-1.8, 14, 19],
+      [4.8, 11, 18],
+      [11, 13, 17],
     ]) {
       const bld = new THREE.Mesh(new THREE.BoxGeometry(4.8, bh, 4.5), buildingMat);
       bld.position.set(bx, bh * 0.5 - 0.5, bz);
       addInkOutline(bld, 1.02);
+      // Warm lit apartment windows facing the bakery storefront!
+      for (let wy = 1.6; wy < bh - 1.2; wy += 2.0) {
+        for (const wx of [-1.2, 0, 1.2]) {
+          const wMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 1.05), (Math.abs(bx + wy + wx) % 3 < 1) ? winCoolMat : winWarmMat);
+          wMesh.position.set(wx, wy - bh * 0.5, -2.28);
+          wMesh.rotation.y = Math.PI;
+          bld.add(wMesh);
+        }
+      }
       this.group.add(bld);
     }
+
+    // Ominous Violet-Cyan Alien Saucer Visible Hovering Down the Rainy Twilight Street (Act 1 concept art!)
+    const streetSaucer = new THREE.Group();
+    streetSaucer.position.set(2.2, 3.35, 15.2);
+    streetSaucer.scale.setScalar(0.74);
+    const sDisk = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.1, 2.3, 0.48, 22),
+      createStylizedMaterial({ color: 0x2b3348, metalness: 0.78, roughness: 0.25, rimColor: 0xb66bff, rimStrength: 0.85 })
+    );
+    const sDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      new THREE.MeshBasicMaterial({ color: 0x52f2ff })
+    );
+    sDome.position.y = 0.2;
+    const sRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.85, 0.08, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xd06bff })
+    );
+    sRing.rotation.x = Math.PI / 2;
+    const sBeam = ModelFactory.createVolumetricShaft(0.65, 2.2, 6.4, 0xb86bff, 0.22);
+    sBeam.position.y = -3.3;
+    if (sBeam.userData.animatedShaderMat) this.animatedShaderMats.push(sBeam.userData.animatedShaderMat);
+    streetSaucer.add(sDisk, sDome, sRing, sBeam);
+    this.group.add(streetSaucer);
+
+    // Cool Rainy Twilight Fill Streaming Gently Through the Storefront Glass!
+    const twilightFill = new THREE.PointLight(0x5288c9, 3.6, 14, 1.5);
+    twilightFill.position.set(1.5, 2.8, 5.6);
+    this.group.add(twilightFill);
+    this.lights.push(twilightFill);
 
     // Chalkboard Menu on Left Wall
     const chalk = new THREE.Mesh(
@@ -417,32 +569,37 @@ export class BakeryPrologue {
     this.chefAvatar.group.visible = false;
     this.group.add(this.chefAvatar.group);
 
-    // Cozy Hanging Pendant Lamps (grounded natural café light pools)
+    // Cozy Brass-Domed Hanging Pendant Lamps on Dark Rods (warm pools of golden light against rich cozy shadows!)
     const bulbPositions = [
-      [-3.5, 3.8, -1.2],
-      [3.5, 3.8, -1.2],
-      [0, 3.8, 3.2],
+      [-2.8, 3.65, -0.8],
+      [2.8, 3.65, -0.8],
+      [-3.2, 3.65, 3.4],
     ];
     for (const [lx, ly, lz] of bulbPositions) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.95, 8), mullionMat);
+      rod.position.set(lx, ly + 0.52, lz);
       const lamp = new THREE.Mesh(
-        new THREE.ConeGeometry(0.32, 0.25, 12),
-        createStylizedMaterial({ color: 0xbf7d2c, emissive: 0xffa63a, emissiveIntensity: 0.45 })
+        new THREE.ConeGeometry(0.36, 0.24, 16, 1, true),
+        createStylizedMaterial({ color: 0xb8812d, metalness: 0.72, roughness: 0.3, side: THREE.DoubleSide })
       );
       lamp.position.set(lx, ly, lz);
-      this.group.add(lamp);
-      const pt = new THREE.PointLight(0xffd7a1, 4.4, 14, 1.55);
-      pt.position.set(lx, ly - 0.38, lz);
+      addInkOutline(lamp, 1.04);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe4a3 }));
+      bulb.position.set(lx, ly - 0.08, lz);
+      this.group.add(rod, lamp, bulb);
+      const pt = new THREE.PointLight(0xffc978, 5.2, 12.5, 1.65);
+      pt.position.set(lx, ly - 0.35, lz);
       this.group.add(pt);
       this.warmLights.push(pt);
       this.lights.push(pt);
     }
 
-    // Grounded Warm Café Hemisphere + Soft Shadow-Casting Key Directional Sunlight (PCFSoftShadowMap 2048x2048!)
-    const hemi = new THREE.HemisphereLight(0xf2d9b6, 0x45271e, 0.52);
+    // Moody Pre-Dawn Bakery Contrast: Low Ambient Hemisphere + Warm Hearth/Pendant Pools + Soft Directional Shadows!
+    const hemi = new THREE.HemisphereLight(0xd4b28a, 0x261612, 0.28);
     this.group.add(hemi);
     this.lights.push(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffcfa0, 1.05);
+    const sun = new THREE.DirectionalLight(0xffc47e, 0.92);
     sun.position.set(4.5, 8.5, 6.5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);

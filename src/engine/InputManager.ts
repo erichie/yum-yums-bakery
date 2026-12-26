@@ -188,9 +188,15 @@ export class InputManager {
   }
 
   public addTouchLook(dx: number, dy: number): void {
-    // Calibrated 1:1 pixel-to-radian mobile touch delta (~50 deg per 100px thumb swipe, zero float!)
-    this.mouseDeltaX += dx * 4.2;
-    this.mouseDeltaY += dy * 3.1;
+    // Calm, controlled 1:1 touch tracking with gentle sub-linear cap on fast swipes (zero wild acceleration spikes!)
+    const shape = (v: number): number => {
+      const a = Math.abs(v);
+      if (a <= 14) return v;
+      // Softly compress fast flicks instead of accelerating out of control
+      return Math.sign(v) * (14 + Math.pow(a - 14, 0.78));
+    };
+    this.mouseDeltaX += shape(dx) * 2.15;
+    this.mouseDeltaY += shape(dy) * 1.55;
   }
 
   public getMoveAxes(): { forward: number; right: number } {

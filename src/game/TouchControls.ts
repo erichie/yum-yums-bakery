@@ -5,8 +5,8 @@ import { InputManager } from '../engine/InputManager';
  * - LEFT STICK: Floating-origin smooth movement stick (no off-center lurching; outer rim = sprint!)
  * - RIGHT STICK: Smooth rate-based twin-stick FPS aim joystick
  * - RADIAL ACTION RING AROUND RIGHT STICK (AUTO-HIDES IMMEDIATELY WHILE AIMING!):
- *     • TOP (12 o'clock): FIRE — tap/hold to shoot, OR drag straight DOWN into the right stick
- *       to engage AUTO-FIRE ON TARGET while continuing to aim seamlessly! Releasing resets to normal aim.
+ *     • TOP (12 o'clock): FIRE — press & hold to immediately fire AND aim 1:1 with the same thumb
+ *       (no drag-down required; sibling buttons auto-hide while holding FIRE).
  *     • TOP-LEFT (10:30): RELOAD
  *     • LEFT (9 o'clock): SLIDE
  *     • BOTTOM (6 o'clock): JUMP (tap/hold for Destiny double-jump & glide)
@@ -37,6 +37,8 @@ export class TouchControls {
   private rightOrigin = { x: 0, y: 0 };
   private rightLast = { x: 0, y: 0 };
   private firePointerId: number | null = null;
+  private fireOrigin = { x: 0, y: 0 };
+  private fireLast = { x: 0, y: 0 };
   private isAimingStickActive = false;
 
   // Compact utility buttons
@@ -116,7 +118,11 @@ export class TouchControls {
       if (this.leftPointerId !== null) return;
       e.preventDefault();
       this.leftPointerId = e.pointerId;
-      this.leftZone.setPointerCapture(e.pointerId);
+      try {
+        this.leftZone.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic or detached pointerId
+      }
 
       // Anchor logical origin EXACTLY where the thumb lands (zero off-center lurch!)
       this.leftOrigin = { x: e.clientX, y: e.clientY };
@@ -331,38 +337,56 @@ export class TouchControls {
       },
     });
 
-    // --- FIRE Button Special Handler: Tap/Hold = Fire, Drag Down Into Right Stick = Auto-Fire Aim Lock! ---
+    // --- FIRE Button Direct Shoot + Aim Handler: Press & Hold to Shoot AND Aim immediately (no drag-down required!) ---
     this.fireBtn.addEventListener('pointerdown', (e) => {
-      if (this.isAimingStickActive || this.firePointerId !== null) return;
+      if (this.firePointerId !== null) return;
       e.stopPropagation();
       e.preventDefault();
       this.firePointerId = e.pointerId;
-      this.fireBtn.setPointerCapture(e.pointerId);
+      this.fireOrigin = { x: e.clientX, y: e.clientY };
+      this.fireLast = { x: e.clientX, y: e.clientY };
+      try {
+        this.fireBtn.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic or detached pointerId
+      }
       this.fireBtn.style.transform = 'scale(0.92)';
+      this.fireBtn.style.boxShadow = '0 0 16px rgba(255, 93, 162, 0.85), 2.5px 2.5px 0 #0a0914';
       this.input.setVirtualButton('Fire', true);
+      this.setSiblingRadialButtonsVisible(false, this.fireBtn);
     });
 
-    this.fireBtn.addEventListener('pointermove', (e) => {
+    window.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.firePointerId) return;
       e.preventDefault();
 
-      // If already handed off to right stick auto-fire mode, keep steering the aim stick!
-      if (this.isAimingStickActive && this.rightPointerId === e.pointerId) {
-        this.updateRightStick(e.clientX, e.clientY);
-        return;
+      // Immediate 1:1 direct aim while holding FIRE — no dragging into the stick needed!
+      const stepX = e.clientX - this.fireLast.x;
+      const stepY = e.clientY - this.fireLast.y;
+      this.fireLast.x = e.clientX;
+      this.fireLast.y = e.clientY;
+      if (Math.abs(stepX) > 0.05 || Math.abs(stepY) > 0.05) {
+        this.input.addTouchLook(
+          Math.max(-55, Math.min(55, stepX)),
+          Math.max(-45, Math.min(45, stepY))
+        );
       }
 
-      // Detect dragging FIRE down into the Right Aim Stick circle!
-      const rect = this.rightBase.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const distToStick = Math.hypot(e.clientX - cx, e.clientY - cy);
-
-      if (distToStick <= rect.width * 0.62) {
-        // Seamless handoff into AUTO-FIRE AIMING MODE anchored at current thumb position (zero snap!)
-        this.input.setVirtualButton('Fire', false);
-        this.fireBtn.style.transform = 'scale(1)';
-        this.beginRightStickAim(e.pointerId, e.clientX, e.clientY, e.clientX, e.clientY, true);
+      // Gentle optional outer-rim spin only if thumb drags far past 54px from touchdown
+      const dx = e.clientX - this.fireOrigin.x;
+      const dy = e.clientY - this.fireOrigin.y;
+      const dist = Math.hypot(dx, dy);
+      const maxR = 62;
+      const rawMag = Math.min(dist, maxR) / maxR;
+      if (rawMag > 0.88) {
+        const rimT = (rawMag - 0.88) / 0.12;
+        const smooth = rimT * rimT;
+        const angle = Math.atan2(dy, dx);
+        this.input.virtualLookX = Math.cos(angle) * smooth;
+        this.input.virtualLookY = Math.sin(angle) * smooth * 0.4;
+      } else {
+        this.input.virtualLookX = 0;
+        this.input.virtualLookY = 0;
       }
     });
 
@@ -370,20 +394,30 @@ export class TouchControls {
       if (e.pointerId !== this.firePointerId) return;
       this.firePointerId = null;
       this.fireBtn.style.transform = 'scale(1)';
+      this.fireBtn.style.boxShadow = '2.5px 2.5px 0 #0a0914';
       this.input.setVirtualButton('Fire', false);
+      this.input.virtualLookX = 0;
+      this.input.virtualLookY = 0;
+      if (!this.isAimingStickActive) {
+        this.setSiblingRadialButtonsVisible(true);
+      }
       if (this.rightPointerId === e.pointerId) {
         this.endRightStickAim();
       }
     };
-    this.fireBtn.addEventListener('pointerup', endFire);
-    this.fireBtn.addEventListener('pointercancel', endFire);
+    window.addEventListener('pointerup', endFire);
+    window.addEventListener('pointercancel', endFire);
 
     // --- Direct Right Aim Stick Handler (Pure Aiming — NO auto-fire!) ---
     this.rightBase.addEventListener('pointerdown', (e) => {
       if (this.rightPointerId !== null) return;
       e.stopPropagation();
       e.preventDefault();
-      this.rightBase.setPointerCapture(e.pointerId);
+      try {
+        this.rightBase.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic or detached pointerId
+      }
       // Anchor origin where thumb lands so tapping never causes unwanted camera drift!
       this.beginRightStickAim(e.pointerId, e.clientX, e.clientY, e.clientX, e.clientY, false);
     });
@@ -516,6 +550,19 @@ export class TouchControls {
     this.checkOrientation();
   }
 
+  private setSiblingRadialButtonsVisible(visible: boolean, keepVisibleBtn?: HTMLElement): void {
+    Array.from(this.radialRing.children).forEach((el) => {
+      const h = el as HTMLElement;
+      if (keepVisibleBtn && h === keepVisibleBtn) {
+        h.style.opacity = '1';
+        h.style.pointerEvents = 'auto';
+      } else {
+        h.style.opacity = visible ? '1' : '0';
+        h.style.pointerEvents = visible ? 'auto' : 'none';
+      }
+    });
+  }
+
   private beginRightStickAim(
     pointerId: number,
     originX: number,
@@ -573,9 +620,7 @@ export class TouchControls {
     // Restore radial action ring cleanly when player stops aiming!
     this.radialRing.style.opacity = '1';
     this.radialRing.style.transform = 'scale(1)';
-    Array.from(this.radialRing.children).forEach((el) => {
-      (el as HTMLElement).style.pointerEvents = 'auto';
-    });
+    this.setSiblingRadialButtonsVisible(true);
   }
 
   private updateLeftStick(clientX: number, clientY: number): void {
@@ -607,20 +652,20 @@ export class TouchControls {
   }
 
   private updateRightStick(clientX: number, clientY: number): void {
-    // 1. IMMEDIATE 1:1 DIRECT TOUCH DELTA — zero delay, zero float, instant stop!
+    // 1. IMMEDIATE 1:1 DIRECT TOUCH DELTA — steady, non-accelerating precision tracking!
     const stepX = clientX - this.rightLast.x;
     const stepY = clientY - this.rightLast.y;
     this.rightLast.x = clientX;
     this.rightLast.y = clientY;
     if (Math.abs(stepX) > 0.05 || Math.abs(stepY) > 0.05) {
       this.input.addTouchLook(
-        Math.max(-90, Math.min(90, stepX)),
-        Math.max(-75, Math.min(75, stepY))
+        Math.max(-55, Math.min(55, stepX)),
+        Math.max(-45, Math.min(45, stepY))
       );
     }
 
-    // 2. Visual knob displacement + SMOOTH OUTER-RIM CONTINUOUS TURN (> 76% rim) for effortless 180/360 spins!
-    const maxR = 42;
+    // 2. Visual knob displacement + GENTLE OUTER-RIM TURN ONLY AT THE EXTREME EDGE (> 88% rim)
+    const maxR = 46;
     const dx = clientX - this.rightOrigin.x;
     const dy = clientY - this.rightOrigin.y;
     const dist = Math.hypot(dx, dy);
@@ -631,15 +676,16 @@ export class TouchControls {
     this.rightKnob.style.transform = `translate(${kx}px, ${ky}px)`;
 
     const rawMag = clamped / maxR;
-    if (rawMag <= 0.76) {
-      // Inside the main aiming circle: pure crisp 1:1 direct delta, ZERO continuous drift/float!
+    if (rawMag <= 0.88) {
+      // Inside 88% of stick travel: pure steady 1:1 direct delta, ZERO drift or acceleration spike!
       this.input.virtualLookX = 0;
       this.input.virtualLookY = 0;
       return;
     }
-    const rimT = (rawMag - 0.76) / 0.24;
-    this.input.virtualLookX = Math.cos(angle) * rimT;
-    this.input.virtualLookY = Math.sin(angle) * rimT * 0.45;
+    const rimT = (rawMag - 0.88) / 0.12;
+    const smooth = rimT * rimT;
+    this.input.virtualLookX = Math.cos(angle) * smooth;
+    this.input.virtualLookY = Math.sin(angle) * smooth * 0.4;
   }
 
   private syncCrouchVisual(): void {

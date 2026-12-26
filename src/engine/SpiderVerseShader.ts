@@ -31,21 +31,21 @@ export interface StylizedMaterialOptions {
 export function createStylizedEnvMap(renderer: THREE.WebGLRenderer, warmMode = false): THREE.Texture {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(warmMode ? 0x2e1e2c : 0x12142b);
+  envScene.background = new THREE.Color(warmMode ? 0x1a110d : 0x0b111a);
 
   const panels: { pos: [number, number, number]; scale: [number, number, number]; col: number }[] = warmMode
     ? [
-        { pos: [0, 8, 0], scale: [14, 1, 14], col: 0xffe4b5 },
-        { pos: [-8, 3, -4], scale: [1, 6, 10], col: 0xff9b54 },
-        { pos: [8, 3, 4], scale: [1, 6, 10], col: 0x8be9ff },
-        { pos: [0, -6, 0], scale: [14, 1, 14], col: 0x5c342e },
+        { pos: [0, 8, 0], scale: [14, 1, 14], col: 0xffd18c },
+        { pos: [-8, 3, -4], scale: [1, 6, 10], col: 0xd9682c },
+        { pos: [8, 3, 4], scale: [1, 6, 10], col: 0x4d7396 },
+        { pos: [0, -6, 0], scale: [14, 1, 14], col: 0x3b221a },
       ]
     : [
-        { pos: [0, 9, 0], scale: [16, 1, 16], col: 0x3ef3ff },
-        { pos: [-9, 3, -3], scale: [1, 7, 12], col: 0xff5da2 },
-        { pos: [9, 3, 3], scale: [1, 7, 12], col: 0xffae2b },
-        { pos: [0, 3, -9], scale: [12, 6, 1], col: 0x7b4dff },
-        { pos: [0, -7, 0], scale: [16, 1, 16], col: 0x1b1738 },
+        { pos: [0, 9, 0], scale: [16, 1, 16], col: 0x9bc4d8 },
+        { pos: [-9, 3, -3], scale: [1, 7, 12], col: 0x5c2748 },
+        { pos: [9, 3, 3], scale: [1, 7, 12], col: 0x265b6e },
+        { pos: [0, 3, -9], scale: [12, 6, 1], col: 0x28364a },
+        { pos: [0, -7, 0], scale: [16, 1, 16], col: 0x101722 },
       ];
 
   for (const p of panels) {
@@ -133,33 +133,33 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
       vec3 baseRgb = gl_FragColor.rgb;
       float luma = dot(baseRgb, vec3(0.299, 0.587, 0.114));
 
-      // Gentle painterly cel quantization preserving linear HDR specular & bloom headroom
+      // Gentle painterly comic-realism quantization preserving rich PBR shading & HDR headroom
       float clampedLuma = clamp(luma, 0.0, 1.0);
-      float stepped = floor(clampedLuma * 5.2 + 0.34) / 5.2;
-      float stylizedLuma = mix(clampedLuma, stepped, 0.32);
+      float stepped = floor(clampedLuma * 5.8 + 0.34) / 5.8;
+      float stylizedLuma = mix(clampedLuma, stepped, 0.22);
       float ratio = (luma > 0.004) ? (stylizedLuma / max(luma, 0.004)) : 1.0;
-      vec3 celRgb = mix(baseRgb, baseRgb * clamp(ratio, 0.72, 1.28), 0.58);
+      vec3 celRgb = mix(baseRgb, baseRgb * clamp(ratio, 0.78, 1.22), 0.45);
 
-      // Colored Spider-Verse shadow bounce lift
-      vec3 shadowBounce = vec3(0.032, 0.028, 0.072);
-      float darkLift = smoothstep(0.18, 0.0, clampedLuma);
-      celRgb = max(celRgb, mix(celRgb, celRgb + shadowBounce * 0.4, darkLift));
+      // Subtle neutral-slate shadow depth (no washed-out purple cast!)
+      vec3 shadowBounce = vec3(0.014, 0.018, 0.026);
+      float darkLift = smoothstep(0.14, 0.0, clampedLuma);
+      celRgb = max(celRgb, mix(celRgb, celRgb + shadowBounce * 0.35, darkLift));
 
-      // Subtle procedural surface micro-grain + angled Ben-Day halftone dots in shadow transition
-      vec2 sc = gl_FragCoord.xy * 0.24;
+      // Refined Ben-Day comic halftone only in deep shadow transitions (no harsh stipple noise!)
+      vec2 sc = gl_FragCoord.xy * 0.28;
       float ca = 0.8660254;
       float sa = 0.5;
       vec2 rotSc = vec2(sc.x * ca - sc.y * sa, sc.x * sa + sc.y * ca);
       vec2 cell = fract(rotSc) - 0.5;
       float dotDist = length(cell);
-      float shadowBand = smoothstep(0.52, 0.16, clampedLuma) * smoothstep(0.02, 0.12, clampedLuma);
-      float dotRadius = mix(0.10, 0.36, shadowBand);
-      float halftone = smoothstep(dotRadius, dotRadius - 0.09, dotDist);
-      float microNoise = (svHash(floor(gl_FragCoord.xy * 0.5)) - 0.5) * 0.028;
+      float shadowBand = smoothstep(0.42, 0.14, clampedLuma) * smoothstep(0.02, 0.10, clampedLuma);
+      float dotRadius = mix(0.08, 0.30, shadowBand);
+      float halftone = smoothstep(dotRadius, dotRadius - 0.08, dotDist);
+      float microNoise = (svHash(floor(gl_FragCoord.xy * 0.5)) - 0.5) * 0.009;
 
-      vec3 inkTint = vec3(0.05, 0.04, 0.13);
-      celRgb = mix(celRgb, mix(celRgb * 0.72, inkTint, 0.35), halftone * shadowBand * uHalftoneStrength);
-      celRgb += vec3(microNoise) * (0.4 + shadowBand);
+      vec3 inkTint = vec3(0.025, 0.028, 0.042);
+      celRgb = mix(celRgb, mix(celRgb * 0.76, inkTint, 0.32), halftone * shadowBand * uHalftoneStrength * 0.65);
+      celRgb += vec3(microNoise) * (0.25 + shadowBand * 0.5);
 
       // View-dependent Subsurface Scattering (SSS) wrap & grazing translucency
       vec3 N = normalize(normal);

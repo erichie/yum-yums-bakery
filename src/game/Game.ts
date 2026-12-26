@@ -750,7 +750,7 @@ export class Game {
     this.weapons.clearAllUnlocked();
     this.bakery.build(this.scene, this.physics);
     this.scene.environment = this.warmEnvMap;
-    this.scene.background = new THREE.Color(0x1c1329);
+    this.scene.background = new THREE.Color(0x182536);
     this.scene.fog = null;
     this.wakeUpFade = 0;
     this.hud.setScreenFlash('#ffffff', 0);
@@ -772,7 +772,7 @@ export class Game {
     this.enemies.populateStrikeCampaign();
 
     this.scene.environment = this.shipEnvMap;
-    this.scene.background = new THREE.Color(0x09081c);
+    this.scene.background = new THREE.Color(0x050912);
     this.scene.fog = null;
     if (this.wakeUpFade <= 0) {
       this.hud.setScreenFlash('#ffffff', 0);
@@ -818,7 +818,7 @@ export class Game {
       }
       for (const p of [1, 2, 3, 4, 5, 6]) this.collectedPages.add(p);
       this.player.superCharge = 100;
-      spawnPos = new THREE.Vector3(0, 3.2, -186);
+      spawnPos = new THREE.Vector3(0, 3.2, -189.2);
       spawnYaw = 0;
       this.hud.showSubtitle('CHEF', 'The Grand Galley Bridge... time to settle the score with Overlord Gordon-X9!', 5);
     } else {
@@ -1366,8 +1366,8 @@ export class Game {
       if (this.mode === 'graybox') {
         if (!this.grayboxCameraOverride) {
           const gbFx = this.graybox.update(dt, this.player.position);
-          if (gbFx.jumpPadBoost > 0 && this.player.velocity.y < 10) {
-            this.player.velocity.y = gbFx.jumpPadBoost;
+          if (gbFx.jumpPadBoost > 0 && this.player.velocity.y < 12) {
+            this.player.velocity.y = gbFx.jumpPadBoost * 1.15;
             this.audio.playJump(true);
             this.hud.spawnComicPopup(
               'BOOST!',
@@ -1426,8 +1426,8 @@ export class Game {
           this.hud.setScreenFlash('#e8d6ff', 0);
         }
         const shipFx = this.ship.update(dt, this.player.position);
-        if (shipFx.jumpPadBoost > 0 && this.player.velocity.y < 10) {
-          this.player.velocity.y = shipFx.jumpPadBoost;
+        if (shipFx.jumpPadBoost > 0 && this.player.velocity.y < 12) {
+          this.player.velocity.y = shipFx.jumpPadBoost * 1.15;
           this.audio.playJump(true);
           this.hud.spawnComicPopup('BOOST!', this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), this.camera, '#2cf4e6');
         }

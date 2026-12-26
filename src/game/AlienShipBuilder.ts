@@ -188,41 +188,57 @@ export class AlienShipBuilder {
     const hullMat = createStylizedMaterial({
       map: hullPbr.map,
       normalMap: hullPbr.normalMap,
-      normalScale: 1.35,
+      normalScale: 1.45,
       roughnessMap: hullPbr.roughnessMap,
-      metalness: 0.48,
-      rimColor: 0x2cf4e6,
-      rimStrength: 0.46,
+      metalness: 0.46,
+      rimColor: 0x62a8c2,
+      rimStrength: 0.22,
     });
 
     const floorPbr = ProceduralPBR.alienFloor(6, 6);
     const floorMat = createStylizedMaterial({
       map: floorPbr.map,
       normalMap: floorPbr.normalMap,
-      normalScale: 1.25,
+      normalScale: 1.35,
       roughnessMap: floorPbr.roughnessMap,
-      metalness: 0.42,
-      rimColor: 0x7b4dff,
-      rimStrength: 0.32,
+      metalness: 0.48,
+      rimColor: 0x4b748f,
+      rimStrength: 0.16,
     });
 
     const darkMetalMat = createStylizedMaterial({
-      color: 0x232744,
-      roughness: 0.38,
-      metalness: 0.62,
-      rimColor: 0xff5da2,
-      rimStrength: 0.44,
+      color: 0x1b232e,
+      roughness: 0.42,
+      metalness: 0.64,
+      rimColor: 0x6ca2bd,
+      rimStrength: 0.24,
+    });
+
+    const pipeMat = createStylizedMaterial({
+      color: 0x2a3644,
+      roughness: 0.32,
+      metalness: 0.72,
+      rimColor: 0x7cb8cc,
+      rimStrength: 0.26,
+    });
+
+    const steelTableMat = createStylizedMaterial({
+      color: 0x9aa6b5,
+      roughness: 0.28,
+      metalness: 0.78,
+      rimColor: 0xdff2ff,
+      rimStrength: 0.24,
     });
 
     const catwalkMat = createStylizedMaterial({
       map: floorPbr.map,
       normalMap: floorPbr.normalMap,
-      normalScale: 1.0,
+      normalScale: 1.1,
       roughnessMap: floorPbr.roughnessMap,
-      color: 0x8ea4c9,
-      metalness: 0.56,
-      rimColor: 0x2cf4e6,
-      rimStrength: 0.42,
+      color: 0x7b8ca1,
+      metalness: 0.58,
+      rimColor: 0x65b8cc,
+      rimStrength: 0.26,
     });
 
     const hazardPbr = ProceduralPBR.hazardStripePbr(4, 1);
@@ -424,14 +440,54 @@ export class AlienShipBuilder {
       this.spinProps.push(ped.ringMesh);
     };
 
+    // Industrial Wall Pipe Bundle Helper (adds Prey/Dead Space 3D pipe silhouettes along flat walls!)
+    const addWallPipeRun = (x: number, y: number, z: number, length: number, axis: 'z' | 'x'): void => {
+      for (let i = 0; i < 3; i++) {
+        const pipe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, length, 8),
+          pipeMat
+        );
+        if (axis === 'z') {
+          pipe.rotation.x = Math.PI / 2;
+          pipe.position.set(x, y + i * 0.28, z);
+        } else {
+          pipe.rotation.z = Math.PI / 2;
+          pipe.position.set(x, y + i * 0.28, z);
+        }
+        this.group.add(pipe);
+      }
+    };
+
+    // Industrial Catwalk Handrail Helper (matches Act 4 Grand Galley Bridge concept art!)
+    const addHandrail = (x1: number, z1: number, x2: number, z2: number, deckY: number): void => {
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      const cx = (x1 + x2) * 0.5;
+      const cz = (z1 + z2) * 0.5;
+      const angle = Math.atan2(x2 - x1, z2 - z1);
+      for (const ry of [0.55, 1.02]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, len), pipeMat);
+        rail.position.set(cx, deckY + ry, cz);
+        rail.rotation.y = angle;
+        this.group.add(rail);
+      }
+      const posts = Math.max(2, Math.floor(len / 3.5) + 1);
+      for (let i = 0; i < posts; i++) {
+        const t = i / (posts - 1);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.08, 0.08), darkMetalMat);
+        post.position.set(x1 + (x2 - x1) * t, deckY + 0.54, z1 + (z2 - z1) * t);
+        this.group.add(post);
+      }
+    };
+
     // =========================================================================
     // GLOBAL SPACE BACKDROP, DYNAMIC SHADOW LIGHT & <= 8 POINTLIGHT POOL
     // =========================================================================
-    const hemi = new THREE.HemisphereLight(0x6374c7, 0x1b1233, 0.72);
+    // Moody Prey/Dead Space gunmetal ambient (replaces purple disco flood!)
+    const hemi = new THREE.HemisphereLight(0x52738c, 0x0e141e, 0.36);
     this.group.add(hemi);
     this.extraLights.push(hemi);
 
-    const keyDir = new THREE.DirectionalLight(0xa3e7ff, 1.15);
+    const keyDir = new THREE.DirectionalLight(0xcbe6f5, 0.94);
     keyDir.position.set(26, 48, 18);
     keyDir.target.position.set(0, 0, 0);
     keyDir.castShadow = true;
@@ -489,25 +545,31 @@ export class AlienShipBuilder {
     addBox(-13, 1.8, 9.5, 0.6, 3.6, 7, hullMat, true);
     addBox(-9, 1.8, 13, 8, 3.6, 0.6, hullMat, true);
 
-    // Holding Cell Laser Barrier at Z = +6 (solid until overloaded via [E] OR bypassed via West Vent)
+    // Holding Cell Laser Barrier at Z = +6 — crystal-clear laser bars (no murky cyan screen wash!)
     const barrierMat = new THREE.MeshStandardMaterial({
-      color: 0x2cf4e6,
-      emissive: 0x16808a,
-      emissiveIntensity: 0.25,
+      color: 0x3ef3ff,
+      emissive: 0x1a8da0,
+      emissiveIntensity: 0.2,
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.045,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
     const cellPane = addBox(0, 2.1, 6.0, 9.4, 4.2, 0.18, barrierMat, true, 'cell_barrier');
     this.cellBarrierMeshes.push(cellPane);
-    const laserBarMat = new THREE.MeshBasicMaterial({ color: 0x2cf4e6, transparent: true, opacity: 0.72 });
+    const laserBarMat = new THREE.MeshBasicMaterial({ color: 0x52f7ff, transparent: true, opacity: 0.85 });
     for (let bx = -3.6; bx <= 3.6; bx += 1.2) {
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 4.2, 8), laserBarMat);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 4.2, 8), laserBarMat);
       bar.position.set(bx, 2.1, 6.0);
       this.group.add(bar);
       this.cellBarrierMeshes.push(bar);
     }
+    // Industrial Pipe Runs inside Holding Cell & Cellblock walls (Act 2 Corridor concept match!)
+    addWallPipeRun(4.55, 0.65, 11, 9.2, 'z');
+    addWallPipeRun(-13.55, 0.8, -5, 20, 'z');
+    addWallPipeRun(13.55, 0.8, -5, 20, 'z');
+    addWallPipeRun(-17.55, 0.9, -54, 52, 'z');
+    addWallPipeRun(17.55, 0.9, -54, 52, 'z');
 
     // HERO PROP #4: Holding Cell Laser Lock at (2.4, 1.35, 6.6)
     this.cellLaserLock = createHoldingCellLaserLock();
@@ -560,9 +622,9 @@ export class AlienShipBuilder {
     });
     addJumpPad(11.5, 0.12, 3.5, 5.2, 15.2);
 
-    // Detention Stylization: Arches, Console, Cryo Caustic Puddle, Flour Trail, Volumetric Shaft
-    const cellShaft = ModelFactory.createVolumetricShaft(1.0, 2.3, 4.3, 0x2cf4e6, 0.13);
-    cellShaft.position.set(0, 2.15, 10.5);
+    // Detention Stylization: Subtle cool industrial overhead shaft (no blinding teal wash!), Arches, Console, Cryo Caustic Puddle
+    const cellShaft = ModelFactory.createVolumetricShaft(0.85, 1.8, 4.2, 0xc8e4f5, 0.045);
+    cellShaft.position.set(0, 2.2, 9.2);
     this.group.add(cellShaft);
     if (cellShaft.userData.animatedShaderMat) this.animatedShaderMats.push(cellShaft.userData.animatedShaderMat);
 
@@ -608,9 +670,9 @@ export class AlienShipBuilder {
     this.spawnWeaponPickup('frosting', new THREE.Vector3(0.0, 1.25, -21.0));
     addSign(0, 3.6, -25.4, 0, 'CRYO-CARGO TRENCH', 'SECTOR 2 CONVEYOR BAY', '#2cf4e6');
 
-    addLightAnchor(0, 4.1, 10.5, 0x2cf4e6, 3.2, 16, false);
-    addLightAnchor(0, 7.2, -5.0, 0xff5da2, 3.6, 24, true);
-    addLightAnchor(0, 4.1, -21.0, 0xffae2b, 3.0, 16, false);
+    addLightAnchor(0, 4.1, 10.5, 0xc8e4f5, 2.4, 15, false);
+    addLightAnchor(0, 7.2, -5.0, 0xb8dcf0, 3.4, 24, true);
+    addLightAnchor(0, 4.1, -21.0, 0xffb85c, 2.8, 16, false);
 
     // =========================================================================
     // ZONE 2: CRYO-CARGO CONVEYOR TRENCH (X: -18..+18, Z: -26..-82, H: 11.0m)
@@ -860,14 +922,54 @@ export class AlienShipBuilder {
     addPagePedestalBase(4, -56.0, 0.0, -80.0, 0xff7b29);
     this.spawnPagePickup(4, new THREE.Vector3(-56, 1.25, -80));
 
-    // Test Kitchen Comedy Prep Islands + Hero Prop Stand Mixer + Weapons #7 & #8
-    // 1. Speed-10 Stand Mixer Arena (-54, 1.12, -104)
-    addBox(-54, 0.55, -104, 4.2, 1.1, 2.6, darkMetalMat, true);
+    // Test Kitchen Comedy Prep Islands — Commercial Stainless-Steel Tables + Batter Splatters + Overhead Pot Rack!
+    const addStainlessPrepTable = (tx: number, tz: number, sx: number, sz: number): void => {
+      // Solid collider matching exact GrayboxWorld footprint
+      physics.addStaticBox(tx, 0.55, tz, sx, 1.1, sz);
+      // Brushed stainless steel top + lower rack shelf + 4 legs + industrial cabinet base
+      const top = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.1, sz), steelTableMat);
+      top.position.set(tx, 1.05, tz);
+      top.castShadow = true;
+      top.receiveShadow = true;
+      addInkOutline(top, 1.02);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.9, 0.78, sz * 0.86), darkMetalMat);
+      body.position.set(tx, 0.56, tz);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.94, 0.06, sz * 0.9), pipeMat);
+      shelf.position.set(tx, 0.2, tz);
+      this.group.add(top, body, shelf);
+    };
+
+    // 1. Speed-10 Stand Mixer Arena (-54, 1.12, -104) with Splattered Batter + Overhead Pot Hook Rack + White Spotlight!
+    addStainlessPrepTable(-54, -104, 4.2, 2.6);
     this.chaoticMixerProp = createStandMixer(true);
     this.chaoticMixerProp.group.position.set(-54, 1.12, -104);
     this.chaoticMixerProp.headPivot.rotation.z = 0.24;
     this.group.add(this.chaoticMixerProp.group);
-    const mixerShaft = ModelFactory.createVolumetricShaft(1.2, 2.8, 8.2, 0xff5da2, 0.14);
+    // Creamy batter splatter puddles on table & floor around the out-of-control Stand Mixer (Act 3 concept art!)
+    const batterSplatterMat = new THREE.MeshStandardMaterial({ color: 0xf0ddb3, roughness: 0.28, metalness: 0.05 });
+    for (const [bx, by, bz, br] of [
+      [-53.2, 1.11, -103.6, 0.52],
+      [-54.8, 1.11, -104.3, 0.36],
+      [-52.6, 0.02, -102.5, 0.82],
+      [-55.2, 0.02, -105.4, 0.58],
+    ]) {
+      const sp = new THREE.Mesh(new THREE.CircleGeometry(br, 14), batterSplatterMat);
+      sp.rotation.x = -Math.PI / 2;
+      sp.position.set(bx, by, bz);
+      this.group.add(sp);
+    }
+    // Overhead Stainless Pot-Hook Rack & Crisp White Volumetric Spotlight cutting through Flour Mist!
+    const hookBar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.08, 0.08), steelTableMat);
+    hookBar.position.set(-54, 4.1, -104);
+    this.group.add(hookBar);
+    for (const hx of [-55.6, -54.5, -53.4, -52.4]) {
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 6, 12, Math.PI * 1.4), steelTableMat);
+      hook.position.set(hx, 3.92, -104);
+      this.group.add(hook);
+    }
+    const mixerShaft = ModelFactory.createVolumetricShaft(1.1, 3.0, 8.2, 0xfff0d4, 0.15);
     mixerShaft.position.set(-54, 4.1, -104);
     this.group.add(mixerShaft);
     if (mixerShaft.userData.animatedShaderMat) this.animatedShaderMats.push(mixerShaft.userData.animatedShaderMat);
@@ -879,7 +981,7 @@ export class AlienShipBuilder {
     });
 
     // 2. Rolling Pin Binoculars Vignette (-48, 0.55, -96) + Weapon #7 (Rolling Pin)
-    addBox(-48, 0.55, -96, 3.2, 1.1, 1.8, darkMetalMat, true);
+    addStainlessPrepTable(-48, -96, 3.2, 1.8);
     this.spawnWeaponPickup('rollingpin', new THREE.Vector3(-48.0, 1.65, -96.0));
     this.bubbles.push({
       id: 'bubble_rollingpin',
@@ -889,7 +991,7 @@ export class AlienShipBuilder {
     });
 
     // 3. Stolen Microwave Plasma Vignette (-60, 0.55, -112) + Weapon #8 (Blowtorch)
-    addBox(-60, 0.55, -112, 3.2, 1.1, 1.8, darkMetalMat, true);
+    addStainlessPrepTable(-60, -112, 3.2, 1.8);
     const micro = addBox(
       -60.6,
       1.42,
@@ -917,7 +1019,7 @@ export class AlienShipBuilder {
     });
 
     // 4. Oven Mitt Admiration Vignette + Medkit (-48, 0.55, -112)
-    addBox(-48, 0.55, -112, 3.2, 1.1, 1.8, darkMetalMat, true);
+    addStainlessPrepTable(-48, -112, 3.2, 1.8);
     this.spawnMedkit(new THREE.Vector3(-48, 1.45, -112));
     this.bubbles.push({
       id: 'bubble_mitts',
@@ -926,8 +1028,10 @@ export class AlienShipBuilder {
       active: true,
     });
 
+    addWallPipeRun(-53, 5.2, -116.5, 28, 'x');
+    addWallPipeRun(-67.5, 1.4, -101.5, 28, 'z');
     for (const mx of [-42, -54, -64]) {
-      const mArch = ModelFactory.createSciFiCorridorArch(30.4, 8.2, mx === -54 ? 0xff5da2 : 0x2cf4e6);
+      const mArch = ModelFactory.createSciFiCorridorArch(30.4, 8.2, mx === -54 ? 0xdff2ff : 0x56c8e0);
       mArch.rotation.y = Math.PI / 2;
       mArch.position.set(mx, 0, -101.5);
       this.group.add(mArch);
@@ -981,10 +1085,11 @@ export class AlienShipBuilder {
     addBox(-45, 4.2, -121, 46, 0.5, 8, darkMetalMat, true);
     addBox(-45, 2.1, -125, 46, 4.2, 0.6, hullMat, true);
 
-    addLightAnchor(-32, 6.2, -104, 0xff5da2, 4.0, 26, false);
-    addLightAnchor(-54, 7.6, -101.5, 0xff5da2, 4.6, 30, false);
-    addLightAnchor(-56, 3.8, -81, 0xffae2b, 3.4, 18, false);
-    addLightAnchor(-76, 6.2, -110, 0x6cf7ff, 4.6, 28, true);
+    // Crisp industrial overhead spotlights in Mess Hall (replaces pink flood — exact Act 3 concept match!)
+    addLightAnchor(-32, 6.2, -104, 0xcce8f5, 4.2, 26, false);
+    addLightAnchor(-54, 7.8, -101.5, 0xfff0d4, 5.2, 32, false);
+    addLightAnchor(-56, 3.8, -81, 0xffbe55, 3.6, 18, false);
+    addLightAnchor(-76, 6.2, -110, 0x74e8ff, 4.4, 28, true);
 
     // =========================================================================
     // ZONE 4B (EAST): HYDROPONICS BIO-DOME CHASM & UPPER CONTROL DECK
@@ -1241,12 +1346,12 @@ export class AlienShipBuilder {
     // Panoramic Bridge Space Viewport (Z = -236, X = -24..+12) facing Ringed Gas Giant (-14, 24, -310)
     addBox(-6, 9.0, -236, 36, 12.0, 0.4, glassMat, true);
 
-    // Bridge Center Mirror Runway (Reflector gated in update!) + Cryo-Caustic Sheen + 6 Cover Pillars
-    this.bridgeReflector = new Reflector(new THREE.PlaneGeometry(9.0, 38.0), {
+    // Bridge Center Dark Obsidian Mirror Runway (razor-sharp reflection of Gordon-X9 + Planet + subtle dark-cyan caustics!)
+    this.bridgeReflector = new Reflector(new THREE.PlaneGeometry(9.6, 39.0), {
       clipBias: 0.003,
       textureWidth: 512,
       textureHeight: 512,
-      color: 0x525285,
+      color: 0x7e92a8,
     });
     this.bridgeReflector.rotation.x = -Math.PI / 2;
     this.bridgeReflector.position.set(0, 3.012, -206);
@@ -1254,18 +1359,19 @@ export class AlienShipBuilder {
     this.group.add(this.bridgeReflector);
 
     const bridgeCausticMat = createWaterCausticsMaterial({
-      baseColor: 0x09162e,
-      causticColor: 0x3ef3ff,
-      opacity: 0.24,
-      scale: 8.5,
-      speed: 0.75,
+      baseColor: 0x050b14,
+      causticColor: 0x2ec8db,
+      opacity: 0.11,
+      scale: 6.5,
+      speed: 0.65,
     });
-    const bridgeSheen = new THREE.Mesh(new THREE.PlaneGeometry(9.0, 38.0), bridgeCausticMat);
+    const bridgeSheen = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 39.0), bridgeCausticMat);
     bridgeSheen.rotation.x = -Math.PI / 2;
-    bridgeSheen.position.set(0, 3.025, -206);
+    bridgeSheen.position.set(0, 3.024, -206);
     this.group.add(bridgeSheen);
     this.animatedShaderMats.push(bridgeCausticMat);
 
+    // Sculpted Armored Bridge Cover Pillars (beveled base plinth + gunmetal shaft + hazard collar + vertical accent slit!)
     for (const [px, pz] of [
       [-10, -196],
       [10, -196],
@@ -1275,15 +1381,32 @@ export class AlienShipBuilder {
       [10, -224],
     ]) {
       const pil = addBox(px, 5.2, pz, 2.5, 4.4, 2.5, darkMetalMat, true);
-      addInkOutline(pil, 1.02);
+      addInkOutline(pil, 1.018);
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.55, 2.9), pipeMat);
+      plinth.position.set(px, 3.28, pz);
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.34, 2.62), hazardMat);
+      collar.position.set(px, 4.0, pz);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.35, 2.85), pipeMat);
+      cap.position.set(px, 7.35, pz);
+      const slit = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 2.2, 2.56),
+        new THREE.MeshBasicMaterial({ color: pz === -210 ? 0xff4fa0 : 0x3ef3ff })
+      );
+      slit.position.set(px, 5.65, pz);
+      this.group.add(plinth, collar, cap, slit);
     }
     this.spawnMedkit(new THREE.Vector3(-21, 3.85, -208));
     this.spawnMedkit(new THREE.Vector3(21, 3.85, -208));
 
-    // Wraparound Upper U-Catwalks (Y = 7.4m) + 4 Anti-Grav Jump Pads
+    // Wraparound Upper U-Catwalks (Y = 7.4m) + Industrial Guardrails + Wall Pipe Bundles + 4 Anti-Grav Jump Pads!
     addBox(-19.5, 7.4, -209, 4.5, 0.45, 34, catwalkMat, true);
     addBox(19.5, 7.4, -209, 4.5, 0.45, 34, catwalkMat, true);
     addBox(0, 7.4, -192, 34.5, 0.45, 4.2, catwalkMat, true);
+    addHandrail(-17.3, -194, -17.3, -226, 7.62);
+    addHandrail(17.3, -194, 17.3, -226, 7.62);
+    addHandrail(-17.3, -194.1, 17.3, -194.1, 7.62);
+    addWallPipeRun(-23.4, 4.2, -210, 48, 'z');
+    addWallPipeRun(23.4, 4.2, -210, 48, 'z');
     for (const [jx, jz] of [
       [-19.5, -188],
       [19.5, -188],
@@ -1293,15 +1416,31 @@ export class AlienShipBuilder {
       addJumpPad(jx, 3.12, jz, 6.2, 16.6);
     }
 
-    // Executive Chef Boss Dais (0, 3.45, -230) + Dramatic Golden Volumetric Boss Shaft
+    // Dual-Row Recessed Ceiling Cyan & Magenta Rib Light Louvers (exact Act 4 Bridge concept art!)
+    const cyanCeilingMat = new THREE.MeshBasicMaterial({ color: 0x52f2ff });
+    const magCeilingMat = new THREE.MeshBasicMaterial({ color: 0xff4fa8 });
+    for (let rz = -190; rz >= -230; rz -= 6.5) {
+      for (const side of [-1, 1]) {
+        const cStrip = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 0.36), cyanCeilingMat);
+        cStrip.position.set(side * 11.5, 14.55, rz);
+        const mStrip = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.32), magCeilingMat);
+        mStrip.position.set(side * 6.8, 14.55, rz);
+        this.group.add(cStrip, mStrip);
+      }
+    }
+
+    // Executive Chef Boss Dais (0, 3.45, -230) + Dramatic Crisp White-Cyan Overhead Spotlight Beam!
     addBox(0, 3.45, -230, 12, 0.9, 7, hazardMat, true);
-    const bossShaft = ModelFactory.createVolumetricShaft(2.8, 5.8, 11.8, 0xffae2b, 0.16);
+    const bossOculus = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.2, 20), new THREE.MeshBasicMaterial({ color: 0xe6f9ff }));
+    bossOculus.position.set(0, 14.62, -230);
+    this.group.add(bossOculus);
+    const bossShaft = ModelFactory.createVolumetricShaft(2.2, 6.2, 11.6, 0xd4f2ff, 0.22);
     bossShaft.position.set(0, 9.0, -230);
     this.group.add(bossShaft);
     if (bossShaft.userData.animatedShaderMat) this.animatedShaderMats.push(bossShaft.userData.animatedShaderMat);
 
     for (const bz of [-196, -210, -224]) {
-      const bArch = ModelFactory.createSciFiCorridorArch(46.5, 11.6, bz === -224 ? 0xffae2b : 0x2cf4e6);
+      const bArch = ModelFactory.createSciFiCorridorArch(46.5, 11.6, bz === -210 ? 0xff4fa8 : 0x52f2ff);
       bArch.position.set(0, 3.0, bz);
       this.group.add(bArch);
     }

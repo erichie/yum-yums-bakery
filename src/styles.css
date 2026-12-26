@@ -540,7 +540,7 @@ body,
 /* Subtitle / Dialogue / Alien Bark Bar */
 #subtitle-box {
   position: fixed;
-  bottom: 96px;
+  bottom: 164px;
   left: 50%;
   transform: translateX(-50%);
   max-width: min(680px, 90vw);

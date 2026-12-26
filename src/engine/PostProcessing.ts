@@ -91,14 +91,14 @@ const DepthSSAOAndVolumetricFogShader = {
         col *= clamp(ao, 0.45, 1.0);
 
         // --- Depth-Driven Volumetric Height + Distance Atmospheric Fog ---
-        // Lower screen half (floor mist) gets richer low-lying volumetric density + subtle animated drift
-        float heightBias = mix(1.38, 0.65, smoothstep(0.08, 0.78, vUv.y));
-        float wisp = fogNoise(vUv * vec2(4.5, 3.0) + vec2(uTime * 0.035, -uTime * 0.02));
-        float fogDist = max(0.0, depth - 3.5);
-        float fogAmount = 1.0 - exp(-fogDist * uFogDensity * heightBias * (0.86 + wisp * 0.28));
-        fogAmount = clamp(fogAmount, 0.0, 0.74);
+        // Lower screen half (floor mist) gets rich Prey/Dead Space low-lying atmospheric mist!
+        float heightBias = mix(1.62, 0.52, smoothstep(0.06, 0.72, vUv.y));
+        float wisp = fogNoise(vUv * vec2(5.0, 3.2) + vec2(uTime * 0.03, -uTime * 0.018));
+        float fogDist = max(0.0, depth - 4.0);
+        float fogAmount = 1.0 - exp(-fogDist * uFogDensity * heightBias * (0.84 + wisp * 0.32));
+        fogAmount = clamp(fogAmount, 0.0, 0.76);
 
-        vec3 volFogCol = mix(uFogColor, uFogAccent, smoothstep(0.15, 0.85, vUv.y) * 0.55 + wisp * 0.25);
+        vec3 volFogCol = mix(uFogColor, uFogAccent, smoothstep(0.12, 0.85, vUv.y) * 0.5 + wisp * 0.25);
         col = mix(col, volFogCol, fogAmount);
       }
 
@@ -118,7 +118,7 @@ const SpiderVerseACESCompositeShader = {
     uTime: { value: 0 },
     uExposure: { value: 1.08 },
     uChromatic: { value: 0.00095 },
-    uEdgeStrength: { value: 0.42 },
+    uEdgeStrength: { value: 0.48 },
     uSpeedlines: { value: 0.0 },
     uDamageFlash: { value: 0.0 },
     uSuperGlow: { value: 0.0 },
@@ -191,8 +191,8 @@ const SpiderVerseACESCompositeShader = {
       vec3 gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
       vec3 gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br;
       float edge = length(gx) + length(gy);
-      float inkMask = smoothstep(0.45, 1.02, edge) * uEdgeStrength;
-      col = mix(col, vec3(0.04, 0.03, 0.09), clamp(inkMask, 0.0, 0.72));
+      float inkMask = smoothstep(0.42, 0.96, edge) * uEdgeStrength;
+      col = mix(col, vec3(0.022, 0.025, 0.038), clamp(inkMask, 0.0, 0.76));
 
       // Comic Radial Speedlines during Destiny crouch-slide / Super Overdrive
       if (uSpeedlines > 0.01) {
@@ -323,19 +323,19 @@ export class PostProcessing {
     this.depthFogPass.uniforms.uCameraFar.value = this.camera.far;
 
     if (opts.isBakery) {
-      // Warm cozy golden café atmospheric hearth haze
-      this.depthFogPass.uniforms.uFogColor.value.setHex(0x28171c);
-      this.depthFogPass.uniforms.uFogAccent.value.setHex(0x523124);
-      this.depthFogPass.uniforms.uFogDensity.value = 0.015;
-      this.depthFogPass.uniforms.uAoStrength.value = 0.52;
-      this.comicPass.uniforms.uExposure.value = 1.12;
+      // Cozy moody pre-dawn golden hearth haze (concept art matched: warm shadows, never overbright!)
+      this.depthFogPass.uniforms.uFogColor.value.setHex(0x1b120e);
+      this.depthFogPass.uniforms.uFogAccent.value.setHex(0x3a261a);
+      this.depthFogPass.uniforms.uFogDensity.value = 0.011;
+      this.depthFogPass.uniforms.uAoStrength.value = 0.58;
+      this.comicPass.uniforms.uExposure.value = 1.04;
     } else {
-      // Moody Prey/Dead Space low-lying indigo/teal volumetric ship mist
-      this.depthFogPass.uniforms.uFogColor.value.setHex(0x0b0a1f);
-      this.depthFogPass.uniforms.uFogAccent.value.setHex(0x1f365c);
-      this.depthFogPass.uniforms.uFogDensity.value = 0.022;
-      this.depthFogPass.uniforms.uAoStrength.value = 0.62;
-      this.comicPass.uniforms.uExposure.value = 1.08;
+      // Gritty Prey/Dead Space low-lying cool industrial gunmetal/slate volumetric mist!
+      this.depthFogPass.uniforms.uFogColor.value.setHex(0x0b121b);
+      this.depthFogPass.uniforms.uFogAccent.value.setHex(0x1c2d3e);
+      this.depthFogPass.uniforms.uFogDensity.value = 0.0165;
+      this.depthFogPass.uniforms.uAoStrength.value = 0.68;
+      this.comicPass.uniforms.uExposure.value = 1.06;
     }
 
     this.comicPass.uniforms.uTime.value += dt;

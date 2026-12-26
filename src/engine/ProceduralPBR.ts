@@ -240,22 +240,22 @@ export const ProceduralPBR = {
       const flourMask = Math.max(0, (flour - 0.62) * 2.2);
 
       if (grout) {
-        return { r: 62, g: 48, b: 46, h: 0.12 + fbm * 0.08, rough: 0.94, ao: 0.72 };
+        return { r: 34, g: 26, b: 24, h: 0.1 + fbm * 0.06, rough: 0.94, ao: 0.58 };
       }
 
-      const baseR = check ? 158 : 216;
-      const baseG = check ? 68 : 196;
-      const baseB = check ? 56 : 158;
-      const noiseTint = 0.92 + fbm * 0.15;
+      const baseR = check ? 142 : 210;
+      const baseG = check ? 54 : 188;
+      const baseB = check ? 44 : 154;
+      const noiseTint = 0.88 + fbm * 0.18;
 
-      const r = baseR * noiseTint * (1 - flourMask * 0.35) + 245 * flourMask * 0.35;
-      const g = baseG * noiseTint * (1 - flourMask * 0.35) + 236 * flourMask * 0.35;
-      const b = baseB * noiseTint * (1 - flourMask * 0.35) + 216 * flourMask * 0.35;
+      const r = baseR * noiseTint * (1 - flourMask * 0.3) + 240 * flourMask * 0.3;
+      const g = baseG * noiseTint * (1 - flourMask * 0.3) + 230 * flourMask * 0.3;
+      const b = baseB * noiseTint * (1 - flourMask * 0.3) + 210 * flourMask * 0.3;
 
-      // Glossy glazed ceramic tile faces (rough ~0.26) vs dusty flour & bevel edges!
-      const rough = Math.min(0.92, 0.25 + (1 - bevel) * 0.22 + flourMask * 0.55 + fbm * 0.1);
-      const h = 0.7 + bevel * 0.26 + fbm * 0.04;
-      const ao = 0.84 + bevel * 0.16;
+      // Glossy worn ceramic tile faces (rough ~0.18..0.34) catching warm oven + cool twilight reflections!
+      const rough = Math.min(0.88, 0.17 + (1 - bevel) * 0.24 + flourMask * 0.58 + fbm * 0.14);
+      const h = 0.72 + bevel * 0.24 + fbm * 0.04;
+      const ao = 0.82 + bevel * 0.18;
       return { r, g, b, h, rough, ao };
     });
   },
@@ -273,18 +273,18 @@ export const ProceduralPBR = {
       const cell = tileableVoronoi(u, v, 10, 53);
 
       if (mortar) {
-        return { r: 78, g: 58, b: 54, h: 0.15 + n * 0.15, rough: 0.96, ao: 0.65 };
+        return { r: 44, g: 34, b: 30, h: 0.12 + n * 0.12, rough: 0.96, ao: 0.55 };
       }
-      const shade = 0.85 + hash2(Math.floor(u * cols + offset) % cols, row, 7) * 0.28;
+      const shade = 0.76 + hash2(Math.floor(u * cols + offset) % cols, row, 7) * 0.34;
       const edge = Math.min((bu - 0.055) / 0.08, (0.945 - bu) / 0.08, (bv - 0.1) / 0.12, (0.9 - bv) / 0.12, 1);
       const h = 0.58 + edge * 0.28 + n * 0.12 + cell * 0.06;
       return {
-        r: 176 * shade * (0.9 + n * 0.2),
-        g: 76 * shade * (0.9 + n * 0.2),
-        b: 60 * shade * (0.9 + n * 0.2),
+        r: 148 * shade * (0.88 + n * 0.22),
+        g: 64 * shade * (0.88 + n * 0.22),
+        b: 46 * shade * (0.88 + n * 0.22),
         h,
-        rough: 0.78 + n * 0.16,
-        ao: 0.78 + edge * 0.22,
+        rough: 0.74 + n * 0.18,
+        ao: 0.74 + edge * 0.26,
       };
     });
   },
@@ -315,91 +315,116 @@ export const ProceduralPBR = {
   },
 
   bakeryWallpaper(rx = 5, ry = 2): ProceduralPBRSet {
-    return buildPBRSet('pbr_bakeryWall', 256, rx, ry, 1.3, (u, v) => {
-      const stripe = Math.floor(u * 8) % 2 === 0;
-      const weave = Math.sin(u * 256 * 0.75) * Math.sin(v * 256 * 0.75) * 0.5 + 0.5;
-      const plaster = tileableFbm(u, v, 8, 3, 83);
-      const baseR = stripe ? 204 : 186;
-      const baseG = stripe ? 176 : 154;
-      const baseB = stripe ? 136 : 114;
+    return buildPBRSet('pbr_bakeryWall', 256, rx, ry, 2.0, (u, v) => {
+      // Cozy warm aged bakery brick-plaster upper wall + dark walnut wood paneling wainscoting (concept-matched!)
+      const plaster = tileableFbm(u, v, 8, 4, 83);
+      if (v > 0.64) {
+        // Warm dark walnut wainscoting paneling along lower wall
+        const panelU = (u * 4) % 1;
+        const recess = panelU > 0.12 && panelU < 0.88 && v > 0.7 && v < 0.94;
+        const rail = Math.abs(v - 0.65) < 0.025;
+        const grain = tileableFbm(u * 2.5, v * 0.6, 8, 3, 97);
+        const shade = rail ? 1.18 : recess ? 0.78 : 0.96;
+        return {
+          r: (74 + grain * 18) * shade,
+          g: (46 + grain * 12) * shade,
+          b: (30 + grain * 8) * shade,
+          h: rail ? 0.9 : recess ? 0.38 : 0.68,
+          rough: 0.42 + grain * 0.22,
+          ao: recess ? 0.76 : 0.95,
+        };
+      }
+      // Upper cozy warm aged plaster & subtle muted vintage stripe
+      const stripe = Math.floor(u * 6) % 2 === 0;
+      const baseR = stripe ? 132 : 122;
+      const baseG = stripe ? 98 : 88;
+      const baseB = stripe ? 74 : 66;
       return {
-        r: baseR * (0.93 + plaster * 0.12),
-        g: baseG * (0.93 + plaster * 0.12),
-        b: baseB * (0.93 + plaster * 0.12),
-        h: 0.5 + weave * 0.12 + plaster * 0.28,
-        rough: 0.76 + plaster * 0.18,
-        ao: 0.94 + weave * 0.06,
+        r: baseR * (0.88 + plaster * 0.2),
+        g: baseG * (0.88 + plaster * 0.2),
+        b: baseB * (0.88 + plaster * 0.2),
+        h: 0.48 + plaster * 0.32,
+        rough: 0.78 + plaster * 0.18,
+        ao: 0.88 + plaster * 0.12,
       };
     });
   },
 
   alienHull(rx = 4, ry = 2): ProceduralPBRSet {
-    return buildPBRSet('pbr_alienHull', 256, rx, ry, 3.4, (u, v) => {
-      // Chamfered sci-fi armor panels + recessed ribs + micro brushed noise + grime AO
-      const seamX = u < 0.032 || u > 0.968 || (v > 0.5 && Math.abs(u - 0.5) < 0.025);
-      const seamY = v < 0.032 || v > 0.968 || Math.abs(v - 0.5) < 0.028;
-      const inVent = u > 0.12 && u < 0.42 && v > 0.14 && v < 0.36 && Math.floor(u * 36) % 2 === 0;
+    return buildPBRSet('pbr_alienHull', 256, rx, ry, 3.6, (u, v) => {
+      // Gritty Prey/Dead Space industrial gunmetal slate bulkheads — weathered seams, rivets, vents, oil grime!
+      const seamX = u < 0.028 || u > 0.972 || (v > 0.48 && Math.abs(u - 0.5) < 0.022);
+      const seamY = v < 0.028 || v > 0.972 || Math.abs(v - 0.48) < 0.026;
+      const inVent = u > 0.14 && u < 0.40 && v > 0.16 && v < 0.34 && Math.floor(u * 34) % 2 === 0;
+      const rivet =
+        ((Math.abs(u - 0.07) < 0.016 || Math.abs(u - 0.93) < 0.016) &&
+          (Math.abs(v - 0.07) < 0.016 || Math.abs(v - 0.42) < 0.016 || Math.abs(v - 0.54) < 0.016 || Math.abs(v - 0.93) < 0.016));
       const fbm = tileableFbm(u, v, 10, 4, 101);
-      const scratch = tileableFbm(u * 2.5, v * 0.5, 12, 3, 127);
+      const scratch = tileableFbm(u * 2.5, v * 0.45, 12, 3, 127);
 
       if (seamX || seamY) {
-        return { r: 16, g: 18, b: 36, h: 0.08, rough: 0.92, ao: 0.55 };
+        return { r: 14, g: 17, b: 22, h: 0.06, rough: 0.92, ao: 0.48 };
       }
       if (inVent) {
-        return { r: 14, g: 17, b: 32, h: 0.16, rough: 0.88, ao: 0.62 };
+        return { r: 10, g: 13, b: 18, h: 0.14, rough: 0.9, ao: 0.54 };
       }
-      // Glowing cyan thin telemetry seam just above horizontal split
-      if (v > 0.445 && v < 0.468 && u > 0.07 && u < 0.93) {
-        return { r: 58, g: 235, b: 228, h: 0.78, rough: 0.2, ao: 1.0 };
+      if (rivet) {
+        return { r: 66, g: 76, b: 88, h: 0.94, rough: 0.24, ao: 1.0 };
       }
 
-      const dSeam = Math.min(u, 1 - u, v, 1 - v, Math.abs(v - 0.5));
-      const bevel = Math.min(1, dSeam / 0.07);
+      const dSeam = Math.min(u, 1 - u, v, 1 - v, Math.abs(v - 0.48));
+      const bevel = Math.min(1, dSeam / 0.065);
       const grime = Math.max(0, 1 - bevel);
+      // Warm oil/rust edge grime contrasting with cool gunmetal slate panel centers (exact concept art match!)
+      const rustMask = Math.max(0, grime * 0.7 + (fbm - 0.58) * 0.9);
+
+      const baseR = (38 + fbm * 18 + scratch * 12) * (0.86 + bevel * 0.18);
+      const baseG = (46 + fbm * 20 + scratch * 12) * (0.86 + bevel * 0.18);
+      const baseB = (56 + fbm * 22 + scratch * 14) * (0.86 + bevel * 0.18);
 
       return {
-        r: (44 + fbm * 22 + scratch * 12) * (0.85 + bevel * 0.18),
-        g: (50 + fbm * 24 + scratch * 14) * (0.85 + bevel * 0.18),
-        b: (86 + fbm * 34 + scratch * 18) * (0.85 + bevel * 0.18),
+        r: baseR * (1 - rustMask * 0.3) + 52 * rustMask * 0.3,
+        g: baseG * (1 - rustMask * 0.35) + 38 * rustMask * 0.35,
+        b: baseB * (1 - rustMask * 0.45) + 30 * rustMask * 0.45,
         h: 0.62 + bevel * 0.28 + scratch * 0.09,
-        rough: 0.26 + grime * 0.46 + fbm * 0.22,
-        ao: 0.72 + bevel * 0.28,
+        rough: 0.28 + grime * 0.46 + fbm * 0.2,
+        ao: 0.68 + bevel * 0.32,
       };
     });
   },
 
   alienFloor(rx = 6, ry = 6): ProceduralPBRSet {
-    return buildPBRSet('pbr_alienFloor', 256, rx, ry, 3.0, (u, v) => {
-      const border = u < 0.035 || u > 0.965 || v < 0.035 || v > 0.965;
-      const treadX = (u * 8) % 1;
-      const treadY = (v * 10) % 1;
-      const isTread = !border && treadX > 0.16 && treadX < 0.84 && treadY > 0.25 && treadY < 0.75;
-      const conduit = Math.abs(v - 0.5) < 0.018;
+    return buildPBRSet('pbr_alienFloor', 256, rx, ry, 3.2, (u, v) => {
+      // Dark industrial steel deck grating (concept-matched: deep charcoal-slate slots + wet brushed steel bars!)
+      const border = u < 0.04 || u > 0.96 || v < 0.04 || v > 0.96;
+      const cellU = (u * 6) % 1;
+      const cellV = (v * 8) % 1;
+      const isHole = !border && cellU > 0.22 && cellU < 0.78 && cellV > 0.22 && cellV < 0.78;
       const fbm = tileableFbm(u, v, 10, 3, 149);
+      const wetPatch = tileableFbm(u, v, 4, 3, 173);
 
       if (border) {
-        return { r: 14, g: 16, b: 32, h: 0.12, rough: 0.92, ao: 0.58 };
+        return { r: 16, g: 20, b: 26, h: 0.22, rough: 0.86, ao: 0.56 };
       }
-      if (conduit) {
-        return { r: 42, g: 196, b: 198, h: 0.45, rough: 0.24, ao: 0.95 };
-      }
-      if (isTread) {
+      if (isHole) {
         return {
-          r: 52 + fbm * 18,
-          g: 58 + fbm * 20,
-          b: 96 + fbm * 26,
-          h: 0.85 + fbm * 0.1,
-          rough: 0.24 + fbm * 0.18, // Polished steel tread ridges catch overhead specular highlights!
-          ao: 1.0,
+          r: 8 + fbm * 6,
+          g: 11 + fbm * 7,
+          b: 15 + fbm * 9,
+          h: 0.12,
+          rough: 0.92,
+          ao: 0.45,
         };
       }
+      // Brushed gunmetal steel grating bars catching crisp wet specular reflections!
+      const wet = wetPatch > 0.56 ? 0.14 : 0.34;
       return {
-        r: 26 + fbm * 14,
-        g: 30 + fbm * 16,
-        b: 54 + fbm * 22,
-        h: 0.36 + fbm * 0.08,
-        rough: 0.76 + fbm * 0.18,
-        ao: 0.74,
+        r: 38 + fbm * 18,
+        g: 46 + fbm * 20,
+        b: 56 + fbm * 22,
+        h: 0.84 + fbm * 0.1,
+        rough: wet + fbm * 0.14,
+        ao: 0.92,
       };
     });
   },

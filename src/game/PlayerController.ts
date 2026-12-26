@@ -198,9 +198,9 @@ export class PlayerController {
     const adsSens = isAds ? 0.58 : 1.0;
     const touchAssist = input.touchMode && onTarget ? 0.64 : 1.0;
     if (!frozen && input.isGameplayActive()) {
-      // Direct 1:1 mouse/touch delta + smooth outer-rim continuous turn when thumb is pinned to stick edge
-      const rimYaw = input.virtualLookX * 2.55 * dt;
-      const rimPitch = input.virtualLookY * 1.45 * dt;
+      // Direct 1:1 mouse/touch delta + gentle outer-rim continuous turn only when pinned at edge
+      const rimYaw = input.virtualLookX * 1.35 * dt;
+      const rimPitch = input.virtualLookY * 0.75 * dt;
       this.lastLookDeltaX = (look.dx + rimYaw) * adsSens * touchAssist;
       this.lastLookDeltaY = (look.dy + rimPitch) * adsSens * touchAssist;
       this.yaw -= this.lastLookDeltaX;
@@ -347,60 +347,46 @@ export class PlayerController {
       this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
     }
 
-    // Jump + True Destiny Directional Lift/Glide (can cancel & re-feather mid-air!)
+    // Crisp, grounded Jump + Controlled Double-Jump (NO floaty moon-gravity flying when sprinting!)
     if (this.jumpBufferTimer > 0) {
       if (this.coyoteTimer > 0) {
-        this.velocity.y = 8.9;
+        this.velocity.y = 9.4;
         if (this.isSliding) {
-          // Iconic Destiny Slide-Jump momentum launch!
+          // Crisp Destiny Slide-Jump carry (bounded so player never flies uncontrollably!)
           this.isSliding = false;
-          this.velocity.x *= 1.15;
-          this.velocity.z *= 1.15;
+          this.velocity.x *= 1.04;
+          this.velocity.z *= 1.04;
         }
         this.isGrounded = false;
         this.coyoteTimer = 0;
         this.jumpBufferTimer = 0;
         this.landDipVel += 1.4;
         this.audio.playJump(false);
-      } else if (!this.isInBakery && this.glideFuel > 0.12) {
-        if (this.airJumpsUsed === 0) {
-          // Initial Destiny Baker's Jet-Lift burst (directional forward + upward!)
-          this.airJumpsUsed = 1;
-          this.velocity.y = Math.max(this.velocity.y * 0.25, 0) + 9.1;
-          if (wishDir.lengthSq() > 0.01) {
-            this.velocity.x += wishDir.x * 3.4;
-            this.velocity.z += wishDir.z * 3.4;
-          }
-          this.isGliding = true;
-          this.jumpBufferTimer = 0;
-          this.fovPunch = 2.8;
-          this.audio.playJump(true);
-        } else {
-          // Toggle / re-feather glide mid-air like Destiny Lift/Glide!
-          this.isGliding = !this.isGliding;
-          if (this.isGliding) {
-            this.velocity.y = Math.max(this.velocity.y, 1.8);
-            this.audio.playJump(true);
-          }
-          this.jumpBufferTimer = 0;
-        }
+      } else if (!this.isInBakery && this.airJumpsUsed === 0) {
+        // Crisp single mid-air Destiny Hunter Double-Jump — no forward rocket launch, no float hover!
+        this.airJumpsUsed = 1;
+        this.velocity.y = 8.4;
+        this.isGliding = false;
+        this.jumpBufferTimer = 0;
+        this.fovPunch = 1.6;
+        this.audio.playJump(true);
       }
     }
 
-    // Feathering glide physics vs crisp gravity drop
-    if (!this.isGrounded && this.airJumpsUsed > 0 && (this.isGliding || input.isDown('Space')) && this.glideFuel > 0) {
-      if (input.isDown('Space') || this.isGliding) {
-        this.isGliding = true;
-        this.glideFuel = Math.max(0, this.glideFuel - dt * 0.68);
-        this.velocity.y = Math.max(this.velocity.y - 7.0 * dt, -1.25);
-        if (wishDir.lengthSq() > 0.01) {
-          this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, wishDir.x * 9.5, Math.min(1, dt * 4.5));
-          this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, wishDir.z * 9.5, Math.min(1, dt * 4.5));
-        }
+    // Weighted Halo/Destiny Gravity (snappy ascent 31.5 m/s², heavier grounded descent 37.0 m/s² — ZERO float!)
+    this.isGliding = false;
+    const grav = this.velocity.y < 0 ? 37.0 : 31.5;
+    this.velocity.y -= grav * dt;
+
+    // Cap horizontal air speed while jumping so sprint-jumping never launches/flies across rooms!
+    if (!this.isGrounded && !this.isSliding) {
+      const hSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+      const maxAirSpeed = 10.8 * superMult;
+      if (hSpeed > maxAirSpeed) {
+        const s = maxAirSpeed / hSpeed;
+        this.velocity.x *= s;
+        this.velocity.z *= s;
       }
-    } else {
-      this.isGliding = false;
-      this.velocity.y -= 24.5 * dt;
     }
 
     // Auto-Mantle / Ledge Vault with camera clamber nod
