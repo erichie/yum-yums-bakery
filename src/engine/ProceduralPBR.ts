@@ -326,16 +326,17 @@ export const ProceduralPBR = {
       const tone = 0.84 + hash2(plankIdx, 1, 9) * 0.26;
 
       if (seam) {
-        return { r: 42, g: 22, b: 10, h: 0.14, rough: 0.94, ao: 0.56 };
+        return { r: 34, g: 18, b: 9, h: 0.12, rough: 0.94, ao: 0.5 };
       }
-      const edgeAO = Math.min(1, Math.min(pv, 1 - pv) / 0.08);
+      const edgeAO = Math.min(1, Math.min(pv, 1 - pv) / 0.09);
+      // Rich warm caramel-honey stained European butcher-block oak (makes snowy white flour clouds pop dramatically!)
       return {
-        r: (154 + ring * 24 + (fine - 0.5) * 14) * tone,
-        g: (110 + ring * 18 + (fine - 0.5) * 10) * tone,
-        b: (72 + ring * 12 + (fine - 0.5) * 6) * tone,
-        h: 0.62 + ring * 0.2 + grain * 0.12 + edgeAO * 0.06,
-        rough: 0.36 + (1 - ring) * 0.24 + fine * 0.14,
-        ao: 0.8 + edgeAO * 0.2,
+        r: (146 + ring * 26 + (fine - 0.5) * 16) * tone,
+        g: (96 + ring * 18 + (fine - 0.5) * 11) * tone,
+        b: (54 + ring * 11 + (fine - 0.5) * 7) * tone,
+        h: 0.62 + ring * 0.22 + grain * 0.12 + edgeAO * 0.06,
+        rough: 0.34 + (1 - ring) * 0.24 + fine * 0.14,
+        ao: 0.78 + edgeAO * 0.22,
       };
     });
   },

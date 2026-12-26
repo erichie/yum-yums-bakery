@@ -1374,14 +1374,14 @@ export const ModelFactory = {
       c.height = 256;
       const ctx = c.getContext('2d')!;
       const bg = ctx.createLinearGradient(0, 0, 512, 0);
-      // Antique tarnished French bronze-copper (deep espresso-bronze bellies + soft warm champagne specular — ZERO neon orange!)
-      bg.addColorStop(0.0, '#4a291b');
-      bg.addColorStop(0.22, '#8f5538');
-      bg.addColorStop(0.37, '#d9ab84');
-      bg.addColorStop(0.55, '#7a452d');
-      bg.addColorStop(0.76, '#422419');
-      bg.addColorStop(0.92, '#9e6242');
-      bg.addColorStop(1.0, '#4a291b');
+      // Heirloom burnished French copperware (rich dark bronze shadow + glowing champagne-copper specular highlight band!)
+      bg.addColorStop(0.0, '#542c1a');
+      bg.addColorStop(0.2, '#a8603a');
+      bg.addColorStop(0.35, '#f0c492');
+      bg.addColorStop(0.5, '#8e4e2e');
+      bg.addColorStop(0.74, '#472517');
+      bg.addColorStop(0.9, '#ba6d42');
+      bg.addColorStop(1.0, '#542c1a');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, 512, 256);
       // Hammered artisan copper dimples & aged heat patina

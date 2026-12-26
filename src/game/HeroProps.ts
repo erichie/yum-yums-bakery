@@ -290,11 +290,11 @@ export function createBrickHearthOven(): {
   const brickMat = createStylizedMaterial({
     map: brickPbr.map,
     normalMap: brickPbr.normalMap,
-    normalScale: 1.35,
+    normalScale: 1.45,
     roughnessMap: brickPbr.roughnessMap,
-    color: 0xd6b09a,
-    rimColor: 0xff9438,
-    rimStrength: 0.22,
+    color: 0xdca88a,
+    rimColor: 0xe69a52,
+    rimStrength: 0.18,
   });
   brickMat.vertexColors = true;
 
