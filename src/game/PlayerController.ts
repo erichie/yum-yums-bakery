@@ -93,20 +93,22 @@ export class PlayerController {
     this.audio = audio;
   }
 
-  public initPhysics(spawnPos: THREE.Vector3, spawnYaw = 0): void {
+  public initPhysics(spawnPos: THREE.Vector3, spawnYaw = 0, spawnPitch = 0): void {
     const res = this.physics.createPlayerController();
     this.body = res.body;
     this.collider = res.collider;
     this.controller = res.controller;
-    this.teleport(spawnPos, spawnYaw);
+    this.teleport(spawnPos, spawnYaw, spawnPitch);
   }
 
-  public teleport(pos: THREE.Vector3, yaw?: number): void {
+  public teleport(pos: THREE.Vector3, yaw?: number, pitch?: number): void {
     this.position.copy(pos);
     this.velocity.set(0, 0, 0);
     if (yaw !== undefined) {
       this.yaw = yaw;
-      this.pitch = 0;
+      this.pitch = pitch ?? 0;
+    } else if (pitch !== undefined) {
+      this.pitch = pitch;
     }
     if (this.body) {
       this.body.setNextKinematicTranslation({ x: pos.x, y: pos.y + 0.92, z: pos.z });

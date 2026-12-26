@@ -758,8 +758,8 @@ export class Game {
     this.hud.setScreenFlash('#ffffff', 0);
 
     this.player.isInBakery = true;
-    // Spawn framing the checkerboard floor aisles, stainless range, red mixer, walnut prep island, cookies, pink cake, roaring Brick Hearth Oven, copper pot rack & centered rainy-window saucer!
-    this.player.initPhysics(new THREE.Vector3(-2.85, 0.2, 2.22), -0.46);
+    // Exact concept-art framing: full left range + mixer, overhead copper pot rack, roaring brick oven, foreground butcher-block workspace + cookies + cake + bowls, and BOTH right-aisle barstools under the unobstructed rainy-window saucer!
+    this.player.initPhysics(new THREE.Vector3(-2.62, 0.2, 1.94), -0.44, -0.11);
     this.mode = 'bakery';
     this.previousActiveMode = 'bakery';
     this.hud.setGrayboxMode(false);

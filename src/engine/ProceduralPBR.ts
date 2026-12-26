@@ -340,6 +340,23 @@ export const ProceduralPBR = {
     });
   },
 
+  bakeryCeiling(rx = 3, ry = 3): ProceduralPBRSet {
+    // Aged smoky warm-taupe artisan plaster ceiling with painterly trowel mottling (NEVER a flat solid CG ceiling!)
+    return buildPBRSet('pbr_bakeryCeiling_v1', 256, rx, ry, 1.4, (u, v) => {
+      const fbm = tileableFbm(u, v, 6, 4, 131);
+      const fine = tileableFbm(u, v, 18, 3, 149);
+      const mottle = 0.78 + fbm * 0.32 + (fine - 0.5) * 0.08;
+      return {
+        r: 96 * mottle,
+        g: 76 * mottle,
+        b: 60 * mottle,
+        h: 0.5 + fbm * 0.24 + (fine - 0.5) * 0.12,
+        rough: 0.88 + fine * 0.1,
+        ao: 0.84 + fbm * 0.16,
+      };
+    });
+  },
+
   walnutCabinet(rx = 2, ry = 1): ProceduralPBRSet {
     // Rich hand-inked raised-panel dark walnut cabinetry with recessed bevel frame & warm brass sheen!
     return buildPBRSet('pbr_walnutCab_v1', 512, rx, ry, 2.6, (u, v) => {

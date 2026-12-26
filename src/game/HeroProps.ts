@@ -234,16 +234,16 @@ function getFlamePlumeTex(): THREE.CanvasTexture {
   c.height = 256;
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, 256, 256);
-  // Layered painterly organic licking flame tongues (deep moody hearth amber-orange -> warm gold core — ZERO blown-out neon!)
+  // Layered painterly organic licking flame tongues (tall warm golden-orange campfire tongues over dark charred logs!)
   const tongues: [number, number, number, number, string, string][] = [
-    [64, 240, 44, 112, 'rgba(218, 92, 22, 0.82)', 'rgba(180, 52, 10, 0)'],
-    [192, 240, 42, 108, 'rgba(210, 88, 20, 0.8)', 'rgba(175, 48, 10, 0)'],
-    [128, 242, 62, 174, 'rgba(232, 128, 32, 0.88)', 'rgba(195, 68, 14, 0)'],
-    [98, 242, 44, 140, 'rgba(242, 166, 52, 0.86)', 'rgba(210, 96, 20, 0)'],
-    [156, 242, 42, 134, 'rgba(240, 162, 50, 0.86)', 'rgba(205, 92, 20, 0)'],
-    [128, 244, 30, 96, 'rgba(255, 228, 148, 0.92)', 'rgba(235, 168, 56, 0)'],
-    [108, 244, 20, 74, 'rgba(255, 234, 164, 0.88)', 'rgba(235, 174, 62, 0)'],
-    [146, 244, 18, 68, 'rgba(255, 234, 164, 0.88)', 'rgba(235, 174, 62, 0)'],
+    [54, 240, 48, 134, 'rgba(218, 88, 18, 0.86)', 'rgba(170, 46, 8, 0)'],
+    [200, 240, 46, 128, 'rgba(212, 84, 18, 0.84)', 'rgba(165, 42, 8, 0)'],
+    [128, 242, 70, 204, 'rgba(236, 126, 28, 0.92)', 'rgba(190, 62, 12, 0)'],
+    [94, 242, 48, 162, 'rgba(246, 166, 46, 0.9)', 'rgba(205, 88, 18, 0)'],
+    [160, 242, 46, 156, 'rgba(244, 162, 44, 0.9)', 'rgba(200, 84, 18, 0)'],
+    [128, 244, 34, 114, 'rgba(255, 224, 136, 0.94)', 'rgba(235, 160, 48, 0)'],
+    [106, 244, 22, 88, 'rgba(255, 232, 154, 0.9)', 'rgba(235, 168, 56, 0)'],
+    [148, 244, 20, 82, 'rgba(255, 232, 154, 0.9)', 'rgba(235, 168, 56, 0)'],
   ];
   for (const [cx, baseY, rx, h, c0, c1] of tongues) {
     ctx.save();
@@ -362,7 +362,7 @@ export function createBrickHearthOven(): {
   plinthGeo.translate(0, 0, -0.78);
   const plinthUV = plinthGeo.attributes.uv;
   for (let i = 0; i < plinthUV.count; i++) {
-    plinthUV.setXY(i, plinthUV.getX(i) * 0.42, plinthUV.getY(i) * 0.42);
+    plinthUV.setXY(i, plinthUV.getX(i) * 0.27, plinthUV.getY(i) * 0.27);
   }
   paintVerticalSoot(plinthGeo, 0.0, 1.2, 0.82, 0.62);
   const plinthMesh = new THREE.Mesh(plinthGeo, brickMat);
@@ -432,40 +432,27 @@ export function createBrickHearthOven(): {
   mouthHole.closePath();
   domeShape.holes.push(mouthHole);
 
-  const domeFrontGeo = new THREE.ExtrudeGeometry(domeShape, { depth: 0.72, bevelEnabled: true, bevelThickness: 0.055, bevelSize: 0.045, bevelSegments: 3, curveSegments: 22 });
-  domeFrontGeo.translate(0, 1.3, 0.02);
+  // Single continuous deep brick vault extrusion (eliminates the ghost seam line between front and rear extrusions!)
+  const domeFrontGeo = new THREE.ExtrudeGeometry(domeShape, { depth: 1.54, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 3, curveSegments: 24 });
+  domeFrontGeo.translate(0, 1.3, -0.78);
   const domeUV = domeFrontGeo.attributes.uv;
   for (let i = 0; i < domeUV.count; i++) {
-    domeUV.setXY(i, domeUV.getX(i) * 0.42, domeUV.getY(i) * 0.42);
+    domeUV.setXY(i, domeUV.getX(i) * 0.27, domeUV.getY(i) * 0.27);
   }
-  paintVerticalSoot(domeFrontGeo, 1.3, 4.75, 0.98, 0.44);
+  paintVerticalSoot(domeFrontGeo, 1.3, 4.75, 1.0, 0.42);
   const domeFront = new THREE.Mesh(domeFrontGeo, brickMat);
+  domeFront.userData.skipNormalOutline = true;
   g.add(domeFront);
 
-  // Solid brick rear oven body behind the open firebox cavern (z = -0.85..+0.05) + chimney back
-  const rearDomeShape = new THREE.Shape();
-  rearDomeShape.moveTo(-1.66, 0.0);
-  rearDomeShape.lineTo(-1.66, 0.56);
-  rearDomeShape.bezierCurveTo(-1.66, 1.28, -1.24, 1.76, -0.78, 2.02);
-  rearDomeShape.lineTo(-0.78, 3.45);
-  rearDomeShape.lineTo(0.78, 3.45);
-  rearDomeShape.lineTo(0.78, 2.02);
-  rearDomeShape.bezierCurveTo(1.24, 1.76, 1.66, 1.28, 1.66, 0.56);
-  rearDomeShape.lineTo(1.66, 0.0);
-  rearDomeShape.closePath();
-  const rearDomeGeo = new THREE.ExtrudeGeometry(rearDomeShape, { depth: 0.85, bevelEnabled: false, curveSegments: 16 });
-  rearDomeGeo.translate(0, 1.3, -0.83);
-  const rUV = rearDomeGeo.attributes.uv;
-  for (let i = 0; i < rUV.count; i++) {
-    rUV.setXY(i, rUV.getX(i) * 0.42, rUV.getY(i) * 0.42);
-  }
-  paintVerticalSoot(rearDomeGeo, 1.3, 4.75, 0.85, 0.38);
-  const rearDome = new THREE.Mesh(rearDomeGeo, brickMat);
-  g.add(rearDome);
+  // Clean recessed soot-brick back closure sealing behind the open firebox cavern (z = -0.82)
+  const fireRearSeal = new THREE.Mesh(new THREE.BoxGeometry(1.88, 1.18, 0.16), sootMat);
+  fireRearSeal.position.set(0, 1.82, -0.78);
+  g.add(fireRearSeal);
 
   // Corbel brick trim shelf where the bell vault transitions into the chimney breast
   const chimneyCorbel = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.14, 1.62), brickArchDarkMat);
   chimneyCorbel.position.set(0, 3.34, -0.02);
+  chimneyCorbel.userData.skipNormalOutline = true;
   g.add(chimneyCorbel);
 
   // 4. Deep Soot-Blackened Firebox Cavern + 17 Radial Brick Voussoir Arch Stones + Painterly Roaring Hearth Fire!

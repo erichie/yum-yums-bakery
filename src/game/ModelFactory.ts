@@ -1452,30 +1452,30 @@ export const ModelFactory = {
       }
     }
 
-    // 6 Deep Sculpted 3D LatheGeometry Hammered Copper Saucepans & Skillets hung in dramatic 3/4 profile (concept art!)
-    // Positive 3/4 yaw (+0.96..+1.26) shows gleaming curved copper cylindrical drums catching warm oven & cool window reflections!
-    const panSpecs: [number, number, number, number, number][] = [
-      [-1.18, 0.36, 0.21, 0.17, 1.08],
-      [-0.44, 0.36, 0.25, 0.22, 1.18],
-      [0.36, 0.36, 0.19, 0.15, 1.02],
-      [1.14, 0.36, 0.26, 0.24, 1.24],
-      [-0.82, -0.36, 0.22, 0.14, 1.14],
-      [0.78, -0.36, 0.23, 0.16, 1.06],
+    // 7 Varied Eclectic 3D LatheGeometry Hammered French Copper Saucepans & Open Skillets hung at natural staggered heights!
+    const panSpecs: [number, number, number, number, number, number][] = [
+      [-1.34, 0.36, 0.22, 0.085, 0.72, 0.38], // Far-left shallow skillet showing hint of seasoned pewter interior
+      [-0.78, 0.36, 0.24, 0.22, 1.12, 0.32], // Deep hammered copper saucepan
+      [-0.14, 0.36, 0.25, 0.24, 1.04, 0.26], // Hero tall copper stockpot
+      [0.44, 0.36, 0.2, 0.11, 0.82, 0.42], // Mid-right shallow skillet
+      [1.08, 0.36, 0.27, 0.25, 1.18, 0.3], // Hero right gleaming copper saucepan
+      [-0.44, -0.36, 0.19, 0.16, 1.24, 0.46], // Back-left small saucepot
+      [0.72, -0.36, 0.22, 0.12, 0.96, 0.38], // Back-right skillet
     ];
-    for (const [px, pz, rad, depth, yaw] of panSpecs) {
+    for (const [px, pz, rad, depth, yaw, handleLen] of panSpecs) {
       const pGrp = new THREE.Group();
       pGrp.position.set(px, -0.02, pz);
       pGrp.rotation.y = yaw;
       // S-hook
-      const hook = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0085, 6, 12, Math.PI * 1.45), iron);
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.009, 6, 12, Math.PI * 1.45), iron);
       hook.position.y = -0.05;
-      // Long curved forged iron pan handle hanging downward from S-hook
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.014), iron);
-      handle.position.set(0, -0.24, 0);
+      // Forged iron pan handle hanging downward from S-hook
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.032, handleLen, 0.015), iron);
+      handle.position.set(0, -0.07 - handleLen * 0.5, 0);
       // Rivet tab connecting handle to deep copper pan body
       const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.025, 8), brass);
       rivet.rotation.x = Math.PI / 2;
-      rivet.position.set(0, -0.4, 0.01);
+      rivet.position.set(0, -0.07 - handleLen + 0.02, 0.01);
       // Deep sculpted 3D cylindrical hammered copper saucepan / skillet
       const panPts = [
         new THREE.Vector2(0.001, 0),
@@ -1486,13 +1486,13 @@ export const ModelFactory = {
       ];
       const panBody = new THREE.Mesh(new THREE.LatheGeometry(panPts, 20), copper);
       panBody.rotation.x = Math.PI / 2;
-      panBody.position.set(0, -0.4 - rad * 0.88, -depth * 0.45);
+      panBody.position.set(0, -0.07 - handleLen - rad * 0.86, -depth * 0.45);
       // Recessed warm dark-pewter interior lining
       const inner = new THREE.Mesh(new THREE.CircleGeometry(rad * 0.93, 18), tinInner);
-      inner.position.set(0, -0.4 - rad * 0.88, depth * 0.46);
+      inner.position.set(0, -0.07 - handleLen - rad * 0.86, depth * 0.46);
       // Gleaming copper rim lip
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(rad * 1.0, 0.012, 8, 20), copper);
-      rim.position.set(0, -0.4 - rad * 0.88, depth * 0.54);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(rad * 1.0, 0.013, 8, 20), copper);
+      rim.position.set(0, -0.07 - handleLen - rad * 0.86, depth * 0.54);
       pGrp.add(hook, handle, rivet, panBody, inner, rim);
       g.add(pGrp);
     }
