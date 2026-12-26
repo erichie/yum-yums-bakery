@@ -119,6 +119,8 @@ function earthMat(opts: {
   depthWrite?: boolean;
   rimStrength?: number;
   halftoneStrength?: number;
+  sssColor?: THREE.ColorRepresentation;
+  sssStrength?: number;
 }): THREE.MeshStandardMaterial {
   const m = createStylizedMaterial({
     color: opts.color,
@@ -135,6 +137,8 @@ function earthMat(opts: {
     rimColor: 0xfff4e0,
     rimStrength: opts.rimStrength ?? 0.15,
     halftoneStrength: opts.halftoneStrength ?? 0.14,
+    sssColor: opts.sssColor,
+    sssStrength: opts.sssStrength ?? 0.0,
   });
   m.envMapIntensity = Math.min(0.38, opts.envMapIntensity ?? 0.24);
   if (opts.depthWrite !== undefined) {
@@ -450,8 +454,10 @@ export function createArticulatedChefHand(side: 'left' | 'right'): ChefHandRig {
     roughness: 0.58,
     metalness: 0.0,
     envMapIntensity: 0.18,
-    rimStrength: 0.1,
+    rimStrength: 0.12,
     halftoneStrength: 0.08,
+    sssColor: 0xff7354,
+    sssStrength: 0.24,
   });
   const creaseMat = earthMat({
     color: 0xdda07e,
@@ -460,14 +466,18 @@ export function createArticulatedChefHand(side: 'left' | 'right'): ChefHandRig {
     envMapIntensity: 0.16,
     rimStrength: 0.1,
     halftoneStrength: 0.08,
+    sssColor: 0xff6e4f,
+    sssStrength: 0.2,
   });
   const knuckleMat = earthMat({
     color: 0xd99674,
     roughness: 0.6,
     metalness: 0.0,
     envMapIntensity: 0.16,
-    rimStrength: 0.1,
+    rimStrength: 0.12,
     halftoneStrength: 0.08,
+    sssColor: 0xff6b4d,
+    sssStrength: 0.26,
   });
   const nailMat = earthMat({
     color: 0xf6dfd3,

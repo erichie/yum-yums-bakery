@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createStylizedMaterial, addInkOutline, ProceduralTextures } from '../engine/SpiderVerseShader';
+import { ProceduralPBR } from '../engine/ProceduralPBR';
+import { createVolumetricBeamMaterial } from '../engine/CausticsShader';
 
 /**
  * High-Craft Sculpted 3D Character, Boss & Hero Environment Asset Factory
@@ -12,12 +14,17 @@ export const ModelFactory = {
   // =========================================================================
   createSkitterModel(): { group: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; limbs: THREE.Object3D[] } {
     const g = new THREE.Group();
+    const chitinPbr = ProceduralPBR.alienChitin(2, 2);
     const chitin = createStylizedMaterial({
       color: 0x452b7a,
-      roughness: 0.3,
+      normalMap: chitinPbr.normalMap,
+      normalScale: 0.9,
+      roughnessMap: chitinPbr.roughnessMap,
       metalness: 0.35,
       rimColor: 0x7dff5b,
       rimStrength: 0.72,
+      sssColor: 0x7dff5b,
+      sssStrength: 0.22,
     });
     const underbelly = createStylizedMaterial({ color: 0x261742, roughness: 0.55 });
     const glowEyeMat = new THREE.MeshBasicMaterial({ color: 0xffae2b });
@@ -109,7 +116,17 @@ export const ModelFactory = {
   // =========================================================================
   createTrooperModel(): { group: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; limbs: THREE.Object3D[] } {
     const g = new THREE.Group();
-    const skin = createStylizedMaterial({ color: 0x2f8f77, roughness: 0.42, rimColor: 0x2cf4e6, rimStrength: 0.6 });
+    const skinPbr = ProceduralPBR.alienChitin(2, 2);
+    const skin = createStylizedMaterial({
+      color: 0x2f8f77,
+      normalMap: skinPbr.normalMap,
+      normalScale: 0.7,
+      roughnessMap: skinPbr.roughnessMap,
+      rimColor: 0x2cf4e6,
+      rimStrength: 0.6,
+      sssColor: 0x58ffd2,
+      sssStrength: 0.28,
+    });
     const suit = createStylizedMaterial({ color: 0x2b254f, metalness: 0.58, roughness: 0.32, rimColor: 0xff5da2, rimStrength: 0.52 });
     const mittMat = createStylizedMaterial({ color: 0xffcf33, roughness: 0.78, rimColor: 0xff5da2 });
     const steelMat = createStylizedMaterial({ color: 0xd4e2f0, metalness: 0.85, roughness: 0.2 });
@@ -465,9 +482,19 @@ export const ModelFactory = {
     }
 
     // Furious Horned Alien Critic Head + Hinged Jaw + Towering 12-Pleat Holographic Toque (CRIT WEAKSPOT!)
+    const bossPbr = ProceduralPBR.alienChitin(2, 2);
     const head = new THREE.Mesh(
       new THREE.SphereGeometry(0.68, 18, 14),
-      createStylizedMaterial({ color: 0xff5da2, emissive: 0x991b54, emissiveIntensity: 0.5, rimColor: 0x2cf4e6 })
+      createStylizedMaterial({
+        color: 0xff5da2,
+        normalMap: bossPbr.normalMap,
+        normalScale: 0.65,
+        emissive: 0x991b54,
+        emissiveIntensity: 0.5,
+        rimColor: 0x2cf4e6,
+        sssColor: 0xff82bc,
+        sssStrength: 0.38,
+      })
     );
     head.position.set(0, 3.68, 0.14);
     addInkOutline(head, 1.04);
@@ -778,16 +805,11 @@ export const ModelFactory = {
     return g;
   },
 
-  createVolumetricShaft(topR: number, bottomR: number, height: number, color: number, opacity = 0.09): THREE.Mesh {
-    const mat = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(topR, bottomR, height, 18, 1, true), mat);
+  createVolumetricShaft(topR: number, bottomR: number, height: number, color: number, opacity = 0.16): THREE.Mesh {
+    // True FBM procedural-noise animated volumetric light shaft with soft Fresnel edge fade!
+    const mat = createVolumetricBeamMaterial(color, opacity * 1.55);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(topR, bottomR, height, 24, 1, true), mat);
+    mesh.userData.animatedShaderMat = mat;
     mesh.raycast = () => {};
     return mesh;
   },

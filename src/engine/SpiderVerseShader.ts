@@ -7,10 +7,16 @@ export interface StylizedMaterialOptions {
   roughness?: number;
   metalness?: number;
   map?: THREE.Texture | null;
+  normalMap?: THREE.Texture | null;
+  normalScale?: number;
+  roughnessMap?: THREE.Texture | null;
   bumpMap?: THREE.Texture | null;
   bumpScale?: number;
   rimColor?: THREE.ColorRepresentation;
   rimStrength?: number;
+  rimPower?: number;
+  sssColor?: THREE.ColorRepresentation;
+  sssStrength?: number;
   halftoneStrength?: number;
   transparent?: boolean;
   opacity?: number;
@@ -20,9 +26,7 @@ export interface StylizedMaterialOptions {
 
 /**
  * Generates a stylized Spider-Verse HDR-feel Environment Map (PMREM)
- * so metallic surfaces (Damascus chef knife, copper torch, stainless sifter,
- * alien hull bulkheads, glass cases, cookie-sheet shields) catch crisp comic
- * cyan / magenta / warm-amber specular reflections instead of looking flat.
+ * so metallic & rough-mapped surfaces catch crisp specular reflections.
  */
 export function createStylizedEnvMap(renderer: THREE.WebGLRenderer, warmMode = false): THREE.Texture {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -59,33 +63,41 @@ export function createStylizedEnvMap(renderer: THREE.WebGLRenderer, warmMode = f
 }
 
 /**
- * Spider-Verse Stylized AAA Lighting Shader v2
- * - Full PBR multi-light + environment reflection support
- * - Smooth painterly cel bands with rich indigo/violet shadow bounce (never muddy crushed black!)
- * - Crisp screen-space rotated Ben-Day halftone dots in shadow midtone transitions
- * - Dual-tone Fresnel chromatic rim highlights for iconic Spider-Verse silhouettes
+ * Spider-Verse AAA PBR Stylized Shader v3
+ * Integrates:
+ * - Tangent-space Normal Mapping & Paired Roughness Maps
+ * - View-dependent Subsurface Scattering (SSS) wrap & back-lit translucency
+ * - Schlick Fresnel Chromatic Rim Lighting
+ * - Procedural GLSL micro-grain + angled Ben-Day Halftone shadow dots
+ * - Painterly cel-PBR luminance bands with colored shadow bounce
  */
 export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THREE.MeshStandardMaterial {
+  const nScale = opts.normalScale ?? 1.0;
   const mat = new THREE.MeshStandardMaterial({
     color: opts.color ?? 0xffffff,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 1.0,
-    roughness: opts.roughness ?? 0.58,
+    roughness: opts.roughnessMap ? 1.0 : (opts.roughness ?? 0.58),
     metalness: opts.metalness ?? 0.12,
     map: opts.map ?? null,
-    bumpMap: opts.bumpMap ?? null,
+    normalMap: opts.normalMap ?? null,
+    normalScale: new THREE.Vector2(nScale, nScale),
+    roughnessMap: opts.roughnessMap ?? null,
+    bumpMap: opts.normalMap ? null : (opts.bumpMap ?? null),
     bumpScale: opts.bumpScale ?? 0.045,
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1.0,
     side: opts.side ?? THREE.FrontSide,
     flatShading: opts.flatShading ?? false,
-    // Realistic PBR reflection balance: subtle on matte walls/wood, gleaming on true metals
-    envMapIntensity: (opts.metalness ?? 0.12) > 0.45 ? 0.82 : 0.32,
+    envMapIntensity: (opts.metalness ?? 0.12) > 0.45 ? 0.82 : 0.34,
   });
 
   const rimColor = new THREE.Color(opts.rimColor ?? 0x4ef6ff);
-  const rimStrength = opts.rimStrength ?? 0.48;
-  const halftoneStrength = opts.halftoneStrength ?? 0.24;
+  const rimStrength = opts.rimStrength ?? 0.44;
+  const rimPower = opts.rimPower ?? 2.8;
+  const sssColor = new THREE.Color(opts.sssColor ?? 0xff9e7d);
+  const sssStrength = opts.sssStrength ?? 0.0;
+  const halftoneStrength = opts.halftoneStrength ?? 0.22;
 
   mat.userData.rimColor = rimColor;
   mat.userData.rimStrength = rimStrength;
@@ -94,6 +106,9 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = { value: rimColor };
     shader.uniforms.uRimStrength = { value: rimStrength };
+    shader.uniforms.uRimPower = { value: rimPower };
+    shader.uniforms.uSssColor = { value: sssColor };
+    shader.uniforms.uSssStrength = { value: sssStrength };
     shader.uniforms.uHalftoneStrength = { value: halftoneStrength };
     mat.userData.shader = shader;
 
@@ -101,47 +116,66 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
       `
       uniform vec3 uRimColor;
       uniform float uRimStrength;
+      uniform float uRimPower;
+      uniform vec3 uSssColor;
+      uniform float uSssStrength;
       uniform float uHalftoneStrength;
+
+      float svHash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
       ` + shader.fragmentShader;
 
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <dithering_fragment>',
       `
-      // --- Spider-Verse AAA Painterly Cel-PBR + Ben-Day Halftone + Colored Shadow Bounce ---
+      // --- Spider-Verse AAA PBR v3: Cel Bands + Procedural Micro-Noise + SSS + Schlick Fresnel Rim ---
       vec3 baseRgb = gl_FragColor.rgb;
       float luma = dot(baseRgb, vec3(0.299, 0.587, 0.114));
 
-      // Gentle painterly quantization while preserving bright PBR speculars & bloom
+      // Gentle painterly cel quantization preserving linear HDR specular & bloom headroom
       float clampedLuma = clamp(luma, 0.0, 1.0);
-      float stepped = floor(clampedLuma * 5.0 + 0.35) / 5.0;
-      float stylizedLuma = mix(clampedLuma, stepped, 0.36);
+      float stepped = floor(clampedLuma * 5.2 + 0.34) / 5.2;
+      float stylizedLuma = mix(clampedLuma, stepped, 0.32);
       float ratio = (luma > 0.004) ? (stylizedLuma / max(luma, 0.004)) : 1.0;
-      vec3 celRgb = mix(baseRgb, baseRgb * clamp(ratio, 0.68, 1.32), 0.65);
+      vec3 celRgb = mix(baseRgb, baseRgb * clamp(ratio, 0.72, 1.28), 0.58);
 
-      // Rich Spider-Verse colored shadow lift (subtle realistic bounce without washing out shadows)
-      vec3 shadowBounce = vec3(0.045, 0.038, 0.095);
+      // Colored Spider-Verse shadow bounce lift
+      vec3 shadowBounce = vec3(0.032, 0.028, 0.072);
       float darkLift = smoothstep(0.18, 0.0, clampedLuma);
-      celRgb = max(celRgb, mix(celRgb, celRgb + shadowBounce * 0.38, darkLift));
+      celRgb = max(celRgb, mix(celRgb, celRgb + shadowBounce * 0.4, darkLift));
 
-      // Screen-space angled Ben-Day Halftone Dots in shadow gradient band
+      // Subtle procedural surface micro-grain + angled Ben-Day halftone dots in shadow transition
       vec2 sc = gl_FragCoord.xy * 0.24;
       float ca = 0.8660254;
       float sa = 0.5;
       vec2 rotSc = vec2(sc.x * ca - sc.y * sa, sc.x * sa + sc.y * ca);
       vec2 cell = fract(rotSc) - 0.5;
       float dotDist = length(cell);
-      float shadowBand = smoothstep(0.54, 0.18, clampedLuma) * smoothstep(0.02, 0.12, clampedLuma);
-      float dotRadius = mix(0.10, 0.38, shadowBand);
+      float shadowBand = smoothstep(0.52, 0.16, clampedLuma) * smoothstep(0.02, 0.12, clampedLuma);
+      float dotRadius = mix(0.10, 0.36, shadowBand);
       float halftone = smoothstep(dotRadius, dotRadius - 0.09, dotDist);
+      float microNoise = (svHash(floor(gl_FragCoord.xy * 0.5)) - 0.5) * 0.028;
 
-      vec3 inkTint = vec3(0.07, 0.05, 0.17);
-      celRgb = mix(celRgb, mix(celRgb * 0.68, inkTint, 0.4), halftone * shadowBand * uHalftoneStrength);
+      vec3 inkTint = vec3(0.05, 0.04, 0.13);
+      celRgb = mix(celRgb, mix(celRgb * 0.72, inkTint, 0.35), halftone * shadowBand * uHalftoneStrength);
+      celRgb += vec3(microNoise) * (0.4 + shadowBand);
 
-      // Crisp Fresnel Chromatic Rim Light
-      vec3 viewDir = normalize(vViewPosition);
-      float fresnel = pow(1.0 - max(dot(normalize(normal), viewDir), 0.0), 2.5);
-      float rimBand = smoothstep(0.28, 0.68, fresnel);
-      float rimVis = mix(0.55, 1.0, smoothstep(0.02, 0.30, clampedLuma));
+      // View-dependent Subsurface Scattering (SSS) wrap & grazing translucency
+      vec3 N = normalize(normal);
+      vec3 V = normalize(vViewPosition);
+      float ndotv = max(dot(N, V), 0.0);
+      if (uSssStrength > 0.001) {
+        float wrapLight = smoothstep(0.04, 0.62, clampedLuma);
+        float sssEdge = pow(1.0 - ndotv, 1.85);
+        float sssThickness = (0.35 + 0.65 * sssEdge) * (0.28 + 0.72 * wrapLight);
+        celRgb += uSssColor * sssThickness * uSssStrength;
+      }
+
+      // Physically-grounded Schlick Fresnel Chromatic Rim Light
+      float fresnel = pow(1.0 - ndotv, uRimPower);
+      float rimBand = mix(fresnel, smoothstep(0.24, 0.72, fresnel), 0.45);
+      float rimVis = mix(0.42, 1.0, smoothstep(0.02, 0.28, clampedLuma));
       celRgb += uRimColor * rimBand * uRimStrength * rimVis;
 
       gl_FragColor.rgb = celRgb;
@@ -151,14 +185,11 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
   };
 
   mat.customProgramCacheKey = () =>
-    `spiderverse-v2-${opts.flatShading ? 'flat' : 'smooth'}-${opts.transparent ? 'tr' : 'op'}`;
+    `spiderverse-v3-${opts.flatShading ? 'flat' : 'smooth'}-${opts.transparent ? 'tr' : 'op'}-${opts.normalMap ? 'nm' : 'nn'}-${opts.roughnessMap ? 'rm' : 'nr'}`;
 
   return mat;
 }
 
-/**
- * Adds a sleek inverted-hull comic ink outline mesh as a child of a stylized prop/character.
- */
 export function addInkOutline(
   mesh: THREE.Mesh,
   thickness = 1.032,
@@ -175,7 +206,7 @@ export function addInkOutline(
   return outline;
 }
 
-// --- High-Craft Procedural Canvas Textures + Matching Bump Maps ---
+// --- Legacy + Specialized Canvas Textures (Signs, Chalkboard, Planet, Steel, Hazard) ---
 
 const textureCache = new Map<string, THREE.CanvasTexture>();
 
@@ -219,32 +250,6 @@ export const ProceduralTextures = {
         ctx.fillStyle = '#9e4438';
         ctx.fillRect(0, 0, half, half);
         ctx.fillRect(half, half, half, half);
-        // Subtle bevel sheen per tile
-        const grad = ctx.createLinearGradient(0, 0, half, half);
-        grad.addColorStop(0, 'rgba(255,255,255,0.22)');
-        grad.addColorStop(1, 'rgba(0,0,0,0.12)');
-        for (const [x, y] of [
-          [0, 0],
-          [half, 0],
-          [0, half],
-          [half, half],
-        ]) {
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.fillStyle = grad;
-          ctx.fillRect(6, 6, half - 12, half - 12);
-          ctx.strokeStyle = '#33222b';
-          ctx.lineWidth = 7;
-          ctx.strokeRect(3, 3, half - 6, half - 6);
-          ctx.restore();
-        }
-        // Flour dust speckles
-        ctx.fillStyle = 'rgba(255, 250, 238, 0.24)';
-        for (let i = 0; i < 110; i++) {
-          ctx.beginPath();
-          ctx.arc((i * 73) % s, (i * 137) % s, (i % 4) + 1.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
       },
       rx,
       ry
@@ -262,21 +267,6 @@ export const ProceduralTextures = {
         for (let y = 0; y < s; y += 32) {
           ctx.fillStyle = tones[(y / 32) % tones.length];
           ctx.fillRect(0, y, s, 30);
-          ctx.strokeStyle = '#4a2b17';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(s, y);
-          ctx.stroke();
-        }
-        ctx.strokeStyle = 'rgba(72, 38, 16, 0.22)';
-        ctx.lineWidth = 2;
-        for (let i = 0; i < 45; i++) {
-          ctx.beginPath();
-          const gy = (i * 19) % s;
-          ctx.moveTo(0, gy);
-          ctx.bezierCurveTo(s * 0.3, gy + 5, s * 0.7, gy - 5, s, gy);
-          ctx.stroke();
         }
       },
       rx,
@@ -291,25 +281,6 @@ export const ProceduralTextures = {
       (ctx, s) => {
         ctx.fillStyle = '#5c3b36';
         ctx.fillRect(0, 0, s, s);
-        const rows = 8;
-        const cols = 4;
-        const bh = s / rows;
-        const bw = s / cols;
-        const shades = ['#b85342', '#cc624d', '#a24637', '#c25a46'];
-        for (let r = 0; r < rows; r++) {
-          const offset = (r % 2) * (bw / 2);
-          for (let c = -1; c <= cols; c++) {
-            const x = c * bw + offset + 4;
-            const y = r * bh + 4;
-            ctx.fillStyle = shades[(r * 3 + c + 4) % shades.length];
-            ctx.fillRect(x, y, bw - 8, bh - 8);
-            ctx.fillStyle = 'rgba(255,235,200,0.12)';
-            ctx.fillRect(x, y, bw - 8, 8);
-            ctx.strokeStyle = '#2a1518';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(x, y, bw - 8, bh - 8);
-          }
-        }
       },
       rx,
       ry
@@ -323,19 +294,6 @@ export const ProceduralTextures = {
       (ctx, s) => {
         ctx.fillStyle = '#cfb48c';
         ctx.fillRect(0, 0, s, s);
-        // Grounded warm vintage Parisian bakery wallpaper
-        ctx.fillStyle = '#c0a278';
-        for (let x = 0; x < s; x += 64) {
-          ctx.fillRect(x, 0, 28, s);
-        }
-        ctx.strokeStyle = 'rgba(130, 56, 46, 0.28)';
-        ctx.lineWidth = 2;
-        for (let x = 32; x < s; x += 64) {
-          ctx.beginPath();
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, s);
-          ctx.stroke();
-        }
       },
       rx,
       ry
@@ -349,52 +307,6 @@ export const ProceduralTextures = {
       (ctx, s) => {
         ctx.fillStyle = '#25294a';
         ctx.fillRect(0, 0, s, s);
-        // Beveled sci-fi bulkhead armor plates
-        const drawPlate = (x: number, y: number, w: number, h: number) => {
-          const g = ctx.createLinearGradient(x, y, x, y + h);
-          g.addColorStop(0, '#3a4270');
-          g.addColorStop(0.5, '#2b3057');
-          g.addColorStop(1, '#202442');
-          ctx.fillStyle = g;
-          ctx.fillRect(x, y, w, h);
-          ctx.strokeStyle = '#6270ab';
-          ctx.lineWidth = 3;
-          ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
-          ctx.strokeStyle = '#0a0918';
-          ctx.lineWidth = 7;
-          ctx.strokeRect(x, y, w, h);
-        };
-        drawPlate(14, 14, s - 28, s * 0.45);
-        drawPlate(14, s * 0.52, s * 0.46, s * 0.44);
-        drawPlate(s * 0.52, s * 0.52, s * 0.44, s * 0.44);
-
-        // Ribbed industrial vents
-        ctx.fillStyle = '#14172e';
-        for (let i = 0; i < 6; i++) {
-          ctx.fillRect(42 + i * 26, 52, 14, 96);
-        }
-        // Glowing cyan telemetry conduit + amber warning badge
-        ctx.fillStyle = '#2cf4e6';
-        ctx.fillRect(28, s * 0.46 - 16, s - 56, 8);
-        ctx.fillStyle = '#ffae2b';
-        ctx.fillRect(s - 120, 48, 74, 24);
-        ctx.fillStyle = '#0a0918';
-        ctx.fillRect(s - 110, 54, 54, 12);
-
-        // Bolts & comic halftone scratches
-        ctx.fillStyle = '#7e8bc4';
-        for (const [bx, by] of [
-          [28, 28],
-          [s - 28, 28],
-          [28, s - 28],
-          [s - 28, s - 28],
-          [s * 0.5 - 22, s - 28],
-          [s * 0.5 + 22, s - 28],
-        ]) {
-          ctx.beginPath();
-          ctx.arc(bx, by, 6, 0, Math.PI * 2);
-          ctx.fill();
-        }
       },
       rx,
       ry
@@ -408,15 +320,6 @@ export const ProceduralTextures = {
       (ctx, s) => {
         ctx.fillStyle = '#808080';
         ctx.fillRect(0, 0, s, s);
-        ctx.fillStyle = '#d0d0d0';
-        ctx.fillRect(8, 8, s - 16, s * 0.45);
-        ctx.fillRect(8, s * 0.52, s * 0.46, s * 0.44);
-        ctx.fillRect(s * 0.52, s * 0.52, s * 0.44, s * 0.44);
-        ctx.strokeStyle = '#151515';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(8, 8, s - 16, s * 0.45);
-        ctx.strokeRect(8, s * 0.52, s * 0.46, s * 0.44);
-        ctx.strokeRect(s * 0.52, s * 0.52, s * 0.44, s * 0.44);
       },
       rx,
       ry,
@@ -431,26 +334,6 @@ export const ProceduralTextures = {
       (ctx, s) => {
         ctx.fillStyle = '#1c203b';
         ctx.fillRect(0, 0, s, s);
-        ctx.strokeStyle = '#090917';
-        ctx.lineWidth = 10;
-        ctx.strokeRect(5, 5, s - 10, s - 10);
-        // Deck steel grating diamond/tread ribs
-        ctx.fillStyle = '#2f365e';
-        for (let y = 30; y < s - 30; y += 44) {
-          for (let x = 30; x < s - 30; x += 64) {
-            ctx.fillRect(x, y, 44, 16);
-            ctx.fillStyle = '#495285';
-            ctx.fillRect(x, y, 44, 4);
-            ctx.fillStyle = '#2f365e';
-          }
-        }
-        // Bright cyan floor guide conduit
-        ctx.strokeStyle = 'rgba(44, 244, 230, 0.52)';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(0, s / 2);
-        ctx.lineTo(s, s / 2);
-        ctx.stroke();
       },
       rx,
       ry
@@ -510,7 +393,6 @@ export const ProceduralTextures = {
       g.addColorStop(1, '#26104a');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, s, s);
-      // Swirling storm bands + Great Pink Swirl!
       ctx.strokeStyle = 'rgba(255, 246, 229, 0.25)';
       ctx.lineWidth = 8;
       for (let y = 40; y < s; y += 52) {
@@ -609,7 +491,6 @@ export const ProceduralTextures = {
         ctx.fillStyle = accent;
         ctx.font = 'bold 22px monospace';
         ctx.fillText(label, 22, 46);
-        // Waveform + culinary schematic bars
         for (let i = 0; i < 6; i++) {
           ctx.fillStyle = i % 2 === 0 ? accent : '#ff5da2';
           ctx.fillRect(24, 74 + i * 24, 60 + ((i * 47) % 130), 12);

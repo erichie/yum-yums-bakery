@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { createStylizedMaterial, addInkOutline, ProceduralTextures } from '../engine/SpiderVerseShader';
+import { ProceduralPBR } from '../engine/ProceduralPBR';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { ModelFactory } from './ModelFactory';
 
@@ -47,6 +49,7 @@ export class BakeryPrologue {
   private saucerGroup!: THREE.Group;
   private cookieTrayOnCounter!: THREE.Group;
   private cookieTrayInOven!: THREE.Group;
+  private animatedShaderMats: THREE.ShaderMaterial[] = [];
   private abductionTimer = 0;
   private abductionTriggered = false;
 
@@ -65,6 +68,7 @@ export class BakeryPrologue {
     this.alienSilhouettes = [];
     this.bruleeMeshes = [];
     this.bruleeTorched = [false, false, false];
+    this.animatedShaderMats = [];
     this.cakeDollops = 0;
     this.stage = 'cookies_mix';
     this.abductionTimer = 0;
@@ -91,26 +95,35 @@ export class BakeryPrologue {
       return m;
     };
 
-    // Room Shell (16m wide x 14m deep x 4.6m tall)
+    // Room Shell (16m wide x 14m deep x 4.6m tall) — Full Procedural Noise + Normal Map + Roughness Map + Crevice AO!
+    const tilePbr = ProceduralPBR.bakeryTile(7, 6);
     const floorMat = createStylizedMaterial({
-      map: ProceduralTextures.bakeryTile(7, 6),
-      roughness: 0.62,
+      map: tilePbr.map,
+      normalMap: tilePbr.normalMap,
+      normalScale: 1.15,
+      roughnessMap: tilePbr.roughnessMap,
       rimColor: 0xffc77d,
       rimStrength: 0.12,
     });
     addBox(0, -0.25, 0, 16, 0.5, 14, floorMat, true);
 
+    const wallPbr = ProceduralPBR.bakeryWallpaper(5, 2);
     const wallMat = createStylizedMaterial({
-      map: ProceduralTextures.bakeryWallpaper(5, 2),
-      roughness: 0.82,
+      map: wallPbr.map,
+      normalMap: wallPbr.normalMap,
+      normalScale: 0.75,
+      roughnessMap: wallPbr.roughnessMap,
       rimColor: 0xffb36b,
       rimStrength: 0.14,
     });
+    const brickPbr = ProceduralPBR.brickWall(4, 2);
     const brickMat = createStylizedMaterial({
-      map: ProceduralTextures.brickWall(4, 2),
-      roughness: 0.78,
+      map: brickPbr.map,
+      normalMap: brickPbr.normalMap,
+      normalScale: 1.35,
+      roughnessMap: brickPbr.roughnessMap,
       rimColor: 0xff8c42,
-      rimStrength: 0.3,
+      rimStrength: 0.24,
     });
     const ceilingMat = createStylizedMaterial({
       color: 0x3b2621,
@@ -139,10 +152,13 @@ export class BakeryPrologue {
     addBox(0, 4.6, -4.5, 4.8, 0.4, 5, ceilingMat, true);
     addBox(0, 4.6, 4.5, 4.8, 0.4, 5, ceilingMat, true);
 
-    // Warm Wooden Prep Counters
+    // Warm Wooden Prep Counters (Procedural wood grain Normal + Roughness Map!)
+    const woodPbr = ProceduralPBR.woodCounter(3, 1);
     const woodMat = createStylizedMaterial({
-      map: ProceduralTextures.woodCounter(3, 1),
-      roughness: 0.52,
+      map: woodPbr.map,
+      normalMap: woodPbr.normalMap,
+      normalScale: 0.95,
+      roughnessMap: woodPbr.roughnessMap,
       rimColor: 0xffcf77,
     });
     const baseCabinetMat = createStylizedMaterial({
@@ -167,10 +183,37 @@ export class BakeryPrologue {
     panRack.position.set(0, 3.45, -0.5);
     this.group.add(panRack);
 
-    // Volumetric Warm Skylight Shaft & Floating Flour Motes
-    const shaft = ModelFactory.createVolumetricShaft(1.5, 3.2, 4.6, 0xffe4ad, 0.08);
+    // Volumetric Warm Skylight Shaft (animated FBM procedural mist!) & Floating Flour Motes
+    const shaft = ModelFactory.createVolumetricShaft(1.5, 3.3, 4.6, 0xffe4ad, 0.11);
     shaft.position.set(0, 2.3, -0.5);
     this.group.add(shaft);
+    if (shaft.userData.animatedShaderMat) {
+      this.animatedShaderMats.push(shaft.userData.animatedShaderMat);
+    }
+
+    // Subtle Real-Time Planar Reflection on Polished Marble Bakery Showroom Floor Strip!
+    const bakeryMirror = new Reflector(new THREE.PlaneGeometry(7.2, 3.2), {
+      clipBias: 0.003,
+      textureWidth: 256,
+      textureHeight: 256,
+      color: 0x5c4a3e,
+    });
+    bakeryMirror.rotation.x = -Math.PI / 2;
+    bakeryMirror.position.set(0, 0.006, 2.6);
+    const mirrorTint = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, 3.2),
+      new THREE.MeshStandardMaterial({
+        map: tilePbr.map,
+        normalMap: tilePbr.normalMap,
+        roughness: 0.18,
+        transparent: true,
+        opacity: 0.72,
+      })
+    );
+    mirrorTint.rotation.x = -Math.PI / 2;
+    mirrorTint.position.set(0, 0.011, 2.6);
+    mirrorTint.receiveShadow = true;
+    this.group.add(bakeryMirror, mirrorTint);
     const flourDust = ModelFactory.createAmbientParticles(
       140,
       new THREE.Vector3(-7, 0.5, -6),
@@ -285,11 +328,22 @@ export class BakeryPrologue {
       this.warmLights.push(pt);
     }
 
-    // Grounded Warm Café Hemisphere + Soft Key Directional Light
-    const hemi = new THREE.HemisphereLight(0xf2d9b6, 0x45271e, 0.56);
+    // Grounded Warm Café Hemisphere + Soft Shadow-Casting Key Directional Sunlight (PCFSoftShadowMap 2048x2048!)
+    const hemi = new THREE.HemisphereLight(0xf2d9b6, 0x45271e, 0.52);
     this.group.add(hemi);
-    const sun = new THREE.DirectionalLight(0xffcfa0, 0.52);
-    sun.position.set(4, 7, 6);
+    const sun = new THREE.DirectionalLight(0xffcfa0, 1.05);
+    sun.position.set(4.5, 8.5, 6.5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 1.0;
+    sun.shadow.camera.far = 26.0;
+    sun.shadow.camera.left = -10;
+    sun.shadow.camera.right = 10;
+    sun.shadow.camera.top = 10;
+    sun.shadow.camera.bottom = -10;
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.03;
+    sun.shadow.radius = 3.5;
     this.group.add(sun);
 
     // Hidden Abduction Saucer & Tractor Beams (activated after Batch 3!)
@@ -383,7 +437,13 @@ export class BakeryPrologue {
     );
     g.add(stand);
 
-    const spongeMat = createStylizedMaterial({ color: 0x8f2438, roughness: 0.6, rimColor: 0xff7db4 });
+    const spongeMat = createStylizedMaterial({
+      color: 0x99263c,
+      roughness: 0.6,
+      rimColor: 0xff7db4,
+      sssColor: 0xff5a7a,
+      sssStrength: 0.34,
+    });
     const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 18), spongeMat);
     tier1.position.y = 0.18;
     addInkOutline(tier1, 1.03);
@@ -634,6 +694,11 @@ export class BakeryPrologue {
   }
 
   public update(dt: number): { liftFactor: number; flashWhite: number } {
+    // Animate volumetric skylight FBM fog wisps
+    for (const mat of this.animatedShaderMats) {
+      mat.uniforms.uTime.value += dt;
+    }
+
     // Flicker cozy brick oven fire
     if (this.ovenLight) {
       this.ovenLight.intensity = 5.8 + Math.sin(performance.now() * 0.014) * 0.9;

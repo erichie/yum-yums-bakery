@@ -65,7 +65,8 @@ export class Game {
     this.scene = new THREE.Scene();
     this.scene.environment = this.warmEnvMap;
     this.scene.background = new THREE.Color(0x0c091c);
-    this.scene.fog = new THREE.FogExp2(0x110c24, 0.018);
+    // Depth-driven volumetric fog runs in PostProcessing.ts in linear HDR!
+    this.scene.fog = null;
 
     this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.08, 280);
     this.scene.add(this.camera);
@@ -247,7 +248,7 @@ export class Game {
     this.bakery.build(this.scene, this.physics);
     this.scene.environment = this.warmEnvMap;
     this.scene.background = new THREE.Color(0x1c1329);
-    this.scene.fog = new THREE.FogExp2(0x241524, 0.016);
+    this.scene.fog = null;
     this.wakeUpFade = 0;
     this.hud.setScreenFlash('#ffffff', 0);
 
@@ -268,7 +269,7 @@ export class Game {
 
     this.scene.environment = this.shipEnvMap;
     this.scene.background = new THREE.Color(0x09081c);
-    this.scene.fog = new THREE.FogExp2(0x0e0c26, 0.013);
+    this.scene.fog = null;
     if (this.wakeUpFade <= 0) {
       this.hud.setScreenFlash('#ffffff', 0);
     }
@@ -678,7 +679,14 @@ export class Game {
       this.camera.position.set(Math.sin(this.titleOrbitAngle) * 5.6, 2.4, Math.cos(this.titleOrbitAngle) * 4.8);
       this.camera.lookAt(0, 1.25, -1.2);
       this.bakery.update(dt);
-      this.post.update(dt, { speedlines: 0, damageFlash: 0, superGlow: 0, vignette: 0.32, bloomStrength: 0.45 });
+      this.post.update(dt, {
+        speedlines: 0,
+        damageFlash: 0,
+        superGlow: 0,
+        vignette: 0.3,
+        bloomStrength: 0.28,
+        isBakery: true,
+      });
       this.post.render();
       this.input.endFrame();
       return;
@@ -806,8 +814,9 @@ export class Game {
         speedlines: this.player.speedlinesIntensity,
         damageFlash: this.player.damageFlash,
         superGlow: this.player.superActiveTimer > 0 ? 1.0 : 0.0,
-        vignette: this.mode === 'ship' ? 0.42 : 0.28,
-        bloomStrength: this.player.superActiveTimer > 0 ? 0.46 : 0.24,
+        vignette: this.mode === 'ship' ? 0.38 : 0.26,
+        bloomStrength: this.player.superActiveTimer > 0 ? 0.52 : 0.28,
+        isBakery: this.mode === 'bakery',
       });
     }
 

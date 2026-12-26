@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { createStylizedMaterial, addInkOutline, ProceduralTextures } from '../engine/SpiderVerseShader';
+import { ProceduralPBR } from '../engine/ProceduralPBR';
+import { createWaterCausticsMaterial } from '../engine/CausticsShader';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { Interactable } from './BakeryPrologue';
 import { WeaponId } from './WeaponSystem';
@@ -58,6 +61,7 @@ export class AlienShipBuilder {
   public bossTriggered = false;
   public escapeUnlocked = false;
   private spinProps: THREE.Object3D[] = [];
+  private animatedShaderMats: THREE.ShaderMaterial[] = [];
   private planetMesh!: THREE.Group;
   private physics!: PhysicsWorld;
   private callbacks: AlienShipCallbacks;
@@ -75,26 +79,32 @@ export class AlienShipBuilder {
     this.flickeringLights = [];
     this.jumpPads = [];
     this.spinProps = [];
+    this.animatedShaderMats = [];
     this.cellBroken = false;
     this.bridgeDoorOpen = false;
     this.bossTriggered = false;
     this.escapeUnlocked = false;
 
+    // Full Procedural Noise + Tangent-Space Normal Map + Paired Roughness Map + Crevice AO!
+    const hullPbr = ProceduralPBR.alienHull(4, 2);
     const hullMat = createStylizedMaterial({
-      map: ProceduralTextures.alienHull(4, 2),
-      bumpMap: ProceduralTextures.alienHullBump(4, 2),
-      bumpScale: 0.06,
-      roughness: 0.42,
-      metalness: 0.45,
+      map: hullPbr.map,
+      normalMap: hullPbr.normalMap,
+      normalScale: 1.35,
+      roughnessMap: hullPbr.roughnessMap,
+      metalness: 0.48,
       rimColor: 0x2cf4e6,
-      rimStrength: 0.55,
+      rimStrength: 0.52,
     });
+    const floorPbr = ProceduralPBR.alienFloor(6, 6);
     const floorMat = createStylizedMaterial({
-      map: ProceduralTextures.alienFloor(6, 6),
-      roughness: 0.48,
-      metalness: 0.38,
+      map: floorPbr.map,
+      normalMap: floorPbr.normalMap,
+      normalScale: 1.25,
+      roughnessMap: floorPbr.roughnessMap,
+      metalness: 0.42,
       rimColor: 0x7b4dff,
-      rimStrength: 0.38,
+      rimStrength: 0.36,
     });
     const darkMetalMat = createStylizedMaterial({
       color: 0x232744,
@@ -178,12 +188,24 @@ export class AlienShipBuilder {
     };
 
     // --- GLOBAL SPACE BACKDROP & LIGHTING ---
-    // Moody Prey/Dead Space sci-fi palette with realistic shadow contrast & comic rims
-    const hemi = new THREE.HemisphereLight(0x5b6cb8, 0x1c1236, 0.68);
+    // Moody Prey/Dead Space sci-fi palette with Soft Directional Shadows (2048x2048 PCFSoftShadowMap!)
+    const hemi = new THREE.HemisphereLight(0x5b6cb8, 0x1c1236, 0.65);
     this.group.add(hemi);
-    const rimDir = new THREE.DirectionalLight(0x9be2ff, 0.56);
-    rimDir.position.set(14, 20, 12);
-    this.group.add(rimDir);
+    const rimDir = new THREE.DirectionalLight(0x9be2ff, 1.15);
+    rimDir.position.set(18, 28, -14);
+    rimDir.target.position.set(0, 0, -42);
+    rimDir.castShadow = true;
+    rimDir.shadow.mapSize.set(2048, 2048);
+    rimDir.shadow.camera.near = 2;
+    rimDir.shadow.camera.far = 115;
+    rimDir.shadow.camera.left = -46;
+    rimDir.shadow.camera.right = 46;
+    rimDir.shadow.camera.top = 48;
+    rimDir.shadow.camera.bottom = -48;
+    rimDir.shadow.bias = -0.0006;
+    rimDir.shadow.normalBias = 0.04;
+    rimDir.shadow.radius = 3.2;
+    this.group.add(rimDir, rimDir.target);
     this.buildSpaceBackdrop();
 
     // Floating Zero-G Spores / Dust Motes across the entire Mothership
@@ -271,9 +293,24 @@ export class AlienShipBuilder {
     detConsole.rotation.y = -Math.PI / 2;
     this.group.add(detConsole);
 
-    const cellShaft = ModelFactory.createVolumetricShaft(0.9, 2.2, 4.2, 0x2cf4e6, 0.1);
+    const cellShaft = ModelFactory.createVolumetricShaft(0.9, 2.2, 4.2, 0x2cf4e6, 0.14);
     cellShaft.position.set(0, 2.1, 0.5);
     this.group.add(cellShaft);
+    if (cellShaft.userData.animatedShaderMat) this.animatedShaderMats.push(cellShaft.userData.animatedShaderMat);
+
+    // Shimmering Cryo Condensation Water Puddle with Animated Voronoi Caustics right in Detention Corridor!
+    const cryoPuddleMat = createWaterCausticsMaterial({
+      baseColor: 0x0b2a3d,
+      causticColor: 0x4ef6ff,
+      opacity: 0.45,
+      scale: 5.5,
+      speed: 0.9,
+    });
+    const cryoPuddle = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 6.2), cryoPuddleMat);
+    cryoPuddle.rotation.x = -Math.PI / 2;
+    cryoPuddle.position.set(0.2, 0.025, -8.8);
+    this.group.add(cryoPuddle);
+    this.animatedShaderMats.push(cryoPuddleMat);
 
     addBox(2.8, 0.65, -13.5, 1.8, 1.3, 1.6, darkMetalMat, true);
     addBox(-2.6, 0.65, -16.5, 1.8, 1.3, 1.6, hazardMat, true);
@@ -340,13 +377,24 @@ export class AlienShipBuilder {
     addLight(7, 5.2, -32, 0x7dff5b, 3.4, 18, false);
     addLight(0, 4.5, -41, 0xffae2b, 3.4, 16, true);
 
-    // Atrium Volumetric Skylight Beam + Holo Consoles
-    const atriumShaft = ModelFactory.createVolumetricShaft(2.2, 4.6, 8.2, 0x7b4dff, 0.1);
+    // Atrium Volumetric Skylight Beam + Holo Consoles + Polished Planar Mirror Deck Ring!
+    const atriumShaft = ModelFactory.createVolumetricShaft(2.2, 4.6, 8.2, 0x7b4dff, 0.14);
     atriumShaft.position.set(0, 4.1, -32);
     this.group.add(atriumShaft);
+    if (atriumShaft.userData.animatedShaderMat) this.animatedShaderMats.push(atriumShaft.userData.animatedShaderMat);
     const bridgeTerm = ModelFactory.createSciFiConsole('BRIDGE SEAL', '#ffae2b');
     bridgeTerm.position.set(3.4, 0, -42.5);
     this.group.add(bridgeTerm);
+
+    const atriumReflector = new Reflector(new THREE.CircleGeometry(6.2, 32), {
+      clipBias: 0.003,
+      textureWidth: 512,
+      textureHeight: 512,
+      color: 0x4c4875,
+    });
+    atriumReflector.rotation.x = -Math.PI / 2;
+    atriumReflector.position.set(0, 0.012, -32);
+    this.group.add(atriumReflector);
 
     // Medkit in Atrium
     this.spawnMedkit(new THREE.Vector3(-4.5, 0.7, -24));
@@ -424,9 +472,10 @@ export class AlienShipBuilder {
     const messConsole = ModelFactory.createSciFiConsole('MIXER LAB', '#ff5da2');
     messConsole.position.set(-29, 0, -23.5);
     this.group.add(messConsole);
-    const mixerShaft = ModelFactory.createVolumetricShaft(1.2, 2.6, 5.6, 0xff5da2, 0.1);
+    const mixerShaft = ModelFactory.createVolumetricShaft(1.2, 2.6, 5.6, 0xff5da2, 0.14);
     mixerShaft.position.set(-31, 2.8, -33);
     this.group.add(mixerShaft);
+    if (mixerShaft.userData.animatedShaderMat) this.animatedShaderMats.push(mixerShaft.userData.animatedShaderMat);
 
     addLight(-18, 5.1, -33, 0xff5da2, 4.2, 24, false);
     addLight(-30, 5.1, -28, 0x2cf4e6, 3.8, 22, true);
@@ -442,7 +491,7 @@ export class AlienShipBuilder {
     addBox(26, 4.6, -46, 30, 9.6, 0.6, hullMat, true);
     addBox(41, 4.6, -33, 0.6, 9.6, 26, cryoMat, true);
 
-    // Bioluminescent Alien Spice Vats (lower floor cover & atmosphere)
+    // Bioluminescent Alien Spice Vats (Subsurface Scattering organic glow!)
     for (const [vx, vz] of [
       [18, -26],
       [18, -39],
@@ -452,19 +501,62 @@ export class AlienShipBuilder {
       const vatBase = addBox(vx, 0.6, vz, 2.2, 1.2, 2.2, darkMetalMat, true);
       addInkOutline(vatBase, 1.03);
       const pod = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.78, 0.78, 2.8, 12),
+        new THREE.CylinderGeometry(0.78, 0.78, 2.8, 16),
         createStylizedMaterial({
           color: 0x39ff9c,
           emissive: 0x16b874,
           emissiveIntensity: 0.65,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.78,
           rimColor: 0x2cf4e6,
+          sssColor: 0x7dff9a,
+          sssStrength: 0.55,
         })
       );
       pod.position.set(vx, 2.5, vz);
       this.group.add(pod);
     }
+
+    // HYDROPONICS BIOLUMINESCENT WATER BASIN: Real-Time Planar Reflection + Animated Voronoi Water Caustics!
+    const hydroReflector = new Reflector(new THREE.PlaneGeometry(18, 18), {
+      clipBias: 0.003,
+      textureWidth: 512,
+      textureHeight: 512,
+      color: 0x2f6b66,
+    });
+    hydroReflector.rotation.x = -Math.PI / 2;
+    hydroReflector.position.set(24, 0.012, -33);
+    this.group.add(hydroReflector);
+
+    const hydroCausticsMat = createWaterCausticsMaterial({
+      baseColor: 0x0a383a,
+      causticColor: 0x6dffcf,
+      opacity: 0.36,
+      scale: 8.0,
+      speed: 1.05,
+    });
+    const hydroWater = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), hydroCausticsMat);
+    hydroWater.rotation.x = -Math.PI / 2;
+    hydroWater.position.set(24, 0.032, -33);
+    this.group.add(hydroWater);
+    this.animatedShaderMats.push(hydroCausticsMat);
+
+    // Projected Dancing Water Caustics shimmering up the lower Hydroponics walls!
+    const wallCausticMat = createWaterCausticsMaterial({
+      baseColor: 0x000000,
+      causticColor: 0x4ef6c8,
+      opacity: 0.24,
+      scale: 6.5,
+      speed: 0.95,
+      additive: true,
+    });
+    const wallCausticN = new THREE.Mesh(new THREE.PlaneGeometry(18, 3.6), wallCausticMat);
+    wallCausticN.position.set(24, 1.8, -45.55);
+    const wallCausticS = new THREE.Mesh(new THREE.PlaneGeometry(18, 3.6), wallCausticMat);
+    wallCausticS.rotation.y = Math.PI;
+    wallCausticS.position.set(24, 1.8, -20.45);
+    this.group.add(wallCausticN, wallCausticS);
+    this.animatedShaderMats.push(wallCausticMat);
 
     // Multi-Level Catwalks + Mantle Crates + Anti-Grav Jump Pad!
     addBox(22, 1.4, -32.5, 2.4, 2.8, 2.4, hazardMat, true); // Mantle-able stepping crate
@@ -523,9 +615,10 @@ export class AlienShipBuilder {
     hydroConsole.position.set(34, 4.0, -40.5);
     hydroConsole.rotation.y = Math.PI;
     this.group.add(hydroConsole);
-    const padShaft = ModelFactory.createVolumetricShaft(1.1, 1.8, 9.0, 0x2cf4e6, 0.11);
+    const padShaft = ModelFactory.createVolumetricShaft(1.1, 1.8, 9.0, 0x2cf4e6, 0.14);
     padShaft.position.set(24, 4.5, -33);
     this.group.add(padShaft);
+    if (padShaft.userData.animatedShaderMat) this.animatedShaderMats.push(padShaft.userData.animatedShaderMat);
 
     addLight(19, 7.6, -33, 0x7dff5b, 4.6, 26, false);
     addLight(34, 7.8, -33, 0x2cf4e6, 4.8, 28, false);
@@ -602,9 +695,35 @@ export class AlienShipBuilder {
     helmR.rotation.y = -Math.PI * 0.35;
     this.group.add(helmL, helmR);
 
-    const bossShaft = ModelFactory.createVolumetricShaft(2.6, 5.4, 11.0, 0xffae2b, 0.11);
+    const bossShaft = ModelFactory.createVolumetricShaft(2.6, 5.4, 11.0, 0xffae2b, 0.16);
     bossShaft.position.set(0, 5.5, -73);
     this.group.add(bossShaft);
+    if (bossShaft.userData.animatedShaderMat) this.animatedShaderMats.push(bossShaft.userData.animatedShaderMat);
+
+    // GRAND GALLEY BRIDGE CENTER RUNWAY: Real-Time Planar Reflection Mirror + Shimmering Cryo-Caustic Sheen!
+    // Reflects Overlord Gordon-X9, the golden spotlight, neon arches, and the swirling ringed gas giant live!
+    const bridgeReflector = new Reflector(new THREE.PlaneGeometry(8.8, 25.0), {
+      clipBias: 0.003,
+      textureWidth: 512,
+      textureHeight: 512,
+      color: 0x525285,
+    });
+    bridgeReflector.rotation.x = -Math.PI / 2;
+    bridgeReflector.position.set(0, 0.012, -58.0);
+    this.group.add(bridgeReflector);
+
+    const bridgeCausticMat = createWaterCausticsMaterial({
+      baseColor: 0x09162e,
+      causticColor: 0x3ef3ff,
+      opacity: 0.22,
+      scale: 7.5,
+      speed: 0.72,
+    });
+    const bridgeSheen = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 25.0), bridgeCausticMat);
+    bridgeSheen.rotation.x = -Math.PI / 2;
+    bridgeSheen.position.set(0, 0.024, -58.0);
+    this.group.add(bridgeSheen);
+    this.animatedShaderMats.push(bridgeCausticMat);
 
     addLight(0, 9.2, -54, 0x2cf4e6, 5.2, 36, false);
     addLight(0, 9.2, -64, 0xff5da2, 5.2, 36, false);
@@ -820,6 +939,11 @@ export class AlienShipBuilder {
 
   public update(dt: number, playerPos: THREE.Vector3): { jumpPadBoost: number } {
     const now = performance.now() * 0.001;
+
+    // Animate all Voronoi water caustics & FBM volumetric light shafts!
+    for (const mat of this.animatedShaderMats) {
+      mat.uniforms.uTime.value += dt;
+    }
 
     // Flickering Dead Space / Prey horror corridor lights
     for (const fl of this.flickeringLights) {
