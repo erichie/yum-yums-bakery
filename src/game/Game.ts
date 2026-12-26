@@ -1024,20 +1024,7 @@ export class Game {
         shortcutConsumed = true;
       }
 
-      // Fixed-timestep Rapier Physics + Player Controller (frozen when grayboxCameraOverride is active!)
-      if (!skipGrayboxPhysics) {
-        this.physicsAccum += dt;
-        const fixedStep = 1 / 60;
-        while (this.physicsAccum >= fixedStep) {
-          this.player.update(fixedStep, this.input, this.weapons.isAds, frozen);
-          this.physics.step(fixedStep);
-          this.physicsAccum -= fixedStep;
-          stepped = true;
-        }
-      }
-
-      // Check if reticle is over an enemy (or Bakery interactive cake/brûlée target!)
-      // Powers both the red reticle target-lock AND the mobile drag-to-stick Auto-Fire!
+      // Check target lock BEFORE applying look so touch aim-assist magnetism activates cleanly over enemies!
       let onTarget = false;
       if (strikeCombatActive) {
         this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
@@ -1051,6 +1038,30 @@ export class Game {
         } else if (this.bakery.stage === 'brulee_torch') {
           onTarget = this.raycaster.intersectObjects(this.bakery.bruleeMeshes, false).length > 0;
         }
+      }
+
+      // Zero-latency per-frame Look Update (runs every render frame outside fixed 60Hz physics!)
+      if (!skipGrayboxPhysics) {
+        this.player.applyLook(dt, this.input, this.weapons.isAds, onTarget, frozen);
+      }
+
+      // Fixed-timestep Rapier Physics + Player Controller (frozen when grayboxCameraOverride is active!)
+      if (!skipGrayboxPhysics) {
+        this.physicsAccum += dt;
+        const fixedStep = 1 / 60;
+        while (this.physicsAccum >= fixedStep) {
+          this.player.update(fixedStep, this.input, this.weapons.isAds, frozen);
+          this.physics.step(fixedStep);
+          this.physicsAccum -= fixedStep;
+          stepped = true;
+        }
+      }
+
+      // Refresh onTarget after look + physics for crisp auto-fire lock trigger!
+      if (strikeCombatActive) {
+        this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
+        this.raycaster.far = 58;
+        onTarget = this.raycaster.intersectObjects(this.enemies.getRaycastTargets(), false).length > 0;
       }
       this.input.autoFireTrigger = this.input.autoFireArmed && onTarget;
 

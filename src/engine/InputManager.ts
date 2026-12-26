@@ -188,15 +188,21 @@ export class InputManager {
   }
 
   public addTouchLook(dx: number, dy: number): void {
-    this.mouseDeltaX += dx * 2.15;
-    this.mouseDeltaY += dy * 2.15;
+    // Calibrated 1:1 pixel-to-radian mobile touch delta (~50 deg per 100px thumb swipe, zero float!)
+    this.mouseDeltaX += dx * 4.2;
+    this.mouseDeltaY += dy * 3.1;
   }
 
   public getMoveAxes(): { forward: number; right: number } {
     const kbFwd = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
     const kbRight = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
-    const forward = Math.max(-1, Math.min(1, kbFwd + this.virtualMoveY));
-    const right = Math.max(-1, Math.min(1, kbRight + this.virtualMoveX));
+    let forward = kbFwd + this.virtualMoveY;
+    let right = kbRight + this.virtualMoveX;
+    const len = Math.hypot(forward, right);
+    if (len > 1) {
+      forward /= len;
+      right /= len;
+    }
     return { forward, right };
   }
 

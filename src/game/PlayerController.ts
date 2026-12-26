@@ -189,6 +189,33 @@ export class PlayerController {
     return new THREE.Vector3(this.position.x, this.position.y + this.eyeHeight + this.landDipPos, this.position.z);
   }
 
+  /**
+   * Called every render frame (outside the fixed 60Hz physics accumulator!) for zero-latency
+   * mouse and 1:1 mobile touch aiming, plus optional touch aim-assist magnetism over targets.
+   */
+  public applyLook(dt: number, input: InputManager, isAds: boolean, onTarget: boolean, frozen = false): void {
+    const look = input.consumeLook();
+    const adsSens = isAds ? 0.58 : 1.0;
+    const touchAssist = input.touchMode && onTarget ? 0.64 : 1.0;
+    if (!frozen && input.isGameplayActive()) {
+      // Direct 1:1 mouse/touch delta + smooth outer-rim continuous turn when thumb is pinned to stick edge
+      const rimYaw = input.virtualLookX * 2.55 * dt;
+      const rimPitch = input.virtualLookY * 1.45 * dt;
+      this.lastLookDeltaX = (look.dx + rimYaw) * adsSens * touchAssist;
+      this.lastLookDeltaY = (look.dy + rimPitch) * adsSens * touchAssist;
+      this.yaw -= this.lastLookDeltaX;
+      this.pitch -= this.lastLookDeltaY;
+      this.pitch = Math.max(-Math.PI * 0.48, Math.min(Math.PI * 0.48, this.pitch));
+    } else {
+      this.lastLookDeltaX = 0;
+      this.lastLookDeltaY = 0;
+    }
+    // Sync camera rotation immediately so rendering never waits a physics frame!
+    this.camera.rotation.order = 'YXZ';
+    this.camera.rotation.y = this.yaw + this.recoilYaw;
+    this.camera.rotation.x = Math.max(-Math.PI * 0.49, Math.min(Math.PI * 0.49, this.pitch + this.recoilPitch));
+  }
+
   public update(dt: number, input: InputManager, isAds: boolean, frozen = false): void {
     this.landingImpulse = 0;
     this.timeSinceDamaged += dt;
@@ -209,22 +236,6 @@ export class PlayerController {
       this.superActiveTimer = Math.max(0, this.superActiveTimer - dt);
     } else if (!this.isInBakery) {
       this.superCharge = Math.min(100, this.superCharge + dt * 1.45);
-    }
-
-    // Look input (Mouse + True Dual-Stick Right Aim Stick rate with smooth precision curve!)
-    const look = input.consumeLook();
-    const adsSens = isAds ? 0.58 : 1.0;
-    if (!frozen && input.isGameplayActive()) {
-      const stickCurve = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 1.48);
-      const stickYaw = stickCurve(input.virtualLookX) * 2.85 * dt;
-      const stickPitch = stickCurve(input.virtualLookY) * 2.05 * dt;
-      this.lastLookDeltaX = (look.dx + stickYaw) * adsSens;
-      this.lastLookDeltaY = (look.dy + stickPitch) * adsSens;
-      this.yaw -= this.lastLookDeltaX;
-      this.pitch -= this.lastLookDeltaY;
-    } else {
-      this.lastLookDeltaX = 0;
-      this.lastLookDeltaY = 0;
     }
 
     // 2nd-Order Spring Camera Recoil (crisp upward kick + natural Destiny settle!)
@@ -257,10 +268,12 @@ export class PlayerController {
 
     const forwardXZ = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const rightXZ = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const wishDir = new THREE.Vector3()
+    const wishVec = new THREE.Vector3()
       .addScaledVector(forwardXZ, forwardInput)
       .addScaledVector(rightXZ, rightInput);
-    if (wishDir.lengthSq() > 0.001) wishDir.normalize();
+    // Preserve true analog thumbstick magnitude (0..1) so gentle pushes creep/adjust instead of lurching to 100%!
+    const wishMag = Math.min(1, wishVec.length());
+    const wishDir = wishMag > 0.001 ? wishVec.clone().divideScalar(wishVec.length()) : new THREE.Vector3();
 
     const superMult = this.superActiveTimer > 0 ? 1.24 : 1.0;
 
@@ -307,10 +320,10 @@ export class PlayerController {
           : isAds
             ? 4.7
             : 7.0;
-      const targetSpeed = baseSpeed * superMult;
-      // Weighty acceleration + crisp Destiny stopping friction!
-      const isStopping = wishDir.lengthSq() < 0.01;
-      const accel = this.isGrounded ? (isStopping ? 15.5 : 11.5) : 5.6;
+      const targetSpeed = baseSpeed * superMult * wishMag;
+      // Snappy Destiny start/stop ground traction (zero floaty ice-skating!)
+      const isStopping = wishMag < 0.02;
+      const accel = this.isGrounded ? (isStopping ? 24.0 : 18.5) : 6.4;
       this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, wishDir.x * targetSpeed, Math.min(1, dt * accel));
       this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, wishDir.z * targetSpeed, Math.min(1, dt * accel));
     }

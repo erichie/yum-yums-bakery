@@ -35,6 +35,7 @@ export class TouchControls {
 
   private rightPointerId: number | null = null;
   private rightOrigin = { x: 0, y: 0 };
+  private rightLast = { x: 0, y: 0 };
   private firePointerId: number | null = null;
   private isAimingStickActive = false;
 
@@ -117,12 +118,12 @@ export class TouchControls {
       this.leftPointerId = e.pointerId;
       this.leftZone.setPointerCapture(e.pointerId);
 
-      // Re-center smoothly where the thumb lands (clamped inside comfortable bottom-left safe area)
-      const cx = Math.max(64, Math.min(window.innerWidth * 0.34, e.clientX));
-      const cy = Math.max(window.innerHeight * 0.42, Math.min(window.innerHeight - 62, e.clientY));
-      this.leftOrigin = { x: cx, y: cy };
-      this.leftBase.style.left = `${cx - 51}px`;
-      this.leftBase.style.bottom = `${window.innerHeight - cy - 51}px`;
+      // Anchor logical origin EXACTLY where the thumb lands (zero off-center lurch!)
+      this.leftOrigin = { x: e.clientX, y: e.clientY };
+      const visualX = Math.max(58, Math.min(window.innerWidth * 0.36, e.clientX));
+      const visualY = Math.max(window.innerHeight * 0.38, Math.min(window.innerHeight - 58, e.clientY));
+      this.leftBase.style.left = `${visualX - 51}px`;
+      this.leftBase.style.bottom = `${window.innerHeight - visualY - 51}px`;
       this.updateLeftStick(e.clientX, e.clientY);
     });
 
@@ -358,10 +359,10 @@ export class TouchControls {
       const distToStick = Math.hypot(e.clientX - cx, e.clientY - cy);
 
       if (distToStick <= rect.width * 0.62) {
-        // Seamless handoff into AUTO-FIRE AIMING MODE!
+        // Seamless handoff into AUTO-FIRE AIMING MODE anchored at current thumb position (zero snap!)
         this.input.setVirtualButton('Fire', false);
         this.fireBtn.style.transform = 'scale(1)';
-        this.beginRightStickAim(e.pointerId, cx, cy, e.clientX, e.clientY, true);
+        this.beginRightStickAim(e.pointerId, e.clientX, e.clientY, e.clientX, e.clientY, true);
       }
     });
 
@@ -383,10 +384,8 @@ export class TouchControls {
       e.stopPropagation();
       e.preventDefault();
       this.rightBase.setPointerCapture(e.pointerId);
-      const rect = this.rightBase.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      this.beginRightStickAim(e.pointerId, cx, cy, e.clientX, e.clientY, false);
+      // Anchor origin where thumb lands so tapping never causes unwanted camera drift!
+      this.beginRightStickAim(e.pointerId, e.clientX, e.clientY, e.clientX, e.clientY, false);
     });
 
     this.rightBase.addEventListener('pointermove', (e) => {
@@ -527,6 +526,7 @@ export class TouchControls {
   ): void {
     this.rightPointerId = pointerId;
     this.rightOrigin = { x: originX, y: originY };
+    this.rightLast = { x: clientX, y: clientY };
     this.isAimingStickActive = true;
     this.input.autoFireArmed = autoFire;
 
@@ -579,7 +579,7 @@ export class TouchControls {
   }
 
   private updateLeftStick(clientX: number, clientY: number): void {
-    const maxR = 40;
+    const maxR = 44;
     const dx = clientX - this.leftOrigin.x;
     const dy = clientY - this.leftOrigin.y;
     const dist = Math.hypot(dx, dy);
@@ -590,24 +590,37 @@ export class TouchControls {
     this.leftKnob.style.transform = `translate(${kx}px, ${ky}px)`;
 
     const rawMag = clamped / maxR;
-    if (rawMag < 0.1) {
+    if (rawMag < 0.06) {
       this.input.virtualMoveX = 0;
       this.input.virtualMoveY = 0;
       this.input.virtualSprint = false;
       return;
     }
-    // Smooth responsive non-linear twin-stick movement curve
-    const rescaled = (rawMag - 0.1) / 0.9;
-    const curved = Math.pow(rescaled, 1.25);
+    // Crisp, direct analog movement response (zero sluggish deadzone or off-center lurch)
+    const rescaled = (rawMag - 0.06) / 0.94;
+    const curved = Math.pow(rescaled, 1.05);
     const dirX = Math.cos(angle);
     const dirY = -Math.sin(angle); // up is forward (+1)
     this.input.virtualMoveX = dirX * curved;
     this.input.virtualMoveY = dirY * curved;
-    this.input.virtualSprint = dirY * rawMag > 0.82;
+    this.input.virtualSprint = dirY * rawMag > 0.86;
   }
 
   private updateRightStick(clientX: number, clientY: number): void {
-    const maxR = 38;
+    // 1. IMMEDIATE 1:1 DIRECT TOUCH DELTA — zero delay, zero float, instant stop!
+    const stepX = clientX - this.rightLast.x;
+    const stepY = clientY - this.rightLast.y;
+    this.rightLast.x = clientX;
+    this.rightLast.y = clientY;
+    if (Math.abs(stepX) > 0.05 || Math.abs(stepY) > 0.05) {
+      this.input.addTouchLook(
+        Math.max(-90, Math.min(90, stepX)),
+        Math.max(-75, Math.min(75, stepY))
+      );
+    }
+
+    // 2. Visual knob displacement + SMOOTH OUTER-RIM CONTINUOUS TURN (> 76% rim) for effortless 180/360 spins!
+    const maxR = 42;
     const dx = clientX - this.rightOrigin.x;
     const dy = clientY - this.rightOrigin.y;
     const dist = Math.hypot(dx, dy);
@@ -618,14 +631,15 @@ export class TouchControls {
     this.rightKnob.style.transform = `translate(${kx}px, ${ky}px)`;
 
     const rawMag = clamped / maxR;
-    if (rawMag < 0.08) {
+    if (rawMag <= 0.76) {
+      // Inside the main aiming circle: pure crisp 1:1 direct delta, ZERO continuous drift/float!
       this.input.virtualLookX = 0;
       this.input.virtualLookY = 0;
       return;
     }
-    const rescaled = (rawMag - 0.08) / 0.92;
-    this.input.virtualLookX = Math.cos(angle) * rescaled;
-    this.input.virtualLookY = Math.sin(angle) * rescaled;
+    const rimT = (rawMag - 0.76) / 0.24;
+    this.input.virtualLookX = Math.cos(angle) * rimT;
+    this.input.virtualLookY = Math.sin(angle) * rimT * 0.45;
   }
 
   private syncCrouchVisual(): void {
