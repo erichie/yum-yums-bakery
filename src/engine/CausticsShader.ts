@@ -79,7 +79,7 @@ export function createWaterCausticsMaterial(opts: {
           }
         }
         float edge = sqrt(md2) - sqrt(md1);
-        return smoothstep(0.24, 0.0, edge);
+        return smoothstep(0.15, 0.0, edge);
       }
 
       void main() {
@@ -89,18 +89,19 @@ export function createWaterCausticsMaterial(opts: {
 
         float c1 = voronoiCaustic(p1, t * 1.15);
         float c2 = voronoiCaustic(p2, t * 0.9 + 2.1);
-        float caustic = clamp(c1 * 0.65 + c2 * 0.55 + c1 * c2 * 0.75, 0.0, 1.5);
+        float caustic = clamp(c1 * 0.58 + c2 * 0.48 + c1 * c2 * 0.65, 0.0, 1.35);
 
         // Edge radial fade so puddles/projections blend smoothly without hard borders
         vec2 centered = vUv * 2.0 - 1.0;
         float edgeFade = smoothstep(1.05, 0.72, max(abs(centered.x), abs(centered.y)));
 
-        // Subtle Fresnel angle sheen on water surface
+        // Subtle Fresnel angle sheen on water/cryo-glass surface
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(normalize(vNormal), V), 0.0), 3.0);
+        float fresnel = pow(1.0 - max(dot(normalize(vNormal), V), 0.0), 3.2);
 
-        vec3 col = uBaseColor + uCausticColor * (caustic * 1.35 + fresnel * 0.45);
-        float alpha = clamp((uOpacity + caustic * 0.42 + fresnel * 0.18) * edgeFade, 0.0, 0.92);
+        vec3 col = uBaseColor + uCausticColor * (caustic * 0.95 + fresnel * 0.28);
+        // Scale total alpha cleanly by uOpacity so dark mirror runways stay reflective with delicate hairline caustics!
+        float alpha = clamp(uOpacity * (0.38 + caustic * 1.35 + fresnel * 0.45) * edgeFade, 0.0, 0.88);
         gl_FragColor = vec4(col, alpha);
       }
     `,

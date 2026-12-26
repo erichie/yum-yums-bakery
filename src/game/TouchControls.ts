@@ -372,22 +372,16 @@ export class TouchControls {
         );
       }
 
-      // Gentle optional outer-rim spin only if thumb drags far past 54px from touchdown
+      // Two-stage outer rim: calm 1:1 inside 44px, steady turn 44..64px, FAST QUICK-TURN SPIN 64..112px!
       const dx = e.clientX - this.fireOrigin.x;
       const dy = e.clientY - this.fireOrigin.y;
-      const dist = Math.hypot(dx, dy);
-      const maxR = 62;
-      const rawMag = Math.min(dist, maxR) / maxR;
-      if (rawMag > 0.88) {
-        const rimT = (rawMag - 0.88) / 0.12;
-        const smooth = rimT * rimT;
-        const angle = Math.atan2(dy, dx);
-        this.input.virtualLookX = Math.cos(angle) * smooth;
-        this.input.virtualLookY = Math.sin(angle) * smooth * 0.4;
-      } else {
-        this.input.virtualLookX = 0;
-        this.input.virtualLookY = 0;
-      }
+      const rim = this.computeTwoStageRim(dx, dy, 44, 64, 112);
+      this.input.virtualLookX = rim.x;
+      this.input.virtualLookY = rim.y;
+      this.fireBtn.style.boxShadow =
+        rim.tier === 2
+          ? '0 0 22px rgba(255, 174, 43, 0.98), 0 0 10px rgba(255, 93, 162, 0.9), 2.5px 2.5px 0 #0a0914'
+          : '0 0 16px rgba(255, 93, 162, 0.85), 2.5px 2.5px 0 #0a0914';
     });
 
     const endFire = (e: PointerEvent) => {
@@ -651,6 +645,42 @@ export class TouchControls {
     this.input.virtualSprint = dirY * rawMag > 0.86;
   }
 
+  /**
+   * Two-stage outer rim turn curve:
+   * - dist <= innerR: 0 (pure 1:1 calm precision tracking)
+   * - innerR..rimR:   Tier 1 steady cruise turn (0 -> 1.0)
+   * - rimR..turboR:   Tier 2 quick-turn turbo spin (1.0 -> 3.15) when pushing farther past the rim!
+   */
+  private computeTwoStageRim(
+    dx: number,
+    dy: number,
+    innerR: number,
+    rimR: number,
+    turboR: number
+  ): { x: number; y: number; tier: 0 | 1 | 2 } {
+    const dist = Math.hypot(dx, dy);
+    if (dist <= innerR) {
+      return { x: 0, y: 0, tier: 0 };
+    }
+    const angle = Math.atan2(dy, dx);
+    if (dist <= rimR) {
+      const t1 = (dist - innerR) / Math.max(1, rimR - innerR);
+      const mag = t1 * t1;
+      return {
+        x: Math.cos(angle) * mag,
+        y: Math.sin(angle) * mag * 0.42,
+        tier: 1,
+      };
+    }
+    const t2 = Math.min(1, (dist - rimR) / Math.max(1, turboR - rimR));
+    const yawMag = 1.0 + Math.pow(t2, 1.35) * 2.15; // up to 3.15x fast quick-turn spin!
+    return {
+      x: Math.cos(angle) * yawMag,
+      y: Math.sin(angle) * 0.45, // keep vertical pitch steady during fast horizontal 180s
+      tier: 2,
+    };
+  }
+
   private updateRightStick(clientX: number, clientY: number): void {
     // 1. IMMEDIATE 1:1 DIRECT TOUCH DELTA — steady, non-accelerating precision tracking!
     const stepX = clientX - this.rightLast.x;
@@ -664,7 +694,7 @@ export class TouchControls {
       );
     }
 
-    // 2. Visual knob displacement + GENTLE OUTER-RIM TURN ONLY AT THE EXTREME EDGE (> 88% rim)
+    // 2. Visual knob displacement + TWO-STAGE OUTER RIM (push past ring edge for FAST QUICK-TURN SPIN!)
     const maxR = 46;
     const dx = clientX - this.rightOrigin.x;
     const dy = clientY - this.rightOrigin.y;
@@ -675,17 +705,26 @@ export class TouchControls {
     const ky = Math.sin(angle) * clamped;
     this.rightKnob.style.transform = `translate(${kx}px, ${ky}px)`;
 
-    const rawMag = clamped / maxR;
-    if (rawMag <= 0.88) {
-      // Inside 88% of stick travel: pure steady 1:1 direct delta, ZERO drift or acceleration spike!
-      this.input.virtualLookX = 0;
-      this.input.virtualLookY = 0;
-      return;
+    const rim = this.computeTwoStageRim(dx, dy, 36, 48, 86);
+    this.input.virtualLookX = rim.x;
+    this.input.virtualLookY = rim.y;
+
+    if (rim.tier === 2) {
+      this.rightBase.style.borderColor = '#ffae2b';
+      this.rightBase.style.boxShadow = '0 0 22px rgba(255, 174, 43, 0.85), 3px 3px 0 #0a0914';
+      this.rightKnob.style.background = '#ffae2b';
+      this.rightKnob.textContent = 'FAST';
+    } else if (this.input.autoFireArmed) {
+      this.rightBase.style.borderColor = '#ff5da2';
+      this.rightBase.style.boxShadow = '0 0 18px rgba(255, 93, 162, 0.75), 3px 3px 0 #0a0914';
+      this.rightKnob.style.background = '#ff5da2';
+      this.rightKnob.textContent = 'AUTO';
+    } else {
+      this.rightBase.style.borderColor = '#2cf4e6';
+      this.rightBase.style.boxShadow = '0 0 14px rgba(44, 244, 230, 0.45), 3px 3px 0 #0a0914';
+      this.rightKnob.style.background = '#2cf4e6';
+      this.rightKnob.textContent = 'AIM';
     }
-    const rimT = (rawMag - 0.88) / 0.12;
-    const smooth = rimT * rimT;
-    this.input.virtualLookX = Math.cos(angle) * smooth;
-    this.input.virtualLookY = Math.sin(angle) * smooth * 0.4;
   }
 
   private syncCrouchVisual(): void {

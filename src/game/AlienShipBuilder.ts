@@ -10,6 +10,116 @@ import { RECIPE_PAGES } from './NarrativeData';
 import { ModelFactory } from './ModelFactory';
 import { createHoldingCellLaserLock, createRecipePedestal, createStandMixer } from './HeroProps';
 
+let cachedGasGiantTex: THREE.CanvasTexture | null = null;
+let cachedPlanetRingTex: THREE.CanvasTexture | null = null;
+let cachedNebulaTex: THREE.CanvasTexture | null = null;
+
+function getGasGiantTex(): THREE.CanvasTexture {
+  if (cachedGasGiantTex) return cachedGasGiantTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const bands = [
+    [0.0, '#735a45'],
+    [0.14, '#c4a47e'],
+    [0.24, '#8d6a4d'],
+    [0.36, '#e0c69e'],
+    [0.46, '#a87d56'],
+    [0.54, '#e9d3b0'],
+    [0.64, '#8a6244'],
+    [0.76, '#cfa982'],
+    [0.88, '#7a573e'],
+    [1.0, '#5a4130'],
+  ] as const;
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  for (const [stop, col] of bands) g.addColorStop(stop, col);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 256);
+
+  for (let i = 0; i < 42; i++) {
+    const y = (i * 19) % 248;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 240, 210, 0.22)' : 'rgba(90, 56, 36, 0.24)';
+    ctx.lineWidth = 2 + (i % 5);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(170, y + Math.sin(i) * 14, 340, y - Math.cos(i) * 12, 512, y);
+    ctx.stroke();
+  }
+  const storm = ctx.createRadialGradient(310, 148, 4, 310, 148, 32);
+  storm.addColorStop(0, 'rgba(205, 118, 72, 0.85)');
+  storm.addColorStop(0.55, 'rgba(235, 195, 145, 0.45)');
+  storm.addColorStop(1, 'rgba(235, 195, 145, 0)');
+  ctx.fillStyle = storm;
+  ctx.fillRect(260, 110, 100, 76);
+
+  cachedGasGiantTex = new THREE.CanvasTexture(c);
+  cachedGasGiantTex.wrapS = THREE.RepeatWrapping;
+  cachedGasGiantTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedGasGiantTex;
+}
+
+function getPlanetRingTex(): THREE.CanvasTexture {
+  if (cachedPlanetRingTex) return cachedPlanetRingTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 512, 64);
+  const stripes = [
+    [0.02, 0.08, 'rgba(180, 200, 218, 0.22)'],
+    [0.12, 0.28, 'rgba(238, 224, 198, 0.78)'],
+    [0.31, 0.38, 'rgba(195, 178, 150, 0.52)'],
+    [0.43, 0.64, 'rgba(244, 232, 208, 0.86)'],
+    [0.68, 0.72, 'rgba(40, 48, 62, 0.08)'],
+    [0.74, 0.91, 'rgba(218, 205, 182, 0.65)'],
+    [0.93, 0.99, 'rgba(165, 185, 205, 0.25)'],
+  ] as const;
+  for (const [s, e, col] of stripes) {
+    ctx.fillStyle = col;
+    ctx.fillRect(s * 512, 0, (e - s) * 512, 64);
+  }
+  cachedPlanetRingTex = new THREE.CanvasTexture(c);
+  cachedPlanetRingTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedPlanetRingTex;
+}
+
+function getNebulaBackdropTex(): THREE.CanvasTexture {
+  if (cachedNebulaTex) return cachedNebulaTex;
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#040812';
+  ctx.fillRect(0, 0, 1024, 512);
+  ctx.save();
+  ctx.translate(512, 256);
+  ctx.rotate(-0.34);
+  const mw = ctx.createLinearGradient(0, -140, 0, 140);
+  mw.addColorStop(0, 'rgba(14, 28, 52, 0)');
+  mw.addColorStop(0.32, 'rgba(38, 72, 118, 0.38)');
+  mw.addColorStop(0.5, 'rgba(128, 178, 226, 0.45)');
+  mw.addColorStop(0.68, 'rgba(54, 42, 92, 0.34)');
+  mw.addColorStop(1, 'rgba(14, 28, 52, 0)');
+  ctx.fillStyle = mw;
+  ctx.fillRect(-680, -140, 1360, 280);
+  ctx.restore();
+  for (let i = 0; i < 650; i++) {
+    const x = (i * 197.3) % 1024;
+    const y = (i * 313.7) % 512;
+    const r = i % 17 === 0 ? 1.9 : i % 5 === 0 ? 1.2 : 0.75;
+    ctx.fillStyle = i % 11 === 0 ? '#a8ecff' : i % 13 === 0 ? '#ffe6b8' : '#ffffff';
+    ctx.globalAlpha = 0.35 + (i % 7) * 0.1;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  cachedNebulaTex = new THREE.CanvasTexture(c);
+  cachedNebulaTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedNebulaTex;
+}
+
 export interface WorldBubbleAnchor {
   id: string;
   position: THREE.Vector3;
@@ -947,7 +1057,7 @@ export class AlienShipBuilder {
     this.chaoticMixerProp.group.position.set(-54, 1.12, -104);
     this.chaoticMixerProp.headPivot.rotation.z = 0.24;
     this.group.add(this.chaoticMixerProp.group);
-    // Creamy batter splatter puddles on table & floor around the out-of-control Stand Mixer (Act 3 concept art!)
+    // Creamy batter splatter puddles, tabletop whisk, rolling pin & dripping batter edge (Act 3 concept art!)
     const batterSplatterMat = new THREE.MeshStandardMaterial({ color: 0xf0ddb3, roughness: 0.28, metalness: 0.05 });
     for (const [bx, by, bz, br] of [
       [-53.2, 1.11, -103.6, 0.52],
@@ -960,6 +1070,19 @@ export class AlienShipBuilder {
       sp.position.set(bx, by, bz);
       this.group.add(sp);
     }
+    const messPin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.045, 0.48, 12),
+      createStylizedMaterial({ color: 0xba7c42, roughness: 0.62 })
+    );
+    messPin.rotation.z = Math.PI / 2;
+    messPin.rotation.y = 0.32;
+    messPin.position.set(-52.5, 1.15, -103.5);
+    addInkOutline(messPin, 1.04);
+    const messWhisk = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.34, 8), steelTableMat);
+    messWhisk.rotation.z = Math.PI / 2;
+    messWhisk.rotation.y = -0.45;
+    messWhisk.position.set(-53.0, 1.13, -104.6);
+    this.group.add(messPin, messWhisk);
     // Overhead Stainless Pot-Hook Rack & Crisp White Volumetric Spotlight cutting through Flour Mist!
     const hookBar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.08, 0.08), steelTableMat);
     hookBar.position.set(-54, 4.1, -104);
@@ -1346,12 +1469,12 @@ export class AlienShipBuilder {
     // Panoramic Bridge Space Viewport (Z = -236, X = -24..+12) facing Ringed Gas Giant (-14, 24, -310)
     addBox(-6, 9.0, -236, 36, 12.0, 0.4, glassMat, true);
 
-    // Bridge Center Dark Obsidian Mirror Runway (razor-sharp reflection of Gordon-X9 + Planet + subtle dark-cyan caustics!)
-    this.bridgeReflector = new Reflector(new THREE.PlaneGeometry(9.6, 39.0), {
+    // Bridge Center Dark Obsidian Mirror Runway (razor-sharp reflection of Gordon-X9 + Gas Giant + delicate hairline cyan caustics!)
+    this.bridgeReflector = new Reflector(new THREE.PlaneGeometry(10.8, 39.0), {
       clipBias: 0.003,
       textureWidth: 512,
       textureHeight: 512,
-      color: 0x7e92a8,
+      color: 0x6c8299,
     });
     this.bridgeReflector.rotation.x = -Math.PI / 2;
     this.bridgeReflector.position.set(0, 3.012, -206);
@@ -1359,17 +1482,24 @@ export class AlienShipBuilder {
     this.group.add(this.bridgeReflector);
 
     const bridgeCausticMat = createWaterCausticsMaterial({
-      baseColor: 0x050b14,
-      causticColor: 0x2ec8db,
-      opacity: 0.11,
-      scale: 6.5,
-      speed: 0.65,
+      baseColor: 0x040912,
+      causticColor: 0x22b8cc,
+      opacity: 0.24,
+      scale: 7.2,
+      speed: 0.55,
     });
-    const bridgeSheen = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 39.0), bridgeCausticMat);
+    const bridgeSheen = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 39.0), bridgeCausticMat);
     bridgeSheen.rotation.x = -Math.PI / 2;
     bridgeSheen.position.set(0, 3.024, -206);
     this.group.add(bridgeSheen);
     this.animatedShaderMats.push(bridgeCausticMat);
+
+    // Metallic Runway Curb Rails framing the dark mirror cryo-glass deck (Act 4 concept art!)
+    for (const side of [-1, 1]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 39.4), pipeMat);
+      curb.position.set(side * 5.55, 3.08, -206);
+      this.group.add(curb);
+    }
 
     // Sculpted Armored Bridge Cover Pillars (beveled base plinth + gunmetal shaft + hazard collar + vertical accent slit!)
     for (const [px, pz] of [
@@ -1429,18 +1559,26 @@ export class AlienShipBuilder {
       }
     }
 
-    // Executive Chef Boss Dais (0, 3.45, -230) + Dramatic Crisp White-Cyan Overhead Spotlight Beam!
-    addBox(0, 3.45, -230, 12, 0.9, 7, hazardMat, true);
-    const bossOculus = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.2, 20), new THREE.MeshBasicMaterial({ color: 0xe6f9ff }));
+    // Executive Chef Boss Dais (0, 3.45, -230) with Stepped Front Stairs + Hazard Flanks + Bright Volumetric Spotlight!
+    addBox(0, 3.45, -230, 12, 0.9, 7, darkMetalMat, true);
+    addBox(-4.6, 3.46, -226.45, 2.8, 0.88, 0.16, hazardMat, false);
+    addBox(4.6, 3.46, -226.45, 2.8, 0.88, 0.16, hazardMat, false);
+    for (let s = 0; s < 3; s++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.24, 0.42), pipeMat);
+      step.position.set(0, 3.12 + s * 0.26, -225.8 - s * 0.36);
+      this.group.add(step);
+    }
+    const bossOculus = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.2, 20), new THREE.MeshBasicMaterial({ color: 0xeaf9ff }));
     bossOculus.position.set(0, 14.62, -230);
     this.group.add(bossOculus);
-    const bossShaft = ModelFactory.createVolumetricShaft(2.2, 6.2, 11.6, 0xd4f2ff, 0.22);
+    const bossShaft = ModelFactory.createVolumetricShaft(2.1, 6.0, 11.6, 0xd8f4ff, 0.24);
     bossShaft.position.set(0, 9.0, -230);
     this.group.add(bossShaft);
     if (bossShaft.userData.animatedShaderMat) this.animatedShaderMats.push(bossShaft.userData.animatedShaderMat);
 
-    for (const bz of [-196, -210, -224]) {
-      const bArch = ModelFactory.createSciFiCorridorArch(46.5, 11.6, bz === -210 ? 0xff4fa8 : 0x52f2ff);
+    // Grand Bridge Sweeping Chamfered Arch Ribs framing the Arena (exact Act 4 concept art!)
+    for (const bz of [-194, -205, -216, -226]) {
+      const bArch = ModelFactory.createSciFiCorridorArch(46.5, 11.6, 0x52f2ff);
       bArch.position.set(0, 3.0, bz);
       this.group.add(bArch);
     }
@@ -1536,41 +1674,42 @@ export class AlienShipBuilder {
     const stars = new THREE.Points(geo, new THREE.PointsMaterial({ size: 1.9, vertexColors: true }));
     this.group.add(stars);
 
-    // Giant Textured Swirling Ringed Gas Giant outside Zone 6 Grand Galley Bridge!
+    // Deep-Space Starry Milky Way Nebula Curtain behind the Grand Bridge Viewport (exact Act 4 concept art!)
+    const nebulaBackdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(320, 160),
+      new THREE.MeshBasicMaterial({ map: getNebulaBackdropTex(), depthWrite: false })
+    );
+    nebulaBackdrop.position.set(-4, 22, -395);
+    this.group.add(nebulaBackdrop);
+
+    // Giant Banded Golden-Cream & Ochre Ringed Gas Giant positioned right-of-center behind Gordon-X9!
     this.planetMesh = new THREE.Group();
     const sphere = new THREE.Mesh(
-      new THREE.SphereGeometry(34, 36, 36),
-      createStylizedMaterial({
-        map: ProceduralTextures.planetSurface(),
-        emissive: 0x451a78,
-        emissiveIntensity: 0.72,
-        rimColor: 0xffae2b,
-        rimStrength: 0.9,
-      })
+      new THREE.SphereGeometry(36, 40, 36),
+      new THREE.MeshBasicMaterial({ map: getGasGiantTex() })
     );
+    const ringGeo = new THREE.RingGeometry(44, 78, 80, 1);
+    const ringPos = ringGeo.attributes.position;
+    const ringUv = ringGeo.attributes.uv;
+    for (let i = 0; i < ringPos.count; i++) {
+      const vx = ringPos.getX(i);
+      const vy = ringPos.getY(i);
+      const r = Math.hypot(vx, vy);
+      ringUv.setXY(i, (r - 44) / (78 - 44), 0.5);
+    }
     const rings = new THREE.Mesh(
-      new THREE.RingGeometry(42, 64, 64),
+      ringGeo,
       new THREE.MeshBasicMaterial({
-        color: 0xffaa44,
+        map: getPlanetRingTex(),
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.88,
+        depthWrite: false,
       })
     );
-    const innerRing = new THREE.Mesh(
-      new THREE.RingGeometry(38, 41.2, 48),
-      new THREE.MeshBasicMaterial({
-        color: 0x2cf4e6,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.45,
-      })
-    );
-    rings.rotation.x = Math.PI * 0.42;
-    rings.rotation.y = 0.25;
-    innerRing.rotation.copy(rings.rotation);
-    this.planetMesh.add(sphere, rings, innerRing);
-    this.planetMesh.position.set(-14, 24, -310);
+    rings.rotation.set(1.24, -0.32, 0.24);
+    this.planetMesh.add(sphere, rings);
+    this.planetMesh.position.set(22, 16, -322);
     this.group.add(this.planetMesh);
   }
 

@@ -245,9 +245,29 @@ export function createBrickHearthOven(): {
   baseRight.position.set(1.12, 0.525, 0);
   const baseBack = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.05, 0.45), stoneMat);
   baseBack.position.set(0, 0.525, -0.7);
-  const nookHeader = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.25, 1.85), stoneMat);
-  nookHeader.position.set(0, 0.925, 0);
-  g.add(baseLeft, baseRight, baseBack, nookHeader);
+  const nookHeader = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 1.85), stoneMat);
+  nookHeader.position.set(0, 0.94, 0);
+  // Sculpted brick arch trim framing the lower firewood cubby
+  const lowerArch = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.095, 8, 18, Math.PI), brickMat);
+  lowerArch.position.set(0, 0.42, 0.92);
+  g.add(baseLeft, baseRight, baseBack, nookHeader, lowerArch);
+
+  // Stacked split firewood logs tucked neatly inside the lower cubby (concept-matched!)
+  const barkMat = createStylizedMaterial({ color: 0x4b2e1b, roughness: 0.88, rimColor: 0xffb36b, rimStrength: 0.14 });
+  const cutWoodMat = createStylizedMaterial({ color: 0xd19f66, roughness: 0.72, rimColor: 0xffe2a8, rimStrength: 0.16 });
+  const woodRows: [number, number, number][] = [
+    [-0.44, 0.12, 0.02], [-0.22, 0.12, -0.04], [0.0, 0.12, 0.05], [0.22, 0.12, -0.02], [0.44, 0.12, 0.03],
+    [-0.33, 0.27, 0.04], [-0.11, 0.27, -0.03], [0.11, 0.27, 0.02], [0.33, 0.27, -0.04],
+    [-0.22, 0.42, -0.02], [0.0, 0.42, 0.04], [0.22, 0.42, -0.01],
+    [-0.1, 0.55, 0.02], [0.11, 0.55, -0.02],
+  ];
+  for (const [lx, ly, lz] of woodRows) {
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.094, 0.78, 8), [barkMat, cutWoodMat, cutWoodMat]);
+    log.rotation.x = Math.PI / 2;
+    log.rotation.z = (lx * 1.7) % 0.6;
+    log.position.set(lx, ly, 0.28 + lz);
+    g.add(log);
+  }
 
   // Brick hearth ledge
   const hearthDeck = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.18, 2.05), brickMat);
@@ -255,25 +275,45 @@ export function createBrickHearthOven(): {
   addInkOutline(hearthDeck, 1.02);
   g.add(hearthDeck);
 
-  // Hemispherical brick oven dome
+  // Hemispherical brick oven dome + vaulted brick chimney breast rising to the ceiling
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(1.36, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    new THREE.SphereGeometry(1.38, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
     brickMat
   );
-  dome.scale.set(1.06, 0.92, 0.96);
-  dome.position.set(0, 1.2, -0.1);
+  dome.scale.set(1.08, 0.96, 0.98);
+  dome.position.set(0, 1.2, -0.08);
   addInkOutline(dome, 1.02);
-  g.add(dome);
+  const chimneyBreast = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.25, 0.88), brickMat);
+  chimneyBreast.position.set(0, 3.35, -0.35);
+  addInkOutline(chimneyBreast, 1.02);
+  g.add(dome, chimneyBreast);
 
-  // Front brick arch surround + glowing wood-fire ember chamber
-  const archFrame = new THREE.Mesh(new THREE.BoxGeometry(1.68, 1.05, 0.48), brickMat);
+  // Front arched brick surround + dark firebox + layered flickering flames
+  const archFrame = new THREE.Mesh(new THREE.BoxGeometry(1.74, 1.08, 0.48), brickMat);
   archFrame.position.set(0, 1.72, 0.82);
   addInkOutline(archFrame, 1.02);
-  g.add(archFrame);
+  const upperArch = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.11, 8, 18, Math.PI), brickMat);
+  upperArch.position.set(0, 1.56, 1.05);
+  g.add(archFrame, upperArch);
 
-  const emberBack = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.18), emberLightMat);
-  emberBack.position.set(0, 1.58, 0.96);
-  g.add(emberBack);
+  const emberBack = new THREE.Mesh(new THREE.CircleGeometry(0.6, 18, 0, Math.PI), emberLightMat);
+  emberBack.position.set(0, 1.54, 1.07);
+  const emberFloor = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.34, 0.12), emberLightMat);
+  emberFloor.position.set(0, 1.38, 1.01);
+  const flameGoldMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+  const flameOrangeMat = new THREE.MeshBasicMaterial({ color: 0xff8c24 });
+  for (const [fx, fh, fr, mat] of [
+    [-0.24, 0.44, 0.14, flameOrangeMat],
+    [0.0, 0.58, 0.17, flameGoldMat],
+    [0.24, 0.42, 0.13, flameOrangeMat],
+    [-0.1, 0.36, 0.11, flameGoldMat],
+    [0.12, 0.38, 0.11, flameGoldMat],
+  ] as const) {
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(fr, fh, 7), mat);
+    fl.position.set(fx, 1.34 + fh * 0.46, 1.05);
+    g.add(fl);
+  }
+  g.add(emberBack, emberFloor);
 
   // Burning firewood logs inside hearth mouth
   for (const [lx, ry] of [
@@ -296,8 +336,8 @@ export function createBrickHearthOven(): {
   const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.08), copperMat);
   doorHandle.position.set(-1.08, 0, 0.06);
   doorPivot.add(doorLeaf, doorHandle);
-  // Start slightly cracked open (~75° open so ember glow is visible!)
-  doorPivot.rotation.y = 1.32;
+  // Start swung wide open outward to the right (~125° open) so the glowing hearth fire shines unobstructed!
+  doorPivot.rotation.y = 2.15;
   g.add(doorPivot);
 
   // Copper Chimney Flue

@@ -227,7 +227,7 @@ export class HUD {
         <div class="comic-panel" style="padding:20px 26px;width:min(460px,92vw);margin-bottom:18px;">
           <div style="margin-bottom:14px;">
             <label style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px;">
-              <span>Mouse Sensitivity</span><span id="sens-val">2.1</span>
+              <span>Aim Sensitivity (Mouse & Touch)</span><span id="sens-val">2.1</span>
             </label>
             <input type="range" id="sens-slider" min="0.5" max="5" step="0.1" value="2.1" style="width:100%;" />
           </div>

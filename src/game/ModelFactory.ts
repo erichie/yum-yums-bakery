@@ -232,16 +232,16 @@ export const ModelFactory = {
     const g = new THREE.Group();
     const skinPbr = ProceduralPBR.alienChitin(2, 2);
     const skin = createStylizedMaterial({
-      color: 0x2f8f77,
+      color: 0x337673,
       normalMap: skinPbr.normalMap,
-      normalScale: 0.7,
+      normalScale: 0.72,
       roughnessMap: skinPbr.roughnessMap,
-      rimColor: 0x2cf4e6,
-      rimStrength: 0.6,
+      rimColor: 0x3ef5ff,
+      rimStrength: 0.58,
       sssColor: 0x58ffd2,
-      sssStrength: 0.28,
+      sssStrength: 0.24,
     });
-    const suit = createStylizedMaterial({ color: 0x2b254f, metalness: 0.58, roughness: 0.32, rimColor: 0xff5da2, rimStrength: 0.52 });
+    const suit = createStylizedMaterial({ color: 0x1b2430, metalness: 0.62, roughness: 0.32, rimColor: 0x52c8e0, rimStrength: 0.45 });
     const mittMat = createStylizedMaterial({ color: 0xffcf33, roughness: 0.78, rimColor: 0xff5da2 });
     const steelMat = createStylizedMaterial({ color: 0xd4e2f0, metalness: 0.85, roughness: 0.2 });
 
@@ -807,17 +807,17 @@ export const ModelFactory = {
   } {
     const g = new THREE.Group();
     const coatArmor = createStylizedMaterial({
-      color: 0x2e1a47,
-      metalness: 0.72,
-      roughness: 0.24,
-      rimColor: 0xffae2b,
-      rimStrength: 0.9,
+      color: 0x272233,
+      metalness: 0.74,
+      roughness: 0.26,
+      rimColor: 0xd9a84e,
+      rimStrength: 0.78,
     });
     const goldMat = createStylizedMaterial({
-      color: 0xffbf3f,
-      metalness: 0.9,
-      roughness: 0.18,
-      rimColor: 0x2cf4e6,
+      color: 0xdeb042,
+      metalness: 0.86,
+      roughness: 0.22,
+      rimColor: 0xfff0b8,
     });
     const crimsonMat = createStylizedMaterial({
       color: 0xe62e4d,
@@ -912,17 +912,21 @@ export const ModelFactory = {
         g.add(btn);
       }
     }
+    // Circular Glowing Cyan-Core & Magenta-Ring Chest Reactor (exact gordon_x9_rig_sheet.png & Act 4 concept art!)
+    const coreHousing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.1, 10, 22), coatArmor);
+    coreHousing.position.set(0, 2.24, 1.08);
     const core = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.42, 0),
-      new THREE.MeshBasicMaterial({ color: 0xff2e55 })
+      new THREE.CylinderGeometry(0.36, 0.36, 0.12, 20),
+      new THREE.MeshBasicMaterial({ color: 0x52f6ff })
     );
-    core.position.set(0, 2.22, 1.12);
+    core.rotation.x = Math.PI / 2;
+    core.position.set(0, 2.24, 1.13);
     const coreRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.56, 0.055, 8, 20),
-      new THREE.MeshBasicMaterial({ color: 0xffae2b })
+      new THREE.TorusGeometry(0.47, 0.055, 8, 22),
+      new THREE.MeshBasicMaterial({ color: 0xff4fa8 })
     );
-    coreRing.position.copy(core.position);
-    g.add(core, coreRing);
+    coreRing.position.set(0, 2.24, 1.14);
+    g.add(coreHousing, core, coreRing);
 
     // Layered Ornate Golden Pauldrons + Spiked Epaulettes (boss_pauldron_L/R)
     for (const side of [-1, 1]) {
@@ -998,46 +1002,38 @@ export const ModelFactory = {
     monocleGlass.position.set(-0.25, 0.06, 0.65);
     head.add(monocleRim, monocleGlass);
 
-    // Towering 12-Pleat Holographic Chef's Toque + Orbiting Fondue Halo!
-    const toqueBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.68, 0.58, 0.85, 20),
-      createStylizedMaterial({
-        color: 0xe6fbff,
-        emissive: 0x2cf4e6,
-        emissiveIntensity: 0.72,
-        transparent: true,
-        opacity: 0.84,
-      })
-    );
+    // Towering 12-Pleat Icy-Cyan Holographic Chef's Toque (exact gordon_x9_rig_sheet.png & Act 4 concept art!)
+    const holoToqueMat = createStylizedMaterial({
+      color: 0xdffbff,
+      emissive: 0x3ef5ff,
+      emissiveIntensity: 0.92,
+      transparent: true,
+      opacity: 0.86,
+      rimColor: 0xffffff,
+      rimStrength: 0.9,
+    });
+    const toqueBand = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.56, 0.86, 20), holoToqueMat);
     toqueBand.name = 'boss_holo_toque';
     toqueBand.position.y = 0.78;
     head.add(toqueBand);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const puff = new THREE.Mesh(
-        new THREE.SphereGeometry(0.42, 12, 10),
-        createStylizedMaterial({
-          color: 0xfff8eb,
-          emissive: 0xffae2b,
-          emissiveIntensity: 0.52,
-          transparent: true,
-          opacity: 0.86,
-        })
-      );
-      puff.position.set(Math.cos(a) * 0.45, 1.32, Math.sin(a) * 0.45);
-      head.add(puff);
+    // Crisp fluted vertical holographic pleats flaring up to the iconic chef crown!
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const pleat = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.65, 6, 10), holoToqueMat);
+      pleat.position.set(Math.cos(a) * 0.52, 1.48, Math.sin(a) * 0.52);
+      pleat.rotation.z = -Math.cos(a) * 0.24;
+      pleat.rotation.x = Math.sin(a) * 0.24;
+      head.add(pleat);
     }
-    const topPuff = new THREE.Mesh(
-      new THREE.SphereGeometry(0.6, 14, 12),
-      createStylizedMaterial({ color: 0xfff8eb, emissive: 0xffae2b, emissiveIntensity: 0.62, transparent: true, opacity: 0.86 })
-    );
-    topPuff.position.y = 1.54;
+    const topPuff = new THREE.Mesh(new THREE.SphereGeometry(0.68, 16, 12), holoToqueMat);
+    topPuff.scale.set(1.12, 0.72, 1.12);
+    topPuff.position.y = 1.82;
     const toqueHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.04, 8, 28),
-      new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
+      new THREE.TorusGeometry(0.86, 0.04, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x70f8ff })
     );
     toqueHalo.rotation.x = Math.PI / 2;
-    toqueHalo.position.y = 1.15;
+    toqueHalo.position.y = 0.42;
     head.add(topPuff, toqueHalo);
 
     // Armored Boots & Dual Weapon Arms: limbs = [legL, armL, legR, armR]
@@ -1080,21 +1076,38 @@ export const ModelFactory = {
           arm.add(beater);
         }
       } else {
-        // Notched Giant Plasma Butcher's Cleaver!
+        // Giant Iconic Cyan-to-Magenta Energy Butcher's Cleaver angled dramatically outward (Act 4 concept art!)
+        const cleaverGroup = new THREE.Group();
+        cleaverGroup.position.set(-0.22, -0.88, 0.92);
+        cleaverGroup.rotation.set(0.18, -0.58, -0.45);
+        const handleMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.85), coatArmor);
+        handleMesh.position.set(0, 0.18, -0.12);
         const cleaverShape = new THREE.Shape();
         cleaverShape.moveTo(0, 0);
-        cleaverShape.lineTo(1.38, 0.05);
-        cleaverShape.lineTo(1.42, 0.68);
-        cleaverShape.lineTo(0, 0.6);
+        cleaverShape.lineTo(2.05, 0.08);
+        cleaverShape.lineTo(2.12, 0.96);
+        cleaverShape.lineTo(0, 0.84);
         cleaverShape.closePath();
-        const cleaver = new THREE.Mesh(
-          new THREE.ExtrudeGeometry(cleaverShape, { depth: 0.06, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02 }),
-          createStylizedMaterial({ color: 0x2cf4e6, emissive: 0x169e9e, emissiveIntensity: 0.72, metalness: 0.8 })
+        const cleaverBlade = new THREE.Mesh(
+          new THREE.ExtrudeGeometry(cleaverShape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02 }),
+          createStylizedMaterial({ color: 0x52f6ff, emissive: 0x2ec8e6, emissiveIntensity: 0.92, metalness: 0.72 })
         );
-        cleaver.rotation.y = Math.PI / 2;
-        cleaver.position.set(-0.04, -1.08, 1.95);
-        addInkOutline(cleaver, 1.03);
-        arm.add(cleaver);
+        cleaverBlade.rotation.y = Math.PI / 2;
+        cleaverBlade.position.set(-0.04, -0.52, 2.25);
+        addInkOutline(cleaverBlade, 1.03);
+        // Glowing Magenta Plasma Cutting Edge + Cyan Tip Highlight!
+        const plasmaEdge = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.18, 2.12),
+          new THREE.MeshBasicMaterial({ color: 0xff4fa8 })
+        );
+        plasmaEdge.position.set(0, -0.48, 1.2);
+        const cyanTipEdge = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.94, 0.14),
+          new THREE.MeshBasicMaterial({ color: 0x70f8ff })
+        );
+        cyanTipEdge.position.set(0, -0.02, 2.28);
+        cleaverGroup.add(handleMesh, cleaverBlade, plasmaEdge, cyanTipEdge);
+        arm.add(cleaverGroup);
       }
       g.add(arm);
       limbs.push(arm);
@@ -1373,36 +1386,71 @@ export const ModelFactory = {
   },
 
   createSciFiCorridorArch(width: number, height: number, accentColor = 0x2cf4e6): THREE.Group {
+    // Concept-matched heavy chamfered industrial gunmetal steel bulkhead rib (Acts 2 & 4 concept art!)
     const g = new THREE.Group();
     const ribMat = createStylizedMaterial({
-      color: 0x2b3157,
+      color: 0x1e2631,
       metalness: 0.68,
-      roughness: 0.3,
+      roughness: 0.34,
       rimColor: accentColor,
-      rimStrength: 0.55,
+      rimStrength: 0.32,
     });
-    const pipeMat = createStylizedMaterial({ color: 0x4b537d, metalness: 0.8, roughness: 0.25 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: accentColor });
+    const trimMat = createStylizedMaterial({
+      color: 0x2a3544,
+      metalness: 0.74,
+      roughness: 0.28,
+      rimColor: 0x82b8d0,
+      rimStrength: 0.22,
+    });
+    const leftGlowMat = new THREE.MeshBasicMaterial({ color: accentColor });
+    const rightGlowMat = new THREE.MeshBasicMaterial({ color: accentColor === 0x2cf4e6 ? 0xff4fa8 : accentColor });
 
+    const chamfer = Math.min(2.6, Math.min(width, height) * 0.22);
     for (const side of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.58, height, 0.78), ribMat);
-      post.position.set(side * (width * 0.5 - 0.29), height * 0.5, 0);
-      addInkOutline(post, 1.02);
-      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.75, 0.68), ribMat);
-      brace.position.set(side * (width * 0.5 - 0.88), height - 0.72, 0);
-      brace.rotation.z = side * 0.65;
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.1, height * 0.78, 0.14), glowMat);
-      strip.position.set(side * (width * 0.5 - 0.6), height * 0.48, 0);
-      // Side structural conduit pipe
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, height - 0.5, 8), pipeMat);
-      pipe.position.set(side * (width * 0.5 - 0.64), height * 0.5, 0.32);
-      g.add(post, brace, strip, pipe);
+      // Heavy stepped industrial side stanchion
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.68, height - chamfer * 0.6, 0.92), ribMat);
+      post.position.set(side * (width * 0.5 - 0.34), (height - chamfer * 0.6) * 0.5, 0);
+      addInkOutline(post, 1.018);
+
+      // Lower armored base kickplate
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.15, 1.08), trimMat);
+      foot.position.set(side * (width * 0.5 - 0.46), 0.58, 0);
+
+      // Chamfered 45-degree octagonal upper bulkhead knee strut (signature Prey / Dead Space silhouette!)
+      const knee = new THREE.Mesh(new THREE.BoxGeometry(0.62, chamfer * 1.48, 0.88), ribMat);
+      knee.position.set(side * (width * 0.5 - chamfer * 0.58), height - chamfer * 0.54, 0);
+      knee.rotation.z = side * 0.74;
+      addInkOutline(knee, 1.02);
+
+      // Angled dual-tone sconce light bar tucked inside the chamfered knee (cyan left / magenta right!)
+      const sconce = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, chamfer * 0.85, 0.18),
+        side < 0 ? leftGlowMat : rightGlowMat
+      );
+      sconce.position.set(side * (width * 0.5 - chamfer * 0.78), height - chamfer * 0.68, 0);
+      sconce.rotation.z = side * 0.74;
+
+      // Twin industrial vertical hydraulic pipes flanking each rib
+      for (const pz of [-0.34, 0.34]) {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, height - chamfer * 0.8, 8), trimMat);
+        pipe.position.set(side * (width * 0.5 - 0.74), (height - chamfer * 0.8) * 0.5, pz);
+        g.add(pipe);
+      }
+      g.add(post, foot, knee, sconce);
     }
-    const header = new THREE.Mesh(new THREE.BoxGeometry(width - 0.8, 0.58, 0.8), ribMat);
-    header.position.set(0, height - 0.25, 0);
-    addInkOutline(header, 1.02);
-    const topStrip = new THREE.Mesh(new THREE.BoxGeometry(width * 0.65, 0.1, 0.16), glowMat);
-    topStrip.position.set(0, height - 0.58, 0);
+
+    // Heavy overhead ceiling header beam + twin overhead conduit manifolds
+    const header = new THREE.Mesh(new THREE.BoxGeometry(width - chamfer * 1.4, 0.62, 0.92), ribMat);
+    header.position.set(0, height - 0.31, 0);
+    addInkOutline(header, 1.018);
+    for (const pz of [-0.55, 0.55]) {
+      const topPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, width - chamfer * 1.6, 8), trimMat);
+      topPipe.rotation.z = Math.PI / 2;
+      topPipe.position.set(0, height - 0.55, pz);
+      g.add(topPipe);
+    }
+    const topStrip = new THREE.Mesh(new THREE.BoxGeometry(Math.min(width * 0.38, 6.2), 0.1, 0.18), leftGlowMat);
+    topStrip.position.set(0, height - 0.64, 0);
     g.add(header, topStrip);
 
     return g;

@@ -269,6 +269,7 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
 export class WeaponSystem {
   public root = new THREE.Group();
   private rigs = new Map<WeaponId, WeaponRig>();
+  private bareHandsGroup: THREE.Group;
   private muzzleLight: THREE.PointLight;
 
   public unlocked = new Set<WeaponId>();
@@ -396,6 +397,11 @@ export class WeaponSystem {
     this.mountRig('cookie', WeaponModelsExtended.createCookiePressRailgun(), new THREE.Vector3(0.24, -0.19, -0.48));
     this.mountRig('siphon', WeaponModelsExtended.createWhippedCreamSiphon(), new THREE.Vector3(0.25, -0.18, -0.46));
     this.mountRig('rollingpin', WeaponModelsExtended.createHeavyRollingPin(), new THREE.Vector3(0.06, -0.21, -0.48));
+
+    // Unarmed Flour-Dusted Baking Hands (Act 1 Bakery & Holding Cell before picking up first weapon!)
+    this.bareHandsGroup = WeaponModels.createBareChefHands();
+    this.bareHandsGroup.visible = true;
+    this.root.add(this.bareHandsGroup);
   }
 
   private mountRig(id: WeaponId, rig: WeaponRig, pos: THREE.Vector3): void {
@@ -508,6 +514,7 @@ export class WeaponSystem {
 
   private hideAllModels(): void {
     for (const r of this.rigs.values()) r.group.visible = false;
+    this.bareHandsGroup.visible = this.currentId === null;
   }
 
   private resetRigParts(id: WeaponId, rig: WeaponRig): void {
@@ -921,6 +928,17 @@ export class WeaponSystem {
     const boomRig = this.rigs.get('boomerang');
     if (boomRig?.parts.gyroRing) {
       boomRig.parts.gyroRing.rotation.z -= dt * (this.boomerangs.length > 0 ? 4.0 : 14.0);
+    }
+
+    // Gentle breathing & stride idle for Bare Baking Hands when no weapon is equipped
+    if (this.currentId === null) {
+      this.bareHandsGroup.visible = true;
+      const t = performance.now() * 0.0022;
+      const moveSpeed = Math.hypot(player.velocity.x, player.velocity.z);
+      const bob = moveSpeed > 0.4 && player.isGrounded ? Math.sin(t * 4.5) * 0.012 : 0;
+      this.bareHandsGroup.position.set(Math.sin(t * 0.8) * 0.005, Math.sin(t * 1.4) * 0.006 + bob, 0);
+    } else {
+      this.bareHandsGroup.visible = false;
     }
 
     if (!allowCombat || !input.isGameplayActive()) {

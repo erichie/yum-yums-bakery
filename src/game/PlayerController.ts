@@ -198,9 +198,10 @@ export class PlayerController {
     const adsSens = isAds ? 0.58 : 1.0;
     const touchAssist = input.touchMode && onTarget ? 0.64 : 1.0;
     if (!frozen && input.isGameplayActive()) {
-      // Direct 1:1 mouse/touch delta + gentle outer-rim continuous turn only when pinned at edge
-      const rimYaw = input.virtualLookX * 1.35 * dt;
-      const rimPitch = input.virtualLookY * 0.75 * dt;
+      // Scale both 1:1 tracking (via input.consumeLook) AND outer-rim / quick-turn turbo spin with Aim Sensitivity!
+      const sensScale = THREE.MathUtils.clamp(input.sensitivity / 0.0021, 0.45, 2.4);
+      const rimYaw = input.virtualLookX * 1.45 * sensScale * dt;
+      const rimPitch = input.virtualLookY * 0.72 * sensScale * dt;
       this.lastLookDeltaX = (look.dx + rimYaw) * adsSens * touchAssist;
       this.lastLookDeltaY = (look.dy + rimPitch) * adsSens * touchAssist;
       this.yaw -= this.lastLookDeltaX;

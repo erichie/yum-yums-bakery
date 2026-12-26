@@ -260,30 +260,31 @@ function makeSifterLabelTexture(): THREE.CanvasTexture {
 }
 
 function makeButaneCanTexture(): THREE.CanvasTexture {
+  // Exact turnaround match (kitchen_blowtorch_turnaround.png): clean cream upper 2/3 + cherry-red lower 1/3!
   const c = document.createElement('canvas');
-  c.width = 1024;
+  c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#d1342a';
-  ctx.fillRect(0, 0, 1024, 512);
-  ctx.fillStyle = '#faf0d7';
-  ctx.fillRect(0, 104, 1024, 304);
-  ctx.fillStyle = '#1e1b26';
-  ctx.fillRect(0, 92, 1024, 12);
-  ctx.fillRect(0, 408, 1024, 12);
+  const creamG = ctx.createLinearGradient(0, 0, 512, 0);
+  creamG.addColorStop(0, '#e8dcc0');
+  creamG.addColorStop(0.35, '#fbf3de');
+  creamG.addColorStop(0.75, '#e2d4b4');
+  creamG.addColorStop(1, '#e8dcc0');
+  ctx.fillStyle = creamG;
+  ctx.fillRect(0, 0, 512, 336);
 
-  for (const cx of [256, 768]) {
-    ctx.fillStyle = '#1e1b26';
-    ctx.font = 'bold 46px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('KITCHEN', cx, 186);
-    ctx.fillStyle = '#d1342a';
-    ctx.font = 'bold 74px sans-serif';
-    ctx.fillText('TORCH', cx, 272);
-    ctx.fillStyle = '#3d3749';
-    ctx.font = 'bold 30px monospace';
-    ctx.fillText('BUTANE FUEL', cx, 342);
-  }
+  const redG = ctx.createLinearGradient(0, 0, 512, 0);
+  redG.addColorStop(0, '#ad2326');
+  redG.addColorStop(0.35, '#d63236');
+  redG.addColorStop(0.75, '#9d1d21');
+  redG.addColorStop(1, '#ad2326');
+  ctx.fillStyle = redG;
+  ctx.fillRect(0, 336, 512, 176);
+
+  ctx.fillStyle = '#1d1a24';
+  ctx.fillRect(0, 332, 512, 6);
+  ctx.fillRect(0, 0, 512, 8);
+
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -936,13 +937,25 @@ export const WeaponModels = {
     const edgeStrip = new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 14, 0.0018, 6, false), brightSteel);
     bladePivot.add(edgeStrip);
 
-    // === SUBTLE ALIEN TECH (< 8%): Cryo-edge spine filament + tiny bolster micro-capacitor ===
+    // === SUBTLE ALIEN TECH (< 8%): Twin heel micro-capacitors + spine cyan plasma filament (chef_knife_turnaround.png) ===
     const gauge = new THREE.Mesh(
-      new THREE.BoxGeometry(0.0035, 0.195, 0.0035),
-      new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
+      new THREE.BoxGeometry(0.0042, 0.205, 0.0048),
+      new THREE.MeshBasicMaterial({ color: 0x3ef5ff })
     );
-    gauge.position.set(0, 0.205, 0.0175);
+    gauge.position.set(0, 0.212, 0.0175);
     bladePivot.add(gauge);
+
+    // Clamped twin micro-capacitors on left blade heel with feed wire to spine filament
+    const heelCap = new THREE.Group();
+    heelCap.position.set(-0.0065, 0.125, 0.002);
+    for (const [cz, ch] of [[-0.0045, 0.022], [0.0045, 0.018]] as const) {
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0038, ch, 8), slateTech);
+      cyl.position.set(0, 0, cz);
+      heelCap.add(cyl);
+    }
+    const clampStrap = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.0055, 0.02), brightSteel);
+    heelCap.add(clampStrap);
+    bladePivot.add(heelCap);
 
     const spinCore = new THREE.Group();
     spinCore.position.set(0, 0.092, 0.018);
@@ -950,7 +963,7 @@ export const WeaponModels = {
     capBody.rotation.z = Math.PI / 2;
     const capRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.0058, 0.0016, 6, 12),
-      new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
+      new THREE.MeshBasicMaterial({ color: 0x3ef5ff })
     );
     capRing.rotation.y = Math.PI / 2;
     spinCore.add(capBody, capRing);
@@ -1023,27 +1036,29 @@ export const WeaponModels = {
     const g = new THREE.Group();
 
     const clearBagMat = earthMat({
-      color: 0xfefefe,
-      roughness: 0.3,
+      color: 0xffeef6,
+      roughness: 0.24,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.44,
+      opacity: 0.24,
       side: THREE.DoubleSide,
       depthWrite: false,
-      envMapIntensity: 0.22,
+      envMapIntensity: 0.14,
     });
     const whiteCuffMat = earthMat({
-      color: 0xf7f4ec,
+      color: 0xf7f2e8,
       roughness: 0.68,
       metalness: 0.0,
       side: THREE.DoubleSide,
     });
     const brightPinkFrosting = earthMat({
-      color: 0xff6eb0,
-      emissive: 0x8f1a50,
-      emissiveIntensity: 0.2,
-      roughness: 0.3,
+      color: 0xff72b4,
+      emissive: 0x8a184a,
+      emissiveIntensity: 0.24,
+      roughness: 0.28,
       metalness: 0.0,
+      sssColor: 0xff9ec7,
+      sssStrength: 0.35,
     });
     const brightSilver = earthMat({
       color: 0xeef3f8,
@@ -1061,8 +1076,20 @@ export const WeaponModels = {
     magazine.add(bagBody);
     g.add(magazine);
 
-    // 1. Inner Strawberry-Pink Buttercream Core (gauge) anchored at front tip z = -0.295 pointing toward +Z
-    const gaugeGeo = new THREE.ConeGeometry(0.072, 0.28, 18);
+    // 1. Inner Swirled Strawberry-Pink Buttercream Core (gauge) anchored at front tip z = -0.295 pointing toward +Z
+    const gaugeGeo = new THREE.ConeGeometry(0.072, 0.28, 22, 10);
+    const gPos = gaugeGeo.attributes.position;
+    for (let i = 0; i < gPos.count; i++) {
+      const vx = gPos.getX(i);
+      const vy = gPos.getY(i);
+      const vz = gPos.getZ(i);
+      const ang = Math.atan2(vz, vx);
+      // Diagonal buttercream piping swirl ribs (frosting_piping_bag_turnaround.png!)
+      const swirl = 1 + Math.sin(ang * 5 + vy * 38) * 0.085;
+      gPos.setX(i, vx * swirl);
+      gPos.setZ(i, vz * swirl);
+    }
+    gaugeGeo.computeVertexNormals();
     gaugeGeo.rotateX(-Math.PI / 2); // tip at -Z (-0.14), base at +Z (+0.14)
     gaugeGeo.translate(0, 0, 0.14); // tip pinned at local z = 0, base at z = +0.28
     gaugeGeo.computeBoundingBox();
@@ -1106,28 +1133,28 @@ export const WeaponModels = {
     addBalancedInkOutline(outerBag, 0.0016);
     bagBody.add(outerBag);
 
-    // 3. Red Silicone Tie Band + Tightly Gathered Pinched/Pleated Pastry Bag Tail (z = +0.008 to +0.066)
+    // 3. Red Silicone Tie Band + Flared Pleated Canvas Pastry Bag Tail (frosting_piping_bag_turnaround.png & Act 2!)
     const rubberBand = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 8, 18), redElastic);
     rubberBand.position.set(0, 0, 0.008);
     bagBody.add(rubberBand);
 
     const { geo: tailGeo } = makeCenteredLathe(
       [
-        [0.024, 0.0],
-        [0.018, 0.012],
-        [0.014, 0.028],
-        [0.019, 0.042],
-        [0.013, 0.052],
-        [0.001, 0.058],
+        [0.022, 0.0],
+        [0.026, 0.016],
+        [0.042, 0.042],
+        [0.056, 0.074],
+        [0.052, 0.088],
+        [0.001, 0.082],
       ],
-      18
+      22
     );
     const tailPos = tailGeo.attributes.position;
     for (let i = 0; i < tailPos.count; i++) {
       const tx = tailPos.getX(i);
       const tz = tailPos.getZ(i);
       const theta = Math.atan2(tz, tx);
-      const pleat = 1 + Math.sin(theta * 9) * 0.14;
+      const pleat = 1 + Math.sin(theta * 8) * 0.18;
       tailPos.setX(i, tx * pleat);
       tailPos.setZ(i, tz * pleat);
     }
@@ -1136,7 +1163,7 @@ export const WeaponModels = {
 
     const gatheredTail = new THREE.Mesh(tailGeo, whiteCuffMat);
     gatheredTail.rotation.x = Math.PI / 2;
-    gatheredTail.position.set(0, 0, 0.037); // spans z = +0.008 to +0.066
+    gatheredTail.position.set(0, 0, 0.048); // flared ruffled canvas cuff
     addBalancedInkOutline(gatheredTail, 0.0014);
     bagBody.add(gatheredTail);
 
@@ -1207,10 +1234,19 @@ export const WeaponModels = {
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
     );
     psiBead.position.set(-0.006, 0.008, 0);
-    // Thin slim anodized ring offset back to bag centerline (0, 0, -0.31)
-    const regCollar = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.0035, 8, 18), slateTech);
+    // Thin slim anodized ring offset back to bag centerline (0, 0, -0.31) + signature curved cyan micro-pressure hose!
+    const regCollar = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.0045, 8, 18), slateTech);
     regCollar.position.set(0.045, -0.018, 0);
-    bolt.add(clipHousing, psiBead, regCollar);
+    const pressureHoseCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.045, 0.016, -0.005),
+      new THREE.Vector3(0.045, 0.044, 0.025),
+      new THREE.Vector3(0.045, 0.036, 0.068),
+    ]);
+    const pressureHose = new THREE.Mesh(
+      new THREE.TubeGeometry(pressureHoseCurve, 10, 0.0042, 8, false),
+      new THREE.MeshBasicMaterial({ color: 0x52f6ff })
+    );
+    bolt.add(clipHousing, psiBead, regCollar, pressureHose);
     g.add(bolt);
 
     // Authored Two-Hand Pastry Decorator Hold
@@ -1335,26 +1371,35 @@ export const WeaponModels = {
     baseFoot.position.y = -0.106;
     addBalancedInkOutline(baseFoot, 0.0016);
 
-    // === SUBTLE ALIEN TECH (< 8%): Tiny violet power-cell vial taped to butane canister ===
+    // === SUBTLE ALIEN TECH (< 8%): Tiny violet power-cell vial taped visibly on left-side of butane canister (Act 3 concept art!) ===
     const violetCell = new THREE.Group();
-    violetCell.position.set(0.052, -0.02, 0.015);
-    violetCell.rotation.z = -0.08;
+    violetCell.position.set(-0.052, 0.005, -0.012);
+    violetCell.rotation.z = 0.08;
     const cellGlass = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.01, 0.01, 0.062, 10),
-      new THREE.MeshBasicMaterial({ color: 0xa86bff })
+      new THREE.CylinderGeometry(0.011, 0.011, 0.068, 10),
+      new THREE.MeshBasicMaterial({ color: 0xb678ff })
     );
-    const cellCapTop = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.009, 10), brightSilver);
-    cellCapTop.position.y = 0.031;
+    const cellCapTop = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.009, 10), brightSilver);
+    cellCapTop.position.y = 0.034;
     const cellCapBot = cellCapTop.clone();
-    cellCapBot.position.y = -0.031;
-    // Crisscross black electrical tape straps holding vial to canister
-    const tape1 = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.012, 0.024), matteBlack);
-    tape1.position.set(-0.006, 0.014, 0);
-    tape1.rotation.z = 0.25;
-    const tape2 = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.012, 0.024), matteBlack);
-    tape2.position.set(-0.006, -0.014, 0);
-    tape2.rotation.z = -0.25;
-    violetCell.add(cellGlass, cellCapTop, cellCapBot, tape1, tape2);
+    cellCapBot.position.y = -0.034;
+    // Crisscross black electrical tape straps + thin copper jumper wire up to regulator knob (kitchen_blowtorch_turnaround.png)
+    const tape1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.026), matteBlack);
+    tape1.position.set(0.006, 0.014, 0);
+    tape1.rotation.z = -0.25;
+    const tape2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.026), matteBlack);
+    tape2.position.set(0.006, -0.014, 0);
+    tape2.rotation.z = 0.25;
+    const copperLeadCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.034, 0),
+      new THREE.Vector3(-0.014, 0.088, 0.012),
+      new THREE.Vector3(0.018, 0.145, 0.02),
+    ]);
+    const copperLead = new THREE.Mesh(
+      new THREE.TubeGeometry(copperLeadCurve, 10, 0.0024, 6, false),
+      brassMat
+    );
+    violetCell.add(cellGlass, cellCapTop, cellCapBot, tape1, tape2, copperLead);
 
     magazine.add(bottle, bottleShoulder, baseFoot, violetCell);
     g.add(magazine);
@@ -1751,17 +1796,48 @@ export const WeaponModels = {
     crank.add(shaft, arm, knob);
     sifterTilt.add(crank);
 
-    // === SUBTLE ALIEN TECH (< 8%): Lower grav-resonator collar + rear flour-charge LED bar ===
+    // === SUBTLE ALIEN TECH (< 8%): Bolted muzzle grav-resonator collar with cyan/amber LEDs + flip-top lid + side dial ===
     const spinCore = new THREE.Group();
     spinCore.position.set(0, -0.092, 0);
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.099, 0.098, 0.012, 24, 1, true), slateTech);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.101, 0.024, 24, 1, true), slateTech);
     const pulseRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.0995, 0.0028, 6, 24),
-      new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
+      new THREE.TorusGeometry(0.1025, 0.0032, 6, 24),
+      new THREE.MeshBasicMaterial({ color: 0x3ef5ff })
     );
     pulseRing.rotation.x = Math.PI / 2;
     spinCore.add(collar, pulseRing);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const led = new THREE.Mesh(
+        new THREE.BoxGeometry(0.008, 0.014, 0.008),
+        new THREE.MeshBasicMaterial({ color: i % 4 === 0 ? 0xffae2b : 0x3ef5ff })
+      );
+      led.position.set(Math.cos(a) * 0.104, 0, Math.sin(a) * 0.104);
+      spinCore.add(led);
+    }
     sifterTilt.add(spinCore);
+
+    // Hinged flip-top stainless hopper lid angled slightly open above D-handle (flour_sifter_scattergun_turnaround_v2!)
+    const flipLid = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.096, 0.008, 20), brightSilver);
+    flipLid.position.set(0, 0.145, 0.025);
+    flipLid.rotation.x = -0.34;
+    addBalancedInkOutline(flipLid, 0.0014);
+    sifterTilt.add(flipLid);
+
+    // Side analog pressure gauge dial on right side of mug (flour_sifter_scattergun_turnaround_v2!)
+    const sifterDialCase = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.014, 16), slateTech);
+    sifterDialCase.rotation.z = Math.PI / 2;
+    sifterDialCase.position.set(0.104, 0.008, 0.01);
+    const sifterDialFace = new THREE.Mesh(
+      new THREE.CircleGeometry(0.022, 16),
+      earthMat({ color: 0xf6efe0, roughness: 0.35 })
+    );
+    sifterDialFace.rotation.y = Math.PI / 2;
+    sifterDialFace.position.set(0.112, 0.008, 0.01);
+    const sifterNeedle = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.016, 0.003), redWoodMat);
+    sifterNeedle.rotation.x = 0.65;
+    sifterNeedle.position.set(0.114, 0.012, 0.014);
+    sifterTilt.add(sifterDialCase, sifterDialFace, sifterNeedle);
 
     const gauge = new THREE.Mesh(
       new THREE.BoxGeometry(0.062, 0.012, 0.01),
@@ -1908,5 +1984,60 @@ export const WeaponModels = {
         defaultPoses,
       },
     };
+  },
+
+  /**
+   * Act 1 Bakery & Unarmed Bare Chef Hands (matching Act 1 concept art!):
+   * Both realistic articulated flour-dusted hands with rolled white chef sleeves
+   * framed naturally in the lower-left and lower-right foreground.
+   */
+  createBareChefHands(): THREE.Group {
+    const g = new THREE.Group();
+    const rightHandRig = createArticulatedChefHand('right');
+    const leftHandRig = createArticulatedChefHand('left');
+    // Tuck sleeves gently downward/outward so both flour-dusted hands frame the prep island cleanly (Act 1 concept art!)
+    rightHandRig.forearmPivot.rotation.set(-0.56, 0.36, 0);
+    leftHandRig.forearmPivot.rotation.set(-0.56, -0.36, 0);
+
+    applyHandPose(
+      rightHandRig,
+      {
+        pos: [0.22, -0.24, -0.36],
+        rot: [0.22, 0.36, 0.18],
+        wristPitch: -0.08,
+        wristYaw: -0.08,
+        fingers: makeFingers(
+          [0.32, 0.44, 0.26, -0.1],
+          [0.38, 0.5, 0.3, -0.02],
+          [0.44, 0.54, 0.34, 0.04],
+          [0.5, 0.58, 0.38, 0.1]
+        ),
+        thumb: { cmcPitch: 0.14, cmcOppose: 0.26, mcpCurl: 0.18, ipCurl: 0.16 },
+        visible: true,
+      },
+      1
+    );
+
+    applyHandPose(
+      leftHandRig,
+      {
+        pos: [-0.22, -0.24, -0.36],
+        rot: [0.22, -0.36, -0.18],
+        wristPitch: -0.08,
+        wristYaw: 0.08,
+        fingers: makeFingers(
+          [0.32, 0.44, 0.26, -0.1],
+          [0.38, 0.5, 0.3, -0.02],
+          [0.44, 0.54, 0.34, 0.04],
+          [0.5, 0.58, 0.38, 0.1]
+        ),
+        thumb: { cmcPitch: 0.14, cmcOppose: 0.26, mcpCurl: 0.18, ipCurl: 0.16 },
+        visible: true,
+      },
+      1
+    );
+
+    g.add(leftHandRig.root, rightHandRig.root);
+    return g;
   },
 };
