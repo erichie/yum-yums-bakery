@@ -90,11 +90,11 @@ export function createStandMixer(chaotic = false): {
 } {
   const g = new THREE.Group();
   const redEnamel = createStylizedMaterial({
-    color: 0xd92b32,
-    metalness: 0.34,
-    roughness: 0.22,
-    rimColor: 0xffe6d2,
-    rimStrength: 0.42,
+    color: 0x8f3034,
+    metalness: 0.28,
+    roughness: 0.3,
+    rimColor: 0xd9b8ae,
+    rimStrength: 0.16,
   });
   const steelMat = createStylizedMaterial({
     color: 0xdde6f0,
@@ -234,16 +234,16 @@ function getFlamePlumeTex(): THREE.CanvasTexture {
   c.height = 256;
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, 256, 256);
-  // Layered painterly organic licking flame tongues (outer amber-orange -> mid rich gold -> glowing white-yellow core!)
+  // Layered painterly organic licking flame tongues (deep moody hearth amber-orange -> warm gold core — ZERO blown-out neon!)
   const tongues: [number, number, number, number, string, string][] = [
-    [64, 240, 44, 122, 'rgba(255, 118, 22, 0.9)', 'rgba(255, 72, 8, 0)'],
-    [192, 240, 42, 118, 'rgba(255, 112, 20, 0.88)', 'rgba(255, 68, 8, 0)'],
-    [128, 242, 68, 192, 'rgba(255, 156, 32, 0.94)', 'rgba(255, 86, 12, 0)'],
-    [98, 242, 48, 154, 'rgba(255, 198, 52, 0.92)', 'rgba(255, 120, 18, 0)'],
-    [156, 242, 46, 148, 'rgba(255, 196, 50, 0.92)', 'rgba(255, 120, 18, 0)'],
-    [128, 244, 38, 126, 'rgba(255, 250, 204, 0.98)', 'rgba(255, 210, 74, 0)'],
-    [108, 244, 24, 96, 'rgba(255, 252, 222, 0.95)', 'rgba(255, 220, 92, 0)'],
-    [146, 244, 22, 90, 'rgba(255, 252, 222, 0.95)', 'rgba(255, 220, 92, 0)'],
+    [64, 240, 44, 112, 'rgba(218, 92, 22, 0.82)', 'rgba(180, 52, 10, 0)'],
+    [192, 240, 42, 108, 'rgba(210, 88, 20, 0.8)', 'rgba(175, 48, 10, 0)'],
+    [128, 242, 62, 174, 'rgba(232, 128, 32, 0.88)', 'rgba(195, 68, 14, 0)'],
+    [98, 242, 44, 140, 'rgba(242, 166, 52, 0.86)', 'rgba(210, 96, 20, 0)'],
+    [156, 242, 42, 134, 'rgba(240, 162, 50, 0.86)', 'rgba(205, 92, 20, 0)'],
+    [128, 244, 30, 96, 'rgba(255, 228, 148, 0.92)', 'rgba(235, 168, 56, 0)'],
+    [108, 244, 20, 74, 'rgba(255, 234, 164, 0.88)', 'rgba(235, 174, 62, 0)'],
+    [146, 244, 18, 68, 'rgba(255, 234, 164, 0.88)', 'rgba(235, 174, 62, 0)'],
   ];
   for (const [cx, baseY, rx, h, c0, c1] of tongues) {
     ctx.save();
@@ -317,16 +317,16 @@ export function createBrickHearthOven(): {
   };
 
   const brickArchMat = createStylizedMaterial({
-    color: 0x8f4430,
-    roughness: 0.9,
-    rimColor: 0xffa852,
-    rimStrength: 0.24,
+    color: 0x7a483a,
+    roughness: 0.92,
+    rimColor: 0xd99e68,
+    rimStrength: 0.14,
   });
   const brickArchDarkMat = createStylizedMaterial({
-    color: 0x5c291c,
-    roughness: 0.92,
-    rimColor: 0xff8c38,
-    rimStrength: 0.18,
+    color: 0x543228,
+    roughness: 0.94,
+    rimColor: 0xc28654,
+    rimStrength: 0.1,
   });
   const stoneMat = createStylizedMaterial({
     map: getStoneMasonryTex(),
@@ -495,11 +495,11 @@ export function createBrickHearthOven(): {
   fireChamberGlow.userData.skipNormalOutline = true;
 
   const fireHaloFront = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.4, 1.5),
+    new THREE.PlaneGeometry(2.1, 1.3),
     new THREE.MeshBasicMaterial({
       map: fireGlowTex,
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.2,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })

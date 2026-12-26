@@ -1374,33 +1374,34 @@ export const ModelFactory = {
       c.height = 256;
       const ctx = c.getContext('2d')!;
       const bg = ctx.createLinearGradient(0, 0, 512, 0);
-      bg.addColorStop(0.0, '#78341c');
-      bg.addColorStop(0.22, '#cf6a34');
-      bg.addColorStop(0.38, '#ffbc82');
-      bg.addColorStop(0.55, '#b85426');
-      bg.addColorStop(0.76, '#6e2e18');
-      bg.addColorStop(0.92, '#df8246');
-      bg.addColorStop(1.0, '#78341c');
+      // Antique tarnished French bronze-copper (deep espresso-bronze bellies + soft warm champagne specular — ZERO neon orange!)
+      bg.addColorStop(0.0, '#4a291b');
+      bg.addColorStop(0.22, '#8f5538');
+      bg.addColorStop(0.37, '#d9ab84');
+      bg.addColorStop(0.55, '#7a452d');
+      bg.addColorStop(0.76, '#422419');
+      bg.addColorStop(0.92, '#9e6242');
+      bg.addColorStop(1.0, '#4a291b');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, 512, 256);
-      // Hammered artisan copper dimples & subtle heat-patina streaks
+      // Hammered artisan copper dimples & aged heat patina
       for (let i = 0; i < 240; i++) {
         const dx = (i * 67) % 512;
         const dy = (i * 43) % 256;
         const dr = 6 + (i % 5) * 3;
         const dg = ctx.createRadialGradient(dx - 2, dy - 2, 1, dx, dy, dr);
-        dg.addColorStop(0, 'rgba(255, 224, 178, 0.22)');
-        dg.addColorStop(0.6, 'rgba(130, 54, 24, 0.14)');
-        dg.addColorStop(1, 'rgba(130, 54, 24, 0)');
+        dg.addColorStop(0, 'rgba(235, 206, 176, 0.16)');
+        dg.addColorStop(0.6, 'rgba(84, 42, 24, 0.16)');
+        dg.addColorStop(1, 'rgba(84, 42, 24, 0)');
         ctx.fillStyle = dg;
         ctx.fillRect(dx - dr, dy - dr, dr * 2, dr * 2);
       }
       // Darkened heat-charred patina rim band along pan base
       const sootG = ctx.createLinearGradient(0, 0, 0, 256);
-      sootG.addColorStop(0.0, 'rgba(34, 14, 8, 0.42)');
-      sootG.addColorStop(0.28, 'rgba(34, 14, 8, 0)');
-      sootG.addColorStop(0.78, 'rgba(34, 14, 8, 0)');
-      sootG.addColorStop(1.0, 'rgba(34, 14, 8, 0.35)');
+      sootG.addColorStop(0.0, 'rgba(28, 15, 10, 0.5)');
+      sootG.addColorStop(0.28, 'rgba(28, 15, 10, 0)');
+      sootG.addColorStop(0.78, 'rgba(28, 15, 10, 0)');
+      sootG.addColorStop(1.0, 'rgba(28, 15, 10, 0.42)');
       ctx.fillStyle = sootG;
       ctx.fillRect(0, 0, 512, 256);
 
@@ -1413,12 +1414,12 @@ export const ModelFactory = {
     const copper = createStylizedMaterial({
       color: 0xffffff,
       map: copperTex,
-      metalness: 0.78,
-      roughness: 0.22,
-      rimColor: 0xffe0a3,
-      rimStrength: 0.48,
+      metalness: 0.72,
+      roughness: 0.28,
+      rimColor: 0xdcc4a2,
+      rimStrength: 0.24,
     });
-    copper.envMapIntensity = 1.3;
+    copper.envMapIntensity = 1.05;
     const tinInner = createStylizedMaterial({ color: 0x5c534c, metalness: 0.65, roughness: 0.42, rimColor: 0xd6c7b4, rimStrength: 0.2 });
     const brass = createStylizedMaterial({ color: 0xd4a448, metalness: 0.85, roughness: 0.22 });
 

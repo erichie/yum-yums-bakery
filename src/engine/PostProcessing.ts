@@ -121,8 +121,9 @@ const SpiderVerseACESCompositeShader = {
     uCameraNear: { value: 0.08 },
     uCameraFar: { value: 280.0 },
     uTime: { value: 0 },
-    uExposure: { value: 1.08 },
-    uChromatic: { value: 0.00022 },
+    uExposure: { value: 1.04 },
+    uSaturation: { value: 1.04 },
+    uChromatic: { value: 0.00018 },
     uEdgeStrength: { value: 0.78 },
     uInkColor: { value: new THREE.Color(0x160d0a) },
     uShadowTint: { value: new THREE.Color(0x18263b) },
@@ -149,6 +150,7 @@ const SpiderVerseACESCompositeShader = {
     uniform float uCameraFar;
     uniform float uTime;
     uniform float uExposure;
+    uniform float uSaturation;
     uniform float uChromatic;
     uniform float uEdgeStrength;
     uniform vec3 uInkColor;
@@ -296,12 +298,12 @@ const SpiderVerseACESCompositeShader = {
       }
 
       // Atmospheric Vignette
-      float vig = smoothstep(0.40, 0.96, dist);
+      float vig = smoothstep(0.36, 0.96, dist);
       col *= (1.0 - vig * uVignette);
 
-      // Rich Illustrated Saturation Balance
+      // Filmic Illustrated Saturation Balance (earthy desaturated oil-painting mood in Bakery, rich sci-fi contrast on Ship!)
       float lum = luma(col);
-      col = mix(vec3(lum), col, 1.08);
+      col = mix(vec3(lum), col, uSaturation);
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -421,17 +423,19 @@ export class PostProcessing {
     this.comicPass.uniforms.uCameraFar.value = this.camera.far;
 
     if (opts.isBakery) {
-      // Cozy moody pre-dawn golden hearth warmth fighting cool rainy twilight blue (exact concept art grading!)
-      this.depthFogPass.uniforms.uFogColor.value.setHex(0x160f0d);
-      this.depthFogPass.uniforms.uFogAccent.value.setHex(0x2f211b);
-      this.depthFogPass.uniforms.uFogDensity.value = 0.0075;
-      this.depthFogPass.uniforms.uAoStrength.value = 0.66;
-      this.comicPass.uniforms.uExposure.value = 1.04;
-      this.comicPass.uniforms.uInkColor.value.setHex(0x160c08);
-      this.comicPass.uniforms.uShadowTint.value.setHex(0x1c2d44);
-      this.comicPass.uniforms.uWarmSplit.value = 0.32;
-      this.comicPass.uniforms.uEdgeStrength.value = 0.54;
-      this.bloomPass.threshold = 0.84;
+      // Earthy, desaturated rainy-noir oil-painting grading (ZERO neon glow! Rich warm umber shadows + muted rainy slate!)
+      this.depthFogPass.uniforms.uFogColor.value.setHex(0x14100f);
+      this.depthFogPass.uniforms.uFogAccent.value.setHex(0x28211e);
+      this.depthFogPass.uniforms.uFogDensity.value = 0.0068;
+      this.depthFogPass.uniforms.uAoStrength.value = 0.78;
+      this.comicPass.uniforms.uExposure.value = 0.98;
+      this.comicPass.uniforms.uSaturation.value = 0.84;
+      this.comicPass.uniforms.uInkColor.value.setHex(0x160f0c);
+      this.comicPass.uniforms.uShadowTint.value.setHex(0x1e2a38);
+      this.comicPass.uniforms.uWarmSplit.value = 0.22;
+      this.comicPass.uniforms.uEdgeStrength.value = 0.56;
+      this.bloomPass.threshold = 0.96;
+      this.bloomPass.strength = 0.14;
     } else {
       // Gritty Prey/Dead Space low-lying cool industrial gunmetal/slate volumetric mist!
       this.depthFogPass.uniforms.uFogColor.value.setHex(0x0b121b);
@@ -439,21 +443,22 @@ export class PostProcessing {
       this.depthFogPass.uniforms.uFogDensity.value = 0.0155;
       this.depthFogPass.uniforms.uAoStrength.value = 0.68;
       this.comicPass.uniforms.uExposure.value = 1.06;
+      this.comicPass.uniforms.uSaturation.value = 1.04;
       this.comicPass.uniforms.uInkColor.value.setHex(0x0d121c);
       this.comicPass.uniforms.uShadowTint.value.setHex(0x142235);
       this.comicPass.uniforms.uWarmSplit.value = 0.16;
       this.comicPass.uniforms.uEdgeStrength.value = 0.72;
       this.bloomPass.threshold = 0.92;
+      if (opts.bloomStrength !== undefined) {
+        this.bloomPass.strength = opts.bloomStrength;
+      }
     }
 
     this.comicPass.uniforms.uTime.value += dt;
     this.comicPass.uniforms.uSpeedlines.value = opts.speedlines;
     this.comicPass.uniforms.uDamageFlash.value = opts.damageFlash;
     this.comicPass.uniforms.uSuperGlow.value = opts.superGlow;
-    this.comicPass.uniforms.uVignette.value = opts.vignette;
-    if (opts.bloomStrength !== undefined) {
-      this.bloomPass.strength = opts.bloomStrength;
-    }
+    this.comicPass.uniforms.uVignette.value = opts.isBakery ? Math.max(0.36, opts.vignette) : opts.vignette;
   }
 
   public render(): void {

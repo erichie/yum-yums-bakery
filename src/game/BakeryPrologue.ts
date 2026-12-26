@@ -544,13 +544,13 @@ export class BakeryPrologue {
       rimColor: 0xffe4a8,
     });
     const steelMat = createStylizedMaterial({
-      color: 0xe6eef6,
-      roughness: 0.2,
-      metalness: 0.68,
-      rimColor: 0xf2f8ff,
-      rimStrength: 0.36,
+      color: 0xbcc4cc,
+      roughness: 0.28,
+      metalness: 0.62,
+      rimColor: 0xd8e0e8,
+      rimStrength: 0.16,
     });
-    steelMat.envMapIntensity = 1.25;
+    steelMat.envMapIntensity = 0.95;
 
     const contactShadowMat = new THREE.MeshBasicMaterial({
       map: getContactShadowTex(),
@@ -801,12 +801,12 @@ export class BakeryPrologue {
       this.animatedShaderMats.push(shaft.userData.animatedShaderMat);
     }
 
-    // Room-Wide Seamless Planar Floor Reflection + Uniform 1:1 Quarry Tile Surface (ZERO mismatched mini-rug patch!)
+    // Room-Wide Seamless Planar Floor Reflection + Uniform 1:1 Quarry Tile Surface (muted antique quarry stone sheen — ZERO neon reflection!)
     const bakeryMirror = new Reflector(new THREE.PlaneGeometry(16, 14), {
       clipBias: 0.003,
       textureWidth: 512,
       textureHeight: 512,
-      color: 0x705d4e,
+      color: 0x52463d,
     });
     bakeryMirror.rotation.x = -Math.PI / 2;
     bakeryMirror.position.set(0, 0.0, 0);
@@ -834,9 +834,9 @@ export class BakeryPrologue {
         normalScale: 1.05,
         roughnessMap: tilePbr.roughnessMap,
         transparent: true,
-        opacity: 0.76,
-        rimColor: 0x6ea8d6,
-        rimStrength: 0.12,
+        opacity: 0.82,
+        rimColor: 0x64788c,
+        rimStrength: 0.06,
       })
     );
     mirrorTint.rotation.x = -Math.PI / 2;
@@ -845,12 +845,13 @@ export class BakeryPrologue {
     mirrorTint.userData.skipNormalOutline = true;
     this.group.add(bakeryMirror, mirrorTint);
 
+    // Ultra-subtle muted kitchen flour dust motes (ZERO neon pink/yellow confetti sparkles!)
     const flourDust = ModelFactory.createAmbientParticles(
-      140,
-      new THREE.Vector3(-7, 0.5, -6),
-      new THREE.Vector3(7, 4.2, 6),
-      [0xfff6e5, 0xffd27d, 0xff9ec7],
-      0.075
+      65,
+      new THREE.Vector3(-7, 0.6, -6),
+      new THREE.Vector3(7, 3.8, 6),
+      [0xd8ccb8, 0xbdb09c],
+      0.032
     );
     this.group.add(flourDust);
 
@@ -874,10 +875,10 @@ export class BakeryPrologue {
     wetStreet.position.set(16.0, -0.02, -1);
     this.group.add(wetStreet);
 
-    // Purple-cyan reflection pool on wet asphalt right under the hovering saucer (centered in middle window pane!)
+    // Subtle misty lilac reflection pool on wet asphalt right under the hovering saucer (muted rainy street reflection!)
     const saucerStreetGlow = new THREE.Mesh(
-      new THREE.CircleGeometry(4.2, 24),
-      new THREE.MeshBasicMaterial({ color: 0xb66eff, transparent: true, opacity: 0.46, depthWrite: false })
+      new THREE.CircleGeometry(3.8, 24),
+      new THREE.MeshBasicMaterial({ color: 0x8a72a8, transparent: true, opacity: 0.28, depthWrite: false })
     );
     saucerStreetGlow.rotation.x = -Math.PI / 2;
     saucerStreetGlow.position.set(15.6, 0.02, -5.85);
@@ -968,33 +969,34 @@ export class BakeryPrologue {
     const sDome = new THREE.Mesh(
       new THREE.SphereGeometry(0.96, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.48),
       createStylizedMaterial({
-        color: 0x244c62,
-        emissive: 0x268ca8,
-        emissiveIntensity: 0.22,
-        metalness: 0.62,
-        roughness: 0.12,
-        rimColor: 0x86f5ff,
-        rimStrength: 0.95,
+        color: 0x263f4e,
+        emissive: 0x2a687a,
+        emissiveIntensity: 0.14,
+        metalness: 0.65,
+        roughness: 0.16,
+        rimColor: 0x7cb8cc,
+        rimStrength: 0.55,
       })
     );
     sDome.position.y = 0.22;
     const sRing = new THREE.Mesh(
-      new THREE.TorusGeometry(2.26, 0.045, 8, 36),
-      new THREE.MeshBasicMaterial({ color: 0xbd6cff })
+      new THREE.TorusGeometry(2.26, 0.04, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0x9b7cc2 })
     );
     sRing.rotation.x = Math.PI / 2;
-    const rimLightMat = new THREE.MeshBasicMaterial({ color: 0xf8d4ff });
+    const rimLightMat = new THREE.MeshBasicMaterial({ color: 0xdcccf0 });
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), rimLightMat);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), rimLightMat);
       orb.position.set(Math.cos(a) * 2.1, 0.02, Math.sin(a) * 2.1);
       streetSaucer.add(orb);
     }
-    const sCore = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.46, 0.12, 16), new THREE.MeshBasicMaterial({ color: 0xecfbff }));
+    const sCore = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.44, 0.12, 16), new THREE.MeshBasicMaterial({ color: 0xd4e2f0 }));
     sCore.position.y = -0.3;
-    const sBeamOuter = ModelFactory.createVolumetricShaft(0.54, 2.55, 7.8, 0xba5eff, 0.56);
+    // Translucent misty dusty-lavender tractor beam veiled in rain (delicate eerie lilac mist — ZERO neon laser!)
+    const sBeamOuter = ModelFactory.createVolumetricShaft(0.52, 2.38, 7.8, 0xa882d4, 0.34);
     sBeamOuter.position.y = -4.1;
-    const sBeamCore = ModelFactory.createVolumetricShaft(0.24, 1.05, 7.6, 0xf6e4ff, 0.52);
+    const sBeamCore = ModelFactory.createVolumetricShaft(0.22, 0.98, 7.6, 0xe4daf6, 0.28);
     sBeamCore.position.y = -4.0;
     if (sBeamOuter.userData.animatedShaderMat) this.animatedShaderMats.push(sBeamOuter.userData.animatedShaderMat);
     if (sBeamCore.userData.animatedShaderMat) this.animatedShaderMats.push(sBeamCore.userData.animatedShaderMat);
@@ -1004,10 +1006,10 @@ export class BakeryPrologue {
     });
     this.group.add(streetSaucer);
 
-    // Rich Cool Rainy Twilight Blue + Violet Saucer Rim Streaming Sideways Through the Tall Right Storefront Glass!
-    const twilightFill = new THREE.PointLight(0x5ea2e8, 8.6, 16, 1.38);
+    // Desaturated Rainy Storm-Slate Blue + Whisper of Twilight Lavender (keeps right checkerboard tiles cool rainy grey-blue, ZERO neon pink floor!)
+    const twilightFill = new THREE.PointLight(0x7592ab, 4.8, 16, 1.45);
     twilightFill.position.set(5.2, 2.6, -1.2);
-    const saucerRimFill = new THREE.PointLight(0xac6cff, 4.2, 14, 1.45);
+    const saucerRimFill = new THREE.PointLight(0x7d7ea6, 1.2, 12, 1.6);
     saucerRimFill.position.set(5.8, 3.2, -3.4);
     this.group.add(twilightFill, saucerRimFill);
     this.lights.push(twilightFill, saucerRimFill);
@@ -1037,7 +1039,7 @@ export class BakeryPrologue {
     physics.addStaticBox(0, 1.3, -6.0, 3.2, 2.6, 1.7);
     physics.addStaticBox(0, 3.3, -5.42, 0.7, 1.6, 0.7);
 
-    this.ovenLight = new THREE.PointLight(0xff8a2b, 12.2, 14, 1.45);
+    this.ovenLight = new THREE.PointLight(0xeb9246, 8.6, 13.5, 1.48);
     this.ovenLight.position.set(0, 1.65, -4.35);
     this.group.add(this.ovenLight);
     this.lights.push(this.ovenLight);
@@ -1140,9 +1142,9 @@ export class BakeryPrologue {
       new THREE.Vector2(0.41, 0.0),
     ];
     const domeGeo = new THREE.LatheGeometry(domePts, 24);
-    const outerBrassMat = createStylizedMaterial({ color: 0x996b24, metalness: 0.82, roughness: 0.24, rimColor: 0xffe4a8, side: THREE.FrontSide });
-    outerBrassMat.envMapIntensity = 1.2;
-    const innerGlowShadeMat = new THREE.MeshBasicMaterial({ color: 0xffe296, side: THREE.BackSide });
+    const outerBrassMat = createStylizedMaterial({ color: 0x6e552d, metalness: 0.72, roughness: 0.34, rimColor: 0xd9c296, rimStrength: 0.22, side: THREE.FrontSide });
+    outerBrassMat.envMapIntensity = 0.9;
+    const innerGlowShadeMat = new THREE.MeshBasicMaterial({ color: 0xd9be86, side: THREE.BackSide });
     const bulbPositions = [
       [-1.75, 3.38, -2.55],
       [-3.1, 3.55, -4.35],
@@ -1156,14 +1158,14 @@ export class BakeryPrologue {
       const lampInner = new THREE.Mesh(domeGeo, innerGlowShadeMat);
       lampInner.scale.setScalar(0.97);
       lampInner.position.set(lx, ly, lz);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff8d9 }));
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf7e8c0 }));
       bulb.position.set(lx, ly + 0.05, lz);
-      const cone = ModelFactory.createVolumetricShaft(0.28, 1.15, 2.1, 0xffd284, 0.095);
-      cone.position.set(lx, ly - 1.05, lz);
+      const cone = ModelFactory.createVolumetricShaft(0.26, 1.05, 1.95, 0xdcc08e, 0.042);
+      cone.position.set(lx, ly - 1.0, lz);
       cone.userData.skipNormalOutline = true;
       if (cone.userData.animatedShaderMat) this.animatedShaderMats.push(cone.userData.animatedShaderMat);
       this.group.add(rod, lamp, lampInner, bulb, cone);
-      const pt = new THREE.PointLight(0xffcb78, 6.4, 11.5, 1.7);
+      const pt = new THREE.PointLight(0xe6be82, 4.8, 11.0, 1.75);
       pt.position.set(lx, ly - 0.28, lz);
       this.group.add(pt);
       this.warmLights.push(pt);
@@ -1336,24 +1338,24 @@ export class BakeryPrologue {
     addInkOutline(stand, 1.025);
     g.add(stand);
 
-    // Concept-matched luscious pastel rose-pink buttercream 2-tier cake with silky piped shells & scalloped garlands!
+    // Concept-matched soft pastel strawberry-rose matte buttercream 2-tier cake (appetizing focal pop, ZERO neon plastic!)
     const pinkFrostingMat = createStylizedMaterial({
-      color: 0xf79ec0,
-      roughness: 0.4,
-      rimColor: 0xffe0ee,
-      rimStrength: 0.24,
+      color: 0xea9bb5,
+      roughness: 0.58,
+      rimColor: 0xf7e2ea,
+      rimStrength: 0.14,
       halftoneStrength: 0.04,
-      sssColor: 0xff7da8,
-      sssStrength: 0.34,
+      sssColor: 0xe089a4,
+      sssStrength: 0.12,
     });
     const trimFrostingMat = createStylizedMaterial({
-      color: 0xffc6df,
-      roughness: 0.34,
+      color: 0xf7cddb,
+      roughness: 0.52,
       rimColor: 0xffffff,
-      rimStrength: 0.2,
+      rimStrength: 0.12,
       halftoneStrength: 0.03,
-      sssColor: 0xff9ec4,
-      sssStrength: 0.26,
+      sssColor: 0xebaec2,
+      sssStrength: 0.1,
     });
 
     const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.355, 0.24, 28), pinkFrostingMat);

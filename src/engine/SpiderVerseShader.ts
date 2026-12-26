@@ -35,14 +35,14 @@ export function createStylizedEnvMap(renderer: THREE.WebGLRenderer, warmMode = f
 
   const panels: { pos: [number, number, number]; scale: [number, number, number]; col: number }[] = warmMode
     ? [
-        // Bright warm brass pendant & hearth key on top/left + luminous rainy steel-blue window + violet saucer on right so stainless bowls & copper pots gleam!
-        { pos: [-2, 8, -1], scale: [14, 1, 14], col: 0xffebc2 },
-        { pos: [-5, 3, -8], scale: [10, 7, 1], col: 0xffa652 },
-        { pos: [9, 4, 0], scale: [1, 8, 16], col: 0x84c2f2 },
-        { pos: [9, 5, -2], scale: [1, 4, 6], col: 0xc88cff },
-        { pos: [-9, 3, 2], scale: [1, 7, 12], col: 0x996a4a },
-        { pos: [0, 3, 9], scale: [14, 6, 1], col: 0x8a7564 },
-        { pos: [0, -6, 0], scale: [14, 1, 14], col: 0x5c4234 },
+        // Muted earthy rainy-day bakery reflections (warm antique amber left + overcast slate-blue window right — ZERO neon!)
+        { pos: [-2, 8, -1], scale: [14, 1, 14], col: 0xd9c7a8 },
+        { pos: [-5, 3, -8], scale: [10, 7, 1], col: 0xc28a58 },
+        { pos: [9, 4, 0], scale: [1, 8, 16], col: 0x7c96ad },
+        { pos: [9, 5, -2], scale: [1, 3, 5], col: 0x8e86a8 },
+        { pos: [-9, 3, 2], scale: [1, 7, 12], col: 0x6e5444 },
+        { pos: [0, 3, 9], scale: [14, 6, 1], col: 0x6e6258 },
+        { pos: [0, -6, 0], scale: [14, 1, 14], col: 0x45372e },
       ]
     : [
         { pos: [0, 9, 0], scale: [16, 1, 16], col: 0xa6cce0 },

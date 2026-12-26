@@ -375,12 +375,12 @@ export class WeaponSystem {
     this.muzzleLight.position.set(0.18, -0.1, -0.9);
     this.camera.add(this.muzzleLight);
 
-    // Dramatic warm-left / cool-right chiaroscuro viewmodel lighting (strong sculpted form shadows on hands & cuffs, zero white blowout!)
-    const vmKey = new THREE.PointLight(0xffd4a3, 1.15, 2.8, 1.35);
+    // Muted natural warm-left / cool-rainy-right viewmodel chiaroscuro (zero shiny orange hotspots on hands!)
+    const vmKey = new THREE.PointLight(0xede0ce, 0.72, 2.8, 1.45);
     vmKey.position.set(-0.55, 0.38, -0.12);
     this.camera.add(vmKey);
 
-    const vmRim = new THREE.PointLight(0x7cb0e6, 0.85, 2.6, 1.35);
+    const vmRim = new THREE.PointLight(0x88a4bd, 0.46, 2.6, 1.45);
     vmRim.position.set(0.55, 0.16, -0.36);
     this.camera.add(vmRim);
 

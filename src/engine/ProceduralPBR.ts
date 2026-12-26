@@ -249,11 +249,11 @@ export const ProceduralPBR = {
         return { r: 36, g: 26, b: 22, h: 0.06 + fine * 0.08, rough: 0.96, ao: 0.52 };
       }
 
-      // Rich weathered crimson-terracotta & warm aged parchment-cream quarry tiles (exact Act 1 concept art!)
+      // Weathered, dusty antique burgundy-terracotta & muted parchment-stone quarry tiles (earthy, ZERO neon red/orange!)
       const tileVar = 0.9 + hash2(ti, tj, 19) * 0.16;
-      const baseR = check ? 132 : 204;
-      const baseG = check ? 50 : 182;
-      const baseB = check ? 40 : 148;
+      const baseR = check ? 114 : 186;
+      const baseG = check ? 56 : 168;
+      const baseB = check ? 48 : 142;
       const brush = 0.84 + fbm * 0.24 + (fine - 0.5) * 0.1;
       const cornerWear = edgeDist < 0.09 ? 0.88 : 1.0;
 
@@ -289,14 +289,14 @@ export const ProceduralPBR = {
       const mortar = bu < 0.045 + wobble || bu > 0.955 + wobble || bv < 0.09 + wobble || bv > 0.91 + wobble;
 
       if (mortar) {
-        return { r: 42, g: 34, b: 30, h: 0.1 + grain * 0.14, rough: 0.97, ao: 0.56 };
+        return { r: 52, g: 45, b: 42, h: 0.1 + grain * 0.14, rough: 0.97, ao: 0.62 };
       }
       const h1 = hash2(col % cols, row, 7);
       const h2 = hash2(col % cols, row, 29);
-      // Desaturated smoked umber, aged dusty mahogany, weathered taupe-terracotta (matches Act 1 concept art!)
-      const baseR = 82 + h1 * 44;
-      const baseG = 46 + h1 * 22 + h2 * 10;
-      const baseB = 36 + h2 * 16;
+      // Weathered smoky clay-umber, dusty brown-rose, and aged charcoal-taupe brickwork (earthy, ZERO neon orange-red!)
+      const baseR = 82 + h1 * 34;
+      const baseG = 56 + h1 * 20 + h2 * 10;
+      const baseB = 47 + h2 * 16;
       const edge = Math.min((bu - 0.045) / 0.1, (0.955 - bu) / 0.1, (bv - 0.09) / 0.14, (0.91 - bv) / 0.14, 1);
       const paint = 0.82 + n * 0.24 + (grain - 0.5) * 0.1;
       const h = 0.52 + edge * 0.3 + n * 0.1 + cell * 0.08;
@@ -330,11 +330,11 @@ export const ProceduralPBR = {
       }
       const edgeAO = Math.min(1, Math.min(pv, 1 - pv) / 0.08);
       return {
-        r: (174 + ring * 30 + (fine - 0.5) * 16) * tone,
-        g: (112 + ring * 22 + (fine - 0.5) * 11) * tone,
-        b: (56 + ring * 12 + (fine - 0.5) * 6) * tone,
+        r: (154 + ring * 24 + (fine - 0.5) * 14) * tone,
+        g: (110 + ring * 18 + (fine - 0.5) * 10) * tone,
+        b: (72 + ring * 12 + (fine - 0.5) * 6) * tone,
         h: 0.62 + ring * 0.2 + grain * 0.12 + edgeAO * 0.06,
-        rough: 0.3 + (1 - ring) * 0.24 + fine * 0.14,
+        rough: 0.36 + (1 - ring) * 0.24 + fine * 0.14,
         ao: 0.8 + edgeAO * 0.2,
       };
     });

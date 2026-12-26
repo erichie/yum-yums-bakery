@@ -458,20 +458,20 @@ function getAnatomicalHandTex(): THREE.CanvasTexture {
   c.height = S;
   const ctx = c.getContext('2d')!;
 
-  // 1. Velvety warm illustrated peach-terracotta human skin gradient (matches Act 1 concept art — matte, warm, ZERO plastic shine!)
+  // 1. Natural earthy desaturated human skin gradient (muted warm beige-peach -> cool taupe-sienna underside — ZERO neon orange!)
   const bg = ctx.createLinearGradient(0, 0, S, S);
-  bg.addColorStop(0.0, '#df9f7c');
-  bg.addColorStop(0.45, '#d18a66');
-  bg.addColorStop(0.82, '#bc704e');
-  bg.addColorStop(1.0, '#9f583a');
+  bg.addColorStop(0.0, '#cfa187');
+  bg.addColorStop(0.45, '#bf8c72');
+  bg.addColorStop(0.82, '#a3715a');
+  bg.addColorStop(1.0, '#855846');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, S, S);
 
-  // Warm rosy subsurface warmth over knuckles & dorsal metacarpals
+  // Subtle dusty-rose warmth across knuckles
   const [kx, ky] = toCanvasXY(0.0, -0.068, S);
-  const rosy = ctx.createRadialGradient(kx, ky, 14, kx, ky, 155);
-  rosy.addColorStop(0, 'rgba(218, 102, 78, 0.28)');
-  rosy.addColorStop(1, 'rgba(218, 102, 78, 0)');
+  const rosy = ctx.createRadialGradient(kx, ky, 14, kx, ky, 150);
+  rosy.addColorStop(0, 'rgba(182, 102, 86, 0.2)');
+  rosy.addColorStop(1, 'rgba(182, 102, 86, 0)');
   ctx.fillStyle = rosy;
   ctx.fillRect(0, 0, S, S);
 
@@ -549,26 +549,27 @@ function getAnatomicalHandTex(): THREE.CanvasTexture {
   }
   drawNail(RIGHT_THUMB.pts[3], RIGHT_THUMB.pts[2], 9.0, 11.0);
 
-  // 5. Organic irregular rubbed baker's flour dust across knuckles & back of hand (exact Act 1 concept art!)
-  const [flx, fly] = toCanvasXY(-0.012, -0.046, S);
-  for (let i = 0; i < 14; i++) {
-    const ox = Math.cos(i * 1.9) * (10 + (i % 4) * 14);
-    const oy = Math.sin(i * 2.3) * (12 + (i % 3) * 16);
-    const fr = 16 + (i % 4) * 12;
-    const a = 0.22 + (i % 3) * 0.1;
-    const fg = ctx.createRadialGradient(flx + ox, fly + oy, 2, flx + ox, fly + oy, fr);
-    fg.addColorStop(0, `rgba(255, 250, 242, ${a})`);
-    fg.addColorStop(0.55, `rgba(248, 242, 232, ${a * 0.42})`);
-    fg.addColorStop(1, 'rgba(248, 242, 232, 0)');
+  // 5. Matte dry brushed baker's flour chalk smudges across knuckles & thumb side (soft dry powder — ZERO glitter dots!)
+  const [flx, fly] = toCanvasXY(-0.014, -0.044, S);
+  for (let i = 0; i < 16; i++) {
+    const ox = Math.cos(i * 1.9) * (12 + (i % 4) * 14);
+    const oy = Math.sin(i * 2.3) * (14 + (i % 3) * 16);
+    const rx = 20 + (i % 4) * 12;
+    const ry = 10 + (i % 3) * 8;
+    const a = 0.16 + (i % 3) * 0.08;
+    ctx.save();
+    ctx.translate(flx + ox, fly + oy);
+    ctx.rotate(-0.45 + (i % 5) * 0.18);
+    const fg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+    fg.addColorStop(0, `rgba(242, 236, 226, ${a})`);
+    fg.addColorStop(0.55, `rgba(235, 228, 218, ${a * 0.4})`);
+    fg.addColorStop(1, 'rgba(235, 228, 218, 0)');
     ctx.fillStyle = fg;
-    ctx.fillRect(flx + ox - fr, fly + oy - fr, fr * 2, fr * 2);
-  }
-  // Fine brushed flour streaks & speckles
-  for (let i = 0; i < 360; i++) {
-    const a = (i * 2.39996) % (Math.PI * 2);
-    const r = ((i * 31) % 84) + 3;
-    ctx.fillStyle = `rgba(255, 252, 245, ${0.14 + (i % 5) * 0.08})`;
-    ctx.fillRect(flx + Math.cos(a) * r, fly + Math.sin(a) * r, 2.2, 1.8);
+    ctx.scale(1, ry / rx);
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   cachedAnatomicalHandTex = new THREE.CanvasTexture(c);
@@ -662,15 +663,15 @@ function buildOneSculptedHand(side: 'left' | 'right'): THREE.Group {
   const skinMat = createStylizedMaterial({
     color: 0xffffff,
     map: getAnatomicalHandTex(),
-    roughness: 0.84,
+    roughness: 0.94,
     metalness: 0.0,
-    rimColor: 0xffe4c4,
-    rimStrength: 0.14,
-    halftoneStrength: 0.16,
-    sssColor: 0xff6e48,
-    sssStrength: 0.22,
+    rimColor: 0xd9c7b6,
+    rimStrength: 0.06,
+    halftoneStrength: 0.18,
+    sssColor: 0xc9765c,
+    sssStrength: 0.06,
   });
-  skinMat.envMapIntensity = 0.08;
+  skinMat.envMapIntensity = 0.04;
 
   const sleeveMat = createStylizedMaterial({
     color: 0xffffff,
@@ -751,14 +752,14 @@ export function createSeamlessBareChefHands(): THREE.Group {
   const root = new THREE.Group();
 
   const leftHand = buildOneSculptedHand('left');
-  leftHand.position.set(-0.188, -0.168, -0.278);
-  // Expressive natural baker pose: dorsal flour-dusted back & slender arched fingers reaching inward over the cookie rack!
-  leftHand.rotation.set(0.14, -0.5, -0.28);
+  leftHand.position.set(-0.182, -0.164, -0.278);
+  // Subtle natural asymmetry (breaks robotic mirror-twin CG symmetry, matching Act 1 concept art!)
+  leftHand.rotation.set(0.16, -0.52, -0.3);
   leftHand.scale.setScalar(1.06);
 
   const rightHand = buildOneSculptedHand('right');
-  rightHand.position.set(0.188, -0.168, -0.278);
-  rightHand.rotation.set(0.14, 0.5, 0.28);
+  rightHand.position.set(0.194, -0.172, -0.276);
+  rightHand.rotation.set(0.12, 0.46, 0.26);
   rightHand.scale.setScalar(1.06);
 
   root.add(leftHand, rightHand);
