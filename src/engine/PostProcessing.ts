@@ -243,12 +243,12 @@ const SpiderVerseACESCompositeShader = {
       float dBR = readLinearDepth(vUv + vec2( off.x, -off.y));
 
       // Relative depth gradient (handles near viewmodels AND far architecture seamlessly!)
-      float dNorm = max(centerDepth, 0.35);
+      float dNorm = max(centerDepth, 0.32);
       float dGrad1 = abs(dTL - dBR) / dNorm;
       float dGrad2 = abs(dTR - dBL) / dNorm;
       float depthEdge = max(dGrad1, dGrad2);
-      float depthThresh = centerDepth < 1.05 ? 0.115 : 0.082;
-      float depthInk = smoothstep(depthThresh, depthThresh * 2.2, depthEdge);
+      float depthThresh = centerDepth < 1.05 ? 0.085 : 0.082;
+      float depthInk = smoothstep(depthThresh, depthThresh * 2.0, depthEdge);
 
       vec3 nTL = texture2D(tNormal, vUv + vec2(-off.x,  off.y)).rgb * 2.0 - 1.0;
       vec3 nTR = texture2D(tNormal, vUv + vec2( off.x,  off.y)).rgb * 2.0 - 1.0;
@@ -258,9 +258,9 @@ const SpiderVerseACESCompositeShader = {
       float nDiff1 = length(nTL - nBR);
       float nDiff2 = length(nTR - nBL);
       float normalEdge = max(nDiff1, nDiff2);
-      // Suppress noisy normal crease lines on close-up organic fingers & distant windows/streetscape!
-      float normalDistFade = smoothstep(0.75, 1.55, centerDepth) * smoothstep(22.0, 8.0, centerDepth);
-      float normalInk = smoothstep(0.56, 1.02, normalEdge) * 0.55 * normalDistFade;
+      // Allow crisp subtle crease lines on sculpted sleeve folds & architecture while fading out distant streetscape!
+      float normalDistFade = smoothstep(0.18, 0.42, centerDepth) * smoothstep(22.0, 8.0, centerDepth);
+      float normalInk = smoothstep(0.58, 1.05, normalEdge) * 0.56 * normalDistFade;
 
       // Skybox & distant streetscape fade (keeps rainy exterior atmospheric & painterly!)
       float skyFade = smoothstep(uCameraFar * 0.85, uCameraFar * 0.55, centerDepth);

@@ -245,18 +245,17 @@ export const ProceduralPBR = {
       const flourMask = Math.max(0, (flour - 0.6) * 2.1);
 
       if (grout) {
-        // Warm dusty charcoal-taupe grout (matte, recessed)
-        return { r: 48, g: 38, b: 34, h: 0.08 + fine * 0.08, rough: 0.96, ao: 0.56 };
+        // Deep espresso-charcoal recessed quarry tile grout (anchors floor reflections cleanly!)
+        return { r: 36, g: 26, b: 22, h: 0.06 + fine * 0.08, rough: 0.96, ao: 0.52 };
       }
 
-      // Desaturated painterly terracotta-rust & warm parchment-cream (matching Act 1 concept art, NEVER neon orange!)
-      const tileVar = 0.92 + hash2(ti, tj, 19) * 0.14;
-      const baseR = check ? 136 : 196;
-      const baseG = check ? 62 : 176;
-      const baseB = check ? 50 : 146;
-      // Painterly brush variation + subtle chipped corner wear
-      const brush = 0.85 + fbm * 0.22 + (fine - 0.5) * 0.08;
-      const cornerWear = edgeDist < 0.09 ? 0.91 : 1.0;
+      // Rich weathered crimson-terracotta & warm aged parchment-cream quarry tiles (exact Act 1 concept art!)
+      const tileVar = 0.9 + hash2(ti, tj, 19) * 0.16;
+      const baseR = check ? 132 : 204;
+      const baseG = check ? 50 : 182;
+      const baseB = check ? 40 : 148;
+      const brush = 0.84 + fbm * 0.24 + (fine - 0.5) * 0.1;
+      const cornerWear = edgeDist < 0.09 ? 0.88 : 1.0;
 
       const r = baseR * brush * tileVar * cornerWear * (1 - flourMask * 0.28) + 232 * flourMask * 0.28;
       const g = baseG * brush * tileVar * cornerWear * (1 - flourMask * 0.28) + 220 * flourMask * 0.28;
@@ -327,16 +326,16 @@ export const ProceduralPBR = {
       const tone = 0.84 + hash2(plankIdx, 1, 9) * 0.26;
 
       if (seam) {
-        return { r: 52, g: 29, b: 15, h: 0.16, rough: 0.94, ao: 0.62 };
+        return { r: 42, g: 22, b: 10, h: 0.14, rough: 0.94, ao: 0.56 };
       }
       const edgeAO = Math.min(1, Math.min(pv, 1 - pv) / 0.08);
       return {
-        r: (162 + ring * 28 + (fine - 0.5) * 14) * tone,
-        g: (106 + ring * 20 + (fine - 0.5) * 10) * tone,
-        b: (58 + ring * 12 + (fine - 0.5) * 6) * tone,
+        r: (174 + ring * 30 + (fine - 0.5) * 16) * tone,
+        g: (112 + ring * 22 + (fine - 0.5) * 11) * tone,
+        b: (56 + ring * 12 + (fine - 0.5) * 6) * tone,
         h: 0.62 + ring * 0.2 + grain * 0.12 + edgeAO * 0.06,
-        rough: 0.34 + (1 - ring) * 0.24 + fine * 0.14,
-        ao: 0.82 + edgeAO * 0.18,
+        rough: 0.3 + (1 - ring) * 0.24 + fine * 0.14,
+        ao: 0.8 + edgeAO * 0.2,
       };
     });
   },

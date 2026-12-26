@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createStylizedMaterial } from '../engine/SpiderVerseShader';
+import { createSeamlessBareChefHands } from './SculptedChefHand';
 
 // ============================================================================
 // Shared Articulated Hand & Weapon Rig Contracts (§2 of SPEC.md)
@@ -374,34 +375,60 @@ let texChefSleeve: THREE.CanvasTexture | null = null;
 
 function makeFlourDustedSkinTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
-  // Warm painterly illustrated peach-tan human skin base (matching Act 1 concept art!)
-  const g = ctx.createLinearGradient(0, 0, 256, 256);
-  g.addColorStop(0, '#de9c74');
-  g.addColorStop(0.5, '#cf8860');
-  g.addColorStop(1, '#b86f4c');
+  // Rich illustrated warm peach-terracotta human skin gradient (warmer highlight top-left, rosy-sienna shadow underside!)
+  const g = ctx.createLinearGradient(0, 0, 512, 512);
+  g.addColorStop(0.0, '#e3a57f');
+  g.addColorStop(0.45, '#d48d66');
+  g.addColorStop(0.8, '#be734f');
+  g.addColorStop(1.0, '#a35d3e');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
-  // Subtle warm rosy undertone on knuckles & tendons
-  const rosy = ctx.createRadialGradient(128, 120, 12, 128, 120, 118);
-  rosy.addColorStop(0, 'rgba(218, 108, 82, 0.28)');
-  rosy.addColorStop(1, 'rgba(218, 108, 82, 0)');
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Warm subsurface rose blush across knuckle & metacarpal ridge
+  const rosy = ctx.createRadialGradient(256, 210, 24, 256, 220, 220);
+  rosy.addColorStop(0, 'rgba(222, 108, 84, 0.26)');
+  rosy.addColorStop(1, 'rgba(222, 108, 84, 0)');
   ctx.fillStyle = rosy;
-  ctx.fillRect(0, 0, 256, 256);
-  // Rich powdery white baker's flour dust brushed across knuckles & backs of hands (iconic concept art detail!)
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle painted dorsal extensor tendon highlights + recessed grooves
+  for (let i = 0; i < 4; i++) {
+    const tx = 135 + i * 76;
+    const tg = ctx.createLinearGradient(tx - 16, 0, tx + 16, 0);
+    tg.addColorStop(0, 'rgba(130, 64, 42, 0.14)');
+    tg.addColorStop(0.5, 'rgba(255, 222, 194, 0.18)');
+    tg.addColorStop(1, 'rgba(130, 64, 42, 0.14)');
+    ctx.fillStyle = tg;
+    ctx.fillRect(tx - 16, 80, 32, 320);
+  }
+
+  // Authentic wispy powdery white baker's flour brushed across back of hands & knuckles (concept art!)
   for (const [fx, fy, fr, a] of [
-    [98, 114, 58, 0.54],
-    [156, 134, 48, 0.44],
-    [122, 174, 42, 0.36],
+    [195, 225, 118, 0.56],
+    [305, 258, 96, 0.46],
+    [240, 330, 82, 0.36],
+    [155, 310, 64, 0.28],
+    [340, 190, 58, 0.25],
   ]) {
-    const fg = ctx.createRadialGradient(fx, fy, 5, fx, fy, fr);
-    fg.addColorStop(0, `rgba(255, 250, 242, ${a})`);
-    fg.addColorStop(0.55, `rgba(248, 240, 228, ${a * 0.45})`);
-    fg.addColorStop(1, 'rgba(248, 240, 228, 0)');
+    const fg = ctx.createRadialGradient(fx, fy, 8, fx, fy, fr);
+    fg.addColorStop(0, `rgba(255, 252, 246, ${a})`);
+    fg.addColorStop(0.5, `rgba(250, 244, 234, ${a * 0.46})`);
+    fg.addColorStop(1, 'rgba(250, 244, 234, 0)');
     ctx.fillStyle = fg;
     ctx.fillRect(fx - fr, fy - fr, fr * 2, fr * 2);
+  }
+  // Fine speckled flour dust grains
+  for (let i = 0; i < 320; i++) {
+    const x = (i * 97 + 41) % 512;
+    const y = (i * 131 + 29) % 512;
+    const dist = Math.hypot(x - 240, y - 245);
+    if (dist < 175) {
+      ctx.fillStyle = `rgba(255, 252, 245, ${0.14 + (i % 4) * 0.08})`;
+      ctx.fillRect(x, y, 2.5, 2.5);
+    }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -410,30 +437,55 @@ function makeFlourDustedSkinTexture(): THREE.CanvasTexture {
 
 function makeChefSleeveTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
-  const g = ctx.createLinearGradient(0, 0, 256, 256);
-  g.addColorStop(0, '#eee8dc');
-  g.addColorStop(0.55, '#dcd6c8');
-  g.addColorStop(1, '#bfb8ac');
+  // Crisp off-white cotton twill with cool-grey illustrated shadow gradient (matches Arcane / Act 1 concept art!)
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0.0, '#f2ede2');
+  g.addColorStop(0.45, '#e2ddd2');
+  g.addColorStop(0.78, '#c8c5c2');
+  g.addColorStop(1.0, '#9fa2ab');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
-  // Crisp illustrated comic cloth fold shadows & inked crease strokes (matching Act 1 concept art rolled chef sleeves!)
-  for (let i = 0; i < 8; i++) {
-    const y = 20 + i * 31;
-    ctx.strokeStyle = 'rgba(116, 114, 124, 0.34)';
-    ctx.lineWidth = 7;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Bold angular painterly comic cloth-fold wedges & razor-crisp dark pen-ink crease strokes!
+  const folds: [number, number, number, number, number, number][] = [
+    [0, 68, 170, 96, 360, 54],
+    [40, 152, 220, 126, 460, 168],
+    [0, 236, 195, 268, 410, 222],
+    [60, 326, 265, 294, 512, 342],
+    [0, 418, 210, 444, 480, 404],
+  ];
+  for (const [x0, y0, cx, cy, x1, y1] of folds) {
+    // Soft shadow plane beside fold
+    ctx.strokeStyle = 'rgba(110, 114, 128, 0.42)';
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.bezierCurveTo(85, y + 12, 170, y - 9, 256, y + 5);
+    ctx.moveTo(x0, y0 + 6);
+    ctx.quadraticCurveTo(cx, cy + 8, x1, y1 + 6);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(34, 24, 20, 0.42)';
-    ctx.lineWidth = 1.6;
+
+    // Crisp hand-drawn comic ink crease line
+    ctx.strokeStyle = 'rgba(26, 18, 16, 0.72)';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(0, y + 3);
-    ctx.bezierCurveTo(85, y + 15, 170, y - 6, 256, y + 8);
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(cx, cy, x1, y1);
     ctx.stroke();
+
+    // Subtle secondary cross-hatch ticks tucked under the fold
+    ctx.strokeStyle = 'rgba(32, 22, 18, 0.34)';
+    ctx.lineWidth = 1.4;
+    for (let t = 0.15; t <= 0.85; t += 0.14) {
+      const px = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1;
+      const py = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y1;
+      ctx.beginPath();
+      ctx.moveTo(px, py + 2);
+      ctx.lineTo(px - 5, py + 14);
+      ctx.stroke();
+    }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -481,44 +533,55 @@ function createPhalanxMesh(
 ): THREE.Group {
   const holder = new THREE.Group();
 
-  // Smooth overlapping organic phalanx profile (extends slightly past joint origin so ZERO segmented doll-joint gaps appear!)
-  const midR = THREE.MathUtils.lerp(baseRadius, tipRadius, 0.48) * 0.98;
-  const extLen = length * 1.18;
+  // Slender sculpted anatomical phalanx (slight dorsal flattening + subtle knuckle flare + smooth overlap into parent joint!)
+  const midR = THREE.MathUtils.lerp(baseRadius, tipRadius, 0.5) * 0.92;
+  const extLen = length * 1.24;
   const { geo } = makeCenteredLathe(
     [
       [0.001, 0],
-      [baseRadius * 0.96, extLen * 0.08],
-      [baseRadius * 1.02, extLen * 0.22],
-      [midR, extLen * 0.56],
-      [tipRadius * 0.98, extLen * 0.86],
-      [tipRadius * 0.68, extLen * 0.96],
+      [baseRadius * 0.94, extLen * 0.06],
+      [baseRadius * 1.03, extLen * 0.18],
+      [midR, extLen * 0.54],
+      [tipRadius * 0.96, extLen * 0.85],
+      [tipRadius * 0.64, extLen * 0.96],
       [0.001, extLen],
     ],
-    12
+    10
   );
-  // Subtle dorsal-palmar flattening
+  // Sculpt realistic anatomical finger cross-section (flatter dorsal ridge + softer curved pad underneath)
   const posAttr = geo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
-    posAttr.setZ(i, posAttr.getZ(i) * 0.88);
+    const px = posAttr.getX(i);
+    const pz = posAttr.getZ(i);
+    const yScale = pz > 0 ? 0.82 : 0.92;
+    posAttr.setX(i, px * 0.96);
+    posAttr.setZ(i, pz * yScale);
   }
   geo.computeVertexNormals();
+  geo.computeBoundingBox();
 
   const seg = new THREE.Mesh(geo, skinMat);
   seg.rotation.x = -Math.PI / 2; // Extends along -Z
-  seg.position.set(0, 0, -length * 0.44);
+  seg.position.set(0, 0, -length * 0.42);
+  // Crisp comic pen-ink silhouette outline around every finger segment (exact Arcane / Act 1 concept art look!)
+  addBalancedInkOutline(seg, 0.0011, 0x160c08);
   holder.add(seg);
 
-  // Subtle flesh-blended joint sphere (same flour-dusted skinMat so knuckles never look like separate darker balls!)
-  const jointCap = new THREE.Mesh(new THREE.SphereGeometry(baseRadius * 0.96, 8, 8), skinMat);
-  jointCap.scale.set(1.0, 0.88, 1.02);
-  holder.add(jointCap);
+  // Subtle dorsal knuckle crease accent line (tiny dark-sienna anatomical wrinkle across joint, NOT a floating ball!)
+  const knuckleWrinkle = new THREE.Mesh(
+    new THREE.TorusGeometry(baseRadius * 0.82, 0.00055, 5, 10, Math.PI * 0.62),
+    creaseMat
+  );
+  knuckleWrinkle.rotation.z = Math.PI * 0.19;
+  knuckleWrinkle.position.set(0, baseRadius * 0.14, 0.001);
+  holder.add(knuckleWrinkle);
 
-  // Natural flesh-tinted subtle fingernail on distal phalanges
+  // Sculpted inset fingernail bed with delicate warm-ivory sheen on distal phalanges
   if (nailMat) {
-    const nailGeo = new THREE.SphereGeometry(tipRadius * 0.72, 10, 8);
-    nailGeo.scale(0.86, 0.24, 1.28);
+    const nailGeo = new THREE.SphereGeometry(tipRadius * 0.68, 10, 8);
+    nailGeo.scale(0.84, 0.2, 1.32);
     const nail = new THREE.Mesh(nailGeo, nailMat);
-    nail.position.set(0, tipRadius * 0.72, -length * 0.64);
+    nail.position.set(0, tipRadius * 0.66, -length * 0.66);
     holder.add(nail);
   }
 
@@ -545,24 +608,23 @@ export function createArticulatedChefHand(side: 'left' | 'right'): ChefHandRig {
     sssStrength: 0.28,
   });
   const creaseMat = earthMat({
-    color: 0xd08860,
-    roughness: 0.66,
+    color: 0x6b3522,
+    roughness: 0.78,
     metalness: 0.0,
-    envMapIntensity: 0.1,
-    rimStrength: 0.14,
-    halftoneStrength: 0.1,
-    sssColor: 0xff6440,
-    sssStrength: 0.24,
+    envMapIntensity: 0.06,
+    rimStrength: 0.04,
+    halftoneStrength: 0.05,
   });
   const knuckleMat = earthMat({
-    color: 0xdfaa8b,
+    color: 0xdca082,
+    map: getFlourSkinTex(),
     roughness: 0.68,
     metalness: 0.0,
     envMapIntensity: 0.1,
     rimStrength: 0.14,
     halftoneStrength: 0.08,
     sssColor: 0xff7650,
-    sssStrength: 0.24,
+    sssStrength: 0.22,
   });
   const nailMat = earthMat({
     color: 0xe8bfa8,
@@ -597,87 +659,101 @@ export function createArticulatedChefHand(side: 'left' | 'right'): ChefHandRig {
   forearmPivot.rotation.set(-0.34, s * 0.24, 0);
   root.add(forearmPivot);
 
-  // 1. Exposed lower wrist & forearm (overlaps smoothly into palm heel so ZERO pinched doll-wrist neck!)
+  // 1. Exposed lower wrist & forearm (graceful anatomical taper extending cleanly into palm heel — ZERO pinch!)
   const { geo: wristGeo } = makeCenteredLathe(
     [
       [0.001, 0.0],
-      [0.031, 0.005],
-      [0.032, 0.026],
-      [0.034, 0.052],
-      [0.001, 0.056],
+      [0.033, 0.005],
+      [0.032, 0.028],
+      [0.036, 0.056],
+      [0.001, 0.062],
     ],
     16
   );
   const wristMesh = new THREE.Mesh(wristGeo, skinMat);
   wristMesh.rotation.x = Math.PI / 2;
-  wristMesh.scale.set(1.16, 1.0, 0.72);
-  wristMesh.position.set(0, -0.002, 0.014);
+  wristMesh.scale.set(1.16, 1.0, 0.7);
+  wristMesh.position.set(0, -0.002, 0.012);
+  addBalancedInkOutline(wristMesh, 0.0013, 0x160c08);
   forearmPivot.add(wristMesh);
 
-  // 2. Folded Chef-Coat French Cuff (z = +0.033 to +0.083)
+  // 2. Sculpted Flared Rolled Chef-Coat Cuff with 3D Angular Cloth Folds + Dark Shadowed Cuff Interior!
   const { geo: cuffGeo } = makeCenteredLathe(
     [
-      [0.033, 0.0],
-      [0.044, 0.005],
-      [0.046, 0.018],
-      [0.0435, 0.026], // subtle fabric crease groove
-      [0.0475, 0.034],
-      [0.0465, 0.046],
-      [0.036, 0.05],
+      [0.039, 0.0],
+      [0.052, 0.006],
+      [0.054, 0.022],
+      [0.049, 0.034],
+      [0.056, 0.045],
+      [0.053, 0.062],
+      [0.044, 0.068],
     ],
-    18
+    22
   );
+  const cPos = cuffGeo.attributes.position;
+  for (let i = 0; i < cPos.count; i++) {
+    const vx = cPos.getX(i);
+    const vy = cPos.getY(i);
+    const vz = cPos.getZ(i);
+    const th = Math.atan2(vz, vx);
+    // Crisp asymmetrical folded-cotton cloth creases around the rolled cuff rim
+    const crease = 1 + Math.sin(th * 4 + vy * 18) * 0.065 + Math.cos(th * 2 - 0.6) * 0.04;
+    cPos.setX(i, vx * crease * 1.12);
+    cPos.setZ(i, vz * crease * 0.84);
+  }
+  cuffGeo.computeVertexNormals();
+  cuffGeo.computeBoundingBox();
+
   const cuffMesh = new THREE.Mesh(cuffGeo, jacketMat);
   cuffMesh.rotation.x = Math.PI / 2;
-  cuffMesh.scale.set(1.06, 1.0, 0.84);
-  cuffMesh.position.set(0, -0.003, 0.058);
-  addBalancedInkOutline(cuffMesh, 0.0009);
+  cuffMesh.position.set(0, -0.004, 0.064);
+  addBalancedInkOutline(cuffMesh, 0.0018, 0x160c08);
   forearmPivot.add(cuffMesh);
 
-  // Rolled cotton twill cuff lip seam (matches pure ivory rolled chef sleeves in Act 1 concept art!)
-  const piping = new THREE.Mesh(new THREE.TorusGeometry(0.0435, 0.0032, 8, 18), cuffTrimMat);
-  piping.scale.set(1.06, 0.84, 1.0);
-  piping.position.set(0, -0.003, 0.035);
+  // Dark shadowed interior opening inside rolled chef cuff around wrist (gives authentic comic depth!)
+  const cuffInner = new THREE.Mesh(
+    new THREE.RingGeometry(0.03, 0.05, 18),
+    new THREE.MeshBasicMaterial({ color: 0x261e1c, side: THREE.DoubleSide })
+  );
+  cuffInner.scale.set(1.12, 0.84, 1.0);
+  cuffInner.position.set(0, -0.004, 0.032);
+  forearmPivot.add(cuffInner);
+
+  // Subtle folded hem lip on front cuff rim
+  const piping = new THREE.Mesh(new THREE.TorusGeometry(0.049, 0.0026, 7, 20), cuffTrimMat);
+  piping.scale.set(1.12, 0.84, 1.0);
+  piping.position.set(0, -0.004, 0.034);
   forearmPivot.add(piping);
 
-  // Two small convex chef buttons on outer (+s * X) cuff edge
-  for (const bz of [0.047, 0.066]) {
-    const btnGeo = new THREE.SphereGeometry(0.0055, 10, 8);
-    btnGeo.scale(0.45, 1.0, 1.0);
-    const btn = new THREE.Mesh(btnGeo, buttonMat);
-    btn.position.set(s * 0.047, -0.004, bz);
-    forearmPivot.add(btn);
-  }
-
-  // 3. Upper Forearm Cotton-Twill Sleeve (z = +0.078 to +0.180, well inside <= 0.22m for near-plane safety)
+  // 3. Upper Forearm Rolled Cotton-Twill Sleeve with Bold Sculpted Cloth Ridges
   const { geo: sleeveGeo } = makeCenteredLathe(
     [
-      [0.036, 0.0],
-      [0.044, 0.012],
-      [0.049, 0.044],
-      [0.054, 0.082],
-      [0.056, 0.098],
-      [0.001, 0.102],
+      [0.043, 0.0],
+      [0.052, 0.016],
+      [0.058, 0.052],
+      [0.064, 0.095],
+      [0.068, 0.12],
+      [0.001, 0.126],
     ],
-    18
+    20
   );
-  // Subtle longitudinal cloth fold modulation
   const sPos = sleeveGeo.attributes.position;
   for (let i = 0; i < sPos.count; i++) {
     const vx = sPos.getX(i);
+    const vy = sPos.getY(i);
     const vz = sPos.getZ(i);
     const theta = Math.atan2(vz, vx);
-    const fold = 1 + Math.sin(theta * 3) * 0.045;
-    sPos.setX(i, vx * fold * 1.04);
-    sPos.setZ(i, vz * fold * 0.86);
+    const fold = 1 + Math.sin(theta * 3 + vy * 14) * 0.075 + Math.cos(theta * 5) * 0.025;
+    sPos.setX(i, vx * fold * 1.08);
+    sPos.setZ(i, vz * fold * 0.84);
   }
   sleeveGeo.computeVertexNormals();
   sleeveGeo.computeBoundingBox();
 
   const sleeveMesh = new THREE.Mesh(sleeveGeo, jacketMat);
   sleeveMesh.rotation.x = Math.PI / 2;
-  sleeveMesh.position.set(0, -0.004, 0.128);
-  addBalancedInkOutline(sleeveMesh, 0.0018);
+  sleeveMesh.position.set(0, -0.005, 0.145);
+  addBalancedInkOutline(sleeveMesh, 0.002, 0x160c08);
   forearmPivot.add(sleeveMesh);
 
   // --- Articulated Hand Assembly (child of root, independent of forearmPivot) ---
@@ -710,80 +786,89 @@ export function createArticulatedChefHand(side: 'left' | 'right'): ChefHandRig {
   palmGeo.computeBoundingBox();
 
   const palmMesh = new THREE.Mesh(palmGeo, skinMat);
-  addBalancedInkOutline(palmMesh, 0.0009);
+  addBalancedInkOutline(palmMesh, 0.0015, 0x160c08);
   palm.add(palmMesh);
 
+  // Sculpted Dorsal Thumb Web (First Dorsal Interosseous) bridging seamlessly from index knuckle to thumb base!
+  const webGeo = new THREE.SphereGeometry(0.019, 12, 10);
+  webGeo.scale(1.15, 0.44, 1.48);
+  const thumbWeb = new THREE.Mesh(webGeo, skinMat);
+  thumbWeb.position.set(-s * 0.025, -0.001, -0.008);
+  thumbWeb.rotation.y = s * 0.42;
+  addBalancedInkOutline(thumbWeb, 0.0012, 0x160c08);
+  palm.add(thumbWeb);
+
   // Thenar Eminence (meaty radial thumb pad on palmar -Y, -s*X side)
-  const thenarGeo = new THREE.SphereGeometry(0.0155, 12, 10);
-  thenarGeo.scale(0.92, 0.68, 1.38);
+  const thenarGeo = new THREE.SphereGeometry(0.016, 12, 10);
+  thenarGeo.scale(0.95, 0.65, 1.42);
   const thenar = new THREE.Mesh(thenarGeo, skinMat);
-  thenar.position.set(-s * 0.018, -0.007, 0.011);
+  thenar.position.set(-s * 0.019, -0.007, 0.012);
   thenar.rotation.y = s * 0.25;
   palm.add(thenar);
 
   // Hypothenar Pad (ulnar pinky-side heel pad on palmar -Y, +s*X side)
-  const hypoGeo = new THREE.SphereGeometry(0.0125, 10, 8);
-  hypoGeo.scale(0.78, 0.65, 1.52);
+  const hypoGeo = new THREE.SphereGeometry(0.013, 10, 8);
+  hypoGeo.scale(0.82, 0.62, 1.54);
   const hypo = new THREE.Mesh(hypoGeo, skinMat);
-  hypo.position.set(s * 0.021, -0.005, 0.012);
+  hypo.position.set(s * 0.022, -0.005, 0.012);
   palm.add(hypo);
 
-  // 4 Dorsal MCP Knuckle Prominences along curved metacarpal arch
+  // 4 Sculpted Longer, Slender Anatomical Fingers along curved metacarpal knuckle arch (graceful concept-art proportions!)
   const mcpConfigs: { x: number; y: number; z: number; len: number; r: number }[] = [
-    { x: -s * 0.025, y: 0.001, z: -0.077, len: 0.075, r: 0.0085 }, // Index (0.90)
-    { x: -s * 0.008, y: 0.003, z: -0.081, len: 0.083, r: 0.0088 }, // Middle (1.00)
-    { x: s * 0.01, y: 0.001, z: -0.078, len: 0.077, r: 0.0082 }, // Ring (0.93)
-    { x: s * 0.026, y: -0.002, z: -0.071, len: 0.062, r: 0.0072 }, // Pinky (0.74)
+    { x: -s * 0.026, y: 0.001, z: -0.076, len: 0.088, r: 0.0078 }, // Index
+    { x: -s * 0.008, y: 0.003, z: -0.081, len: 0.096, r: 0.008 }, // Middle
+    { x: s * 0.01, y: 0.001, z: -0.078, len: 0.089, r: 0.0075 }, // Ring
+    { x: s * 0.027, y: -0.002, z: -0.07, len: 0.072, r: 0.0066 }, // Pinky
   ];
 
   const fingersList: FingerRig[] = [];
   for (const cfg of mcpConfigs) {
-    const knuck = new THREE.Mesh(new THREE.SphereGeometry(cfg.r * 0.96, 10, 8), knuckleMat);
-    knuck.scale.set(1.05, 0.78, 1.15);
-    knuck.position.set(cfg.x, cfg.y + 0.003, cfg.z + 0.039);
+    const knuck = new THREE.Mesh(new THREE.SphereGeometry(cfg.r * 0.94, 10, 8), knuckleMat);
+    knuck.scale.set(1.06, 0.72, 1.18);
+    knuck.position.set(cfg.x, cfg.y + 0.0028, cfg.z + 0.039);
     palm.add(knuck);
 
-    const proxLen = cfg.len * 0.48;
-    const midLen = cfg.len * 0.3;
+    const proxLen = cfg.len * 0.49;
+    const midLen = cfg.len * 0.29;
     const distLen = cfg.len * 0.22;
 
     const mcp = new THREE.Group();
     mcp.position.set(cfg.x, cfg.y, cfg.z);
-    mcp.add(createPhalanxMesh(proxLen, cfg.r, cfg.r * 0.9, skinMat, creaseMat));
+    mcp.add(createPhalanxMesh(proxLen, cfg.r, cfg.r * 0.88, skinMat, creaseMat));
 
     const pip = new THREE.Group();
     pip.position.set(0, 0, -proxLen);
-    pip.add(createPhalanxMesh(midLen, cfg.r * 0.88, cfg.r * 0.78, skinMat, creaseMat));
+    pip.add(createPhalanxMesh(midLen, cfg.r * 0.86, cfg.r * 0.76, skinMat, creaseMat));
     mcp.add(pip);
 
     const dip = new THREE.Group();
     dip.position.set(0, 0, -midLen);
-    dip.add(createPhalanxMesh(distLen, cfg.r * 0.76, cfg.r * 0.64, skinMat, creaseMat, nailMat));
+    dip.add(createPhalanxMesh(distLen, cfg.r * 0.74, cfg.r * 0.6, skinMat, creaseMat, nailMat));
     pip.add(dip);
 
     wristPivot.add(mcp);
     fingersList.push({ mcp, pip, dip });
   }
 
-  // Articulated Opposable Thumb (base holds static opposition plane; cmc/mcp/ip posed dynamically)
+  // Articulated Opposable Thumb (graceful longer proportions anchored cleanly into dorsal thumb web!)
   const thumbBase = new THREE.Group();
-  thumbBase.position.set(-s * 0.028, -0.008, -0.018);
-  thumbBase.rotation.set(0.12, s * 0.28, s * 0.65);
+  thumbBase.position.set(-s * 0.03, -0.006, -0.022);
+  thumbBase.rotation.set(0.1, s * 0.34, s * 0.56);
   wristPivot.add(thumbBase);
 
   const thumbCmc = new THREE.Group();
   thumbBase.add(thumbCmc);
-  thumbCmc.add(createPhalanxMesh(0.034, 0.0108, 0.0096, skinMat, creaseMat));
+  thumbCmc.add(createPhalanxMesh(0.038, 0.0102, 0.009, skinMat, creaseMat));
 
   const thumbMcp = new THREE.Group();
-  thumbMcp.position.set(0, 0, -0.033);
+  thumbMcp.position.set(0, 0, -0.036);
   thumbCmc.add(thumbMcp);
-  thumbMcp.add(createPhalanxMesh(0.027, 0.0095, 0.0088, skinMat, creaseMat));
+  thumbMcp.add(createPhalanxMesh(0.031, 0.009, 0.0082, skinMat, creaseMat));
 
   const thumbIp = new THREE.Group();
-  thumbIp.position.set(0, 0, -0.026);
+  thumbIp.position.set(0, 0, -0.029);
   thumbMcp.add(thumbIp);
-  thumbIp.add(createPhalanxMesh(0.023, 0.0087, 0.0074, skinMat, creaseMat, nailMat));
+  thumbIp.add(createPhalanxMesh(0.026, 0.008, 0.0068, skinMat, creaseMat, nailMat));
 
   return {
     side,
@@ -2070,52 +2155,7 @@ export const WeaponModels = {
    * framed naturally in the lower-left and lower-right foreground.
    */
   createBareChefHands(): THREE.Group {
-    const g = new THREE.Group();
-    const rightHandRig = createArticulatedChefHand('right');
-    const leftHandRig = createArticulatedChefHand('left');
-    // Angle sleeves diagonally up from bottom-left & bottom-right corners (EXACT Act 1 concept art framing!)
-    rightHandRig.forearmPivot.rotation.set(-0.22, 0.26, 0);
-    leftHandRig.forearmPivot.rotation.set(-0.22, -0.26, 0);
-
-    applyHandPose(
-      rightHandRig,
-      {
-        pos: [0.22, -0.242, -0.35],
-        rot: [0.34, 0.44, 0.14],
-        wristPitch: -0.1,
-        wristYaw: -0.08,
-        fingers: makeFingers(
-          [0.24, 0.36, 0.2, -0.15],
-          [0.3, 0.42, 0.24, -0.03],
-          [0.36, 0.46, 0.28, 0.06],
-          [0.42, 0.52, 0.32, 0.14]
-        ),
-        thumb: { cmcPitch: 0.16, cmcOppose: 0.34, mcpCurl: 0.18, ipCurl: 0.14 },
-        visible: true,
-      },
-      1
-    );
-
-    applyHandPose(
-      leftHandRig,
-      {
-        pos: [-0.22, -0.242, -0.35],
-        rot: [0.34, -0.44, -0.14],
-        wristPitch: -0.1,
-        wristYaw: 0.08,
-        fingers: makeFingers(
-          [0.24, 0.36, 0.2, -0.15],
-          [0.3, 0.42, 0.24, -0.03],
-          [0.36, 0.46, 0.28, 0.06],
-          [0.42, 0.52, 0.32, 0.14]
-        ),
-        thumb: { cmcPitch: 0.16, cmcOppose: 0.34, mcpCurl: 0.18, ipCurl: 0.14 },
-        visible: true,
-      },
-      1
-    );
-
-    g.add(leftHandRig.root, rightHandRig.root);
-    return g;
+    // Seamless continuous SDF-sculpted anatomical human chef hands + comic-inked rolled cotton sleeves (exact Act 1 concept art!)
+    return createSeamlessBareChefHands();
   },
 };
