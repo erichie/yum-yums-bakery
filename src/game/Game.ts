@@ -5,7 +5,7 @@ import { InputManager } from '../engine/InputManager';
 import { AudioEngine } from '../engine/AudioEngine';
 import { createStylizedEnvMap } from '../engine/SpiderVerseShader';
 import { PlayerController } from './PlayerController';
-import { WeaponSystem, WeaponSpec, WeaponId } from './WeaponSystem';
+import { WeaponSystem, WeaponSpec, WeaponId, WEAPON_ORDER } from './WeaponSystem';
 import { BakeryPrologue, Interactable } from './BakeryPrologue';
 import { AlienShipBuilder } from './AlienShipBuilder';
 import { GrayboxWorld, GrayboxWing } from './GrayboxWorld';
@@ -38,9 +38,58 @@ export interface GrayboxDebugAPI {
   };
 }
 
+export interface CampaignDebugAPI {
+  getMode: () => GameMode;
+  getState: () => {
+    mode: GameMode;
+    bakeryStage: BakeryPrologue['stage'];
+    position: [number, number, number];
+    velocity: [number, number, number];
+    yaw: number;
+    pitch: number;
+    isGrounded: boolean;
+    health: number;
+    shield: number;
+    superCharge: number;
+    collectedPages: number[];
+    unlockedWeapons: WeaponId[];
+    currentWeapon: WeaponId | null;
+    kills: number;
+    cellBroken: boolean;
+    westCouplingActive: boolean;
+    eastCouplingActive: boolean;
+    northDoorOpen: boolean;
+    bossTriggered: boolean;
+    escapeUnlocked: boolean;
+  };
+  teleportPlayer: (pos: [number, number, number], yaw?: number) => void;
+  unlockAllWeapons: () => void;
+  equipWeapon: (id: WeaponId) => boolean;
+  getUnlockedWeapons: () => WeaponId[];
+  getWeaponCount: () => number;
+  triggerInteract: () => boolean;
+  openAllDoors: () => void;
+  getEnemyCount: () => number;
+  getBossState: () => {
+    exists: boolean;
+    alive: boolean;
+    hp: number;
+    maxHp: number;
+    phase: number;
+    position: [number, number, number] | null;
+  };
+  triggerVictoryCheck: () => {
+    victory: boolean;
+    mode: GameMode;
+    pages: number;
+    kills: number;
+  };
+}
+
 declare global {
   interface Window {
     __YYB_GRAYBOX__?: GrayboxDebugAPI;
+    __YYB_CAMPAIGN__?: CampaignDebugAPI;
   }
 }
 
@@ -74,6 +123,7 @@ export class Game {
   private lastCheckpointYaw = 0;
 
   private raycaster = new THREE.Raycaster();
+  private boomerangPassHits = new Map<number, Set<string>>();
   private lastTime = performance.now();
   private physicsAccum = 0;
   private hitstopTimer = 0;
@@ -102,7 +152,7 @@ export class Game {
     // Depth-driven volumetric fog runs in PostProcessing.ts in linear HDR!
     this.scene.fog = null;
 
-    this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.08, 280);
+    this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.08, 460);
     this.scene.add(this.camera);
 
     const params = new URLSearchParams(window.location.search);
@@ -154,10 +204,32 @@ export class Game {
 
     this.weapons = new WeaponSystem(this.scene, this.camera, this.physics, this.audio, {
       onWeaponFire: (spec, origin, dir, isHeavy) => this.handleWeaponFire(spec, origin, dir, isHeavy),
-      onGrenadeExplode: (pos, radius, dmg) => {
-        this.enemies.applyAreaDamage(pos, radius, dmg);
-        this.player.screenShake = Math.min(0.42, this.player.screenShake + 0.2);
+      onAreaAttack: (pos, radius, damage, source) => {
+        const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
+        this.enemies.applyAreaDamage(pos, radius, damage * superMult, source);
+        const shake = source === 'grenade' ? 0.2 : source === 'rollingpin' ? 0.18 : source === 'siphon' ? 0.12 : 0.08;
+        this.player.screenShake = Math.min(0.42, this.player.screenShake + shake);
+        if (source === 'rollingpin') {
+          this.hud.showToast('GRAVITY SLAM!');
+        } else if (source === 'steam') {
+          this.hud.showToast('PRESSURIZED STEAM PURGE!');
+        }
       },
+      onBoomerangSweep: (prevPos, nextPos, damage, passId) => {
+        let hitSet = this.boomerangPassHits.get(passId);
+        if (!hitSet) {
+          while (this.boomerangPassHits.size >= 16) {
+            const firstKey = this.boomerangPassHits.keys().next().value;
+            if (firstKey === undefined) break;
+            this.boomerangPassHits.delete(firstKey);
+          }
+          hitSet = new Set<string>();
+          this.boomerangPassHits.set(passId, hitSet);
+        }
+        const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
+        this.enemies.damageAlongSegment(prevPos, nextPos, damage * superMult, 'boomerang', hitSet);
+      },
+      queryEnemyHit: (pos, radius) => Boolean(this.enemies.findNearestEnemyHit(pos, radius)),
       onComicPopup: (text, pos, color) => this.hud.spawnComicPopup(text, pos, this.camera, color),
     });
 
@@ -195,7 +267,24 @@ export class Game {
         );
         this.updateShipObjective();
       },
-      onBridgeDoorOpen: () => this.tryOpenBridgeDoor(),
+      onCouplingActivated: (side, total) => {
+        this.audio.playPickup(true);
+        this.hud.showToast(`${side.toUpperCase()} POWER COUPLING ONLINE (${total}/2)`);
+        if (total >= 2) {
+          this.ship.unlockNorthDoor();
+        }
+        this.updateShipObjective();
+      },
+      onNorthDoorOpen: () => {
+        this.audio.playDoorOpen();
+        this.hud.showToast('ORBITAL PROMENADE BLAST DOOR OPEN!');
+        this.hud.showSubtitle(
+          'CHEF',
+          'North Blast Door is open! Push up the Orbital Promenade to the Grand Galley Bridge!',
+          4.8
+        );
+        this.updateShipObjective();
+      },
       onEscapeShip: () => this.triggerVictory(),
       onSubtitle: (s, t, d) => this.hud.showSubtitle(s, t, d),
       onToast: (m) => this.hud.showToast(m),
@@ -239,6 +328,49 @@ export class Game {
         const died = this.player.takeDamage(amt);
         if (died) this.triggerGameOver();
       },
+      onPlayerIncomingAttack: (origin, damage, _isProjectile) => {
+        const shieldState = this.weapons.getShieldBlockState();
+        if (shieldState.blocking) {
+          const forward = this.camera.getWorldDirection(new THREE.Vector3());
+          const toAttack = origin.clone().sub(this.player.getEyePosition());
+          if (toAttack.lengthSq() > 1e-6) {
+            toAttack.normalize();
+            if (forward.dot(toAttack) >= 0.573) {
+              if (shieldState.parrying) {
+                if (!this.weapons.consumeShieldBlockCharge()) {
+                  this.audio.playWaffleBlock(true);
+                }
+                this.player.shield = Math.min(this.player.maxShield, this.player.shield + 25);
+                this.hud.spawnComicPopup(
+                  'PARRIED! 2.2x',
+                  this.player.getEyePosition().addScaledVector(forward, 1.4),
+                  this.camera,
+                  '#2cf4e6'
+                );
+                return {
+                  finalDamage: 0,
+                  parried: true,
+                  reflectDir: forward,
+                };
+              }
+              if (this.weapons.consumeShieldBlockCharge()) {
+                this.hud.spawnComicPopup(
+                  'BLOCKED!',
+                  this.player.getEyePosition().addScaledVector(forward, 1.4),
+                  this.camera,
+                  '#ffae2b'
+                );
+                return {
+                  finalDamage: damage * 0.15,
+                  parried: false,
+                };
+              }
+            }
+          }
+        }
+        return { finalDamage: damage, parried: false };
+      },
+      castWorldRay: (origin, dir, maxDist) => this.physics.castWorldRay(origin, dir, maxDist, this.player.collider),
       onEnemyKilled: (e) => {
         this.kills++;
         this.player.addSuperCharge(e.type === 'boss' ? 100 : e.type === 'brute' ? 24 : 15);
@@ -257,7 +389,7 @@ export class Game {
           return;
         }
         this.ship.spawnPagePickup(7, pos.clone().add(new THREE.Vector3(0, 1.3, 0)));
-        this.ship.unlockEscapePod();
+        this.ship.unlockEscape();
         this.audio.setMood('horror');
         this.hud.showToast('OVERLORD GORDON-X9 DEFEATED!');
         this.hud.showSubtitle(
@@ -266,8 +398,8 @@ export class Game {
           6.5
         );
         this.hud.setObjective(
-          'Grab Page #7 & board the Bakery Escape Shuttle [E]',
-          new THREE.Vector3(12.5, 2.2, -74.2),
+          'Grab Page #7 & board the Escape Shuttle in NE Hangar [E]',
+          new THREE.Vector3(18, 4.5, -239.2),
           'ESCAPE SHUTTLE'
         );
       },
@@ -301,7 +433,87 @@ export class Game {
     };
 
     this.installGrayboxDebugApi();
+    this.installCampaignDebugApi();
     window.addEventListener('resize', () => this.onResize());
+  }
+
+  private installCampaignDebugApi(): void {
+    window.__YYB_CAMPAIGN__ = {
+      getMode: () => this.mode,
+      getState: () => ({
+        mode: this.mode,
+        bakeryStage: this.bakery.stage,
+        position: [this.player.position.x, this.player.position.y, this.player.position.z],
+        velocity: [this.player.velocity.x, this.player.velocity.y, this.player.velocity.z],
+        yaw: this.player.yaw,
+        pitch: this.player.pitch,
+        isGrounded: this.player.isGrounded,
+        health: this.player.health,
+        shield: this.player.shield,
+        superCharge: this.player.superCharge,
+        collectedPages: Array.from(this.collectedPages).sort((a, b) => a - b),
+        unlockedWeapons: WEAPON_ORDER.filter((w) => this.weapons.unlocked.has(w)),
+        currentWeapon: this.weapons.currentId,
+        kills: this.kills,
+        cellBroken: this.ship.cellBroken,
+        westCouplingActive: this.ship.westCouplingActive,
+        eastCouplingActive: this.ship.eastCouplingActive,
+        northDoorOpen: this.ship.northDoorOpen,
+        bossTriggered: this.ship.bossTriggered,
+        escapeUnlocked: this.ship.escapeUnlocked,
+      }),
+      teleportPlayer: (pos: [number, number, number], yaw = 0) => {
+        this.player.teleport(new THREE.Vector3(pos[0], pos[1], pos[2]), yaw);
+        this.camera.position.set(pos[0], pos[1] + 1.62, pos[2]);
+        this.camera.rotation.order = 'YXZ';
+        this.camera.rotation.set(0, yaw, 0);
+      },
+      unlockAllWeapons: () => {
+        const keep = this.weapons.currentId ?? 'knife';
+        for (const w of WEAPON_ORDER) {
+          this.weapons.unlockWeapon(w, false);
+        }
+        this.weapons.equip(keep);
+      },
+      equipWeapon: (id: WeaponId) => {
+        if (!this.weapons.unlocked.has(id)) return false;
+        this.weapons.equip(id);
+        return this.weapons.currentId === id;
+      },
+      getUnlockedWeapons: () => WEAPON_ORDER.filter((w) => this.weapons.unlocked.has(w)),
+      getWeaponCount: () => this.weapons.unlocked.size,
+      triggerInteract: () => {
+        const closest = this.findClosestInteractable();
+        if (!closest) return false;
+        closest.onInteract();
+        return true;
+      },
+      openAllDoors: () => {
+        if (this.mode === 'graybox') {
+          this.graybox.openAllDoors();
+        } else {
+          this.ship.openAllDoors();
+        }
+      },
+      getEnemyCount: () => this.enemies.enemies.filter((e) => e.alive).length,
+      getBossState: () => {
+        const boss = this.enemies.enemies.find((e) => e.type === 'boss') ?? null;
+        return {
+          exists: Boolean(boss),
+          alive: Boolean(boss?.alive),
+          hp: boss ? boss.hp : 0,
+          maxHp: boss ? boss.maxHp : 0,
+          phase: boss ? boss.bossPhase : 0,
+          position: boss ? [boss.position.x, boss.position.y, boss.position.z] : null,
+        };
+      },
+      triggerVictoryCheck: () => ({
+        victory: this.mode === 'victory',
+        mode: this.mode,
+        pages: this.collectedPages.size,
+        kills: this.kills,
+      }),
+    };
   }
 
   private installGrayboxDebugApi(): void {
@@ -390,8 +602,11 @@ export class Game {
 
   private clearActiveWorlds(): void {
     this.physicsAccum = 0;
+    this.boomerangPassHits.clear();
     this.scene.remove(this.bakery.group);
+    this.bakery.dispose();
     this.scene.remove(this.ship.group);
+    this.ship.dispose();
     this.graybox?.dispose();
     this.weapons.clearEffects();
     this.weapons.clearAllUnlocked();
@@ -554,7 +769,7 @@ export class Game {
     this.clearActiveWorlds();
     this.weapons.clearAllUnlocked();
     this.ship.build(this.scene, this.physics);
-    this.enemies.populateAlienShip();
+    this.enemies.populateStrikeCampaign();
 
     this.scene.environment = this.shipEnvMap;
     this.scene.background = new THREE.Color(0x09081c);
@@ -566,41 +781,51 @@ export class Game {
     this.player.isInBakery = false;
     this.player.resetVitals();
 
-    let spawnPos = new THREE.Vector3(0, 0.2, 1.2);
+    let spawnPos = new THREE.Vector3(0, 0.2, 12.0);
     let spawnYaw = 0;
 
     if (startWing === 'messhall') {
       this.ship.openHoldingCell(true);
-      this.weapons.unlockWeapon('knife', true);
+      this.weapons.unlockWeapon('knife', false);
+      this.weapons.unlockWeapon('frosting', true);
+      this.weapons.unlockWeapon('mixer', false);
+      this.weapons.unlockWeapon('boomerang', false);
+      this.weapons.unlockWeapon('waffle', false);
       this.collectedPages.add(1);
-      spawnPos = new THREE.Vector3(-8, 0.2, -32);
+      this.collectedPages.add(2);
+      this.collectedPages.add(3);
+      spawnPos = new THREE.Vector3(-26, 0.2, -104);
       spawnYaw = Math.PI / 2;
       this.hud.showSubtitle('CHEF', 'Mess Hall ahead — I hear my Stand Mixer screaming at Speed 10!', 5);
     } else if (startWing === 'hydroponics') {
       this.ship.openHoldingCell(true);
       this.weapons.unlockWeapon('knife', false);
-      this.weapons.unlockWeapon('frosting', true);
-      this.collectedPages.add(1);
-      this.collectedPages.add(2);
-      spawnPos = new THREE.Vector3(9, 0.2, -32);
+      this.weapons.unlockWeapon('frosting', false);
+      this.weapons.unlockWeapon('mixer', false);
+      this.weapons.unlockWeapon('boomerang', false);
+      this.weapons.unlockWeapon('waffle', false);
+      this.weapons.unlockWeapon('cookie', false);
+      this.weapons.unlockWeapon('rollingpin', false);
+      this.weapons.unlockWeapon('torch', true);
+      for (const p of [1, 2, 3, 4, 5]) this.collectedPages.add(p);
+      spawnPos = new THREE.Vector3(26, 0.2, -104);
       spawnYaw = -Math.PI / 2;
     } else if (startWing === 'bridge') {
       this.ship.openHoldingCell(true);
-      this.ship.unlockBridgeDoor();
-      this.weapons.unlockWeapon('knife', false);
-      this.weapons.unlockWeapon('frosting', true);
-      this.weapons.unlockWeapon('torch', false);
-      this.weapons.unlockWeapon('shotgun', false);
+      this.ship.unlockNorthDoor(true);
+      for (const w of WEAPON_ORDER) {
+        this.weapons.unlockWeapon(w, w === 'frosting');
+      }
       for (const p of [1, 2, 3, 4, 5, 6]) this.collectedPages.add(p);
       this.player.superCharge = 100;
-      spawnPos = new THREE.Vector3(0, 0.2, -46);
+      spawnPos = new THREE.Vector3(0, 3.2, -186);
       spawnYaw = 0;
       this.hud.showSubtitle('CHEF', 'The Grand Galley Bridge... time to settle the score with Overlord Gordon-X9!', 5);
     } else {
-      // Detention Holding Cell start!
+      // Detention Holding Cell #4 start!
       this.hud.showSubtitle(
         'CHEF',
-        'Ugh... my head. Am I in an alien holding cell?! Wait — that power panel by the glass is sparking!',
+        'Ugh... my head. Am I in Holding Cell #4?! Wait — that power panel by the barrier is sparking (or check that West vent)!',
         6.0
       );
     }
@@ -612,6 +837,7 @@ export class Game {
     this.mode = 'ship';
     this.previousActiveMode = 'ship';
     this.hud.setGrayboxMode(false);
+    this.hud.setZone('M.V. EPICUREAN • Z1: DETENTION BLOCK');
     this.hud.setCollectedPages(this.collectedPages);
     this.audio.setMood('horror');
     this.updateShipObjective();
@@ -622,20 +848,48 @@ export class Game {
     this.audio.playPickup(false);
     const messages: Record<WeaponId, { toast: string; sub: string }> = {
       knife: {
-        toast: 'RECLAIMED: CHEF KNIFE SWORD! [1]',
+        toast: "RECLAIMED: CHEF'S KNIFE! [1]",
         sub: 'My Japanese chef knife — welded to an alien plasma capacitor! Right-click to dash-slash!',
       },
       frosting: {
-        toast: 'RETROFITTED: FROSTING CANNON MK-IV! [2]',
+        toast: 'RETROFITTED: FROSTING PIPING BAG! [2]',
         sub: 'Pressurized cryo-buttercream! Coats & slows aliens — combo with the Torch for BRÛLÉED SHATTER!',
       },
       torch: {
-        toast: 'RETROFITTED: CRÈME BRÛLÉE TORCH! [3]',
+        toast: 'RETROFITTED: KITCHEN BLOWTORCH! [3]',
         sub: 'Superheated caramelizer! Ignite frosted aliens to shatter them like crème brûlée!',
       },
       shotgun: {
-        toast: 'RETROFITTED: FLOUR-BLAST SIFTER 12! [4]',
-        sub: 'Twin-barrel flour scattergun! Breads aliens at point-blank range!',
+        toast: 'RETROFITTED: FLOUR SIFTER SCATTERGUN! [4]',
+        sub: '8-pellet flour scattergun! Breads aliens at point-blank range!',
+      },
+      waffle: {
+        toast: 'RETROFITTED: WAFFLE IRON SHIELD! [5]',
+        sub: 'Cast-iron deflector! Hold Right-Click to block (85% DR) or time it to PARRY & REFLECT 2.2×!',
+      },
+      steam: {
+        toast: 'RETROFITTED: ESPRESSO STEAM WAND! [6]',
+        sub: 'Pressurized cryo-steam beam! Right-click for a concussive Steam Purge blast!',
+      },
+      boomerang: {
+        toast: 'RETROFITTED: PIE SERVER BOOMERANG! [7]',
+        sub: 'Gyro-balanced piercing slicer! Curves back to your palm — press [R] anytime for instant recall!',
+      },
+      mixer: {
+        toast: 'RETROFITTED: RETRO HAND MIXER! [8]',
+        sub: 'Twin-beater plasma SMG! Shreds alien armor at 750 RPM!',
+      },
+      cookie: {
+        toast: 'RETROFITTED: COOKIE PRESS RAILGUN! [9]',
+        sub: 'High-velocity dough-disc railgun! Pierces up to 2 targets with 2.2× headshot crits!',
+      },
+      siphon: {
+        toast: 'RETROFITTED: WHIPPED CREAM SIPHON! [0]',
+        sub: 'Cryo-foam grenade launcher! Coats clusters in 4.2m freezing cream!',
+      },
+      rollingpin: {
+        toast: 'RETROFITTED: HEAVY ROLLING PIN! [-]',
+        sub: 'Gravity-collared kinetic maul! Right-click for a 5.5m Gravity Slam shockwave!',
       },
     };
     this.hud.showToast(messages[id].toast);
@@ -655,46 +909,28 @@ export class Game {
     this.updateShipObjective();
   }
 
-  private tryOpenBridgeDoor(): void {
-    if (this.collectedPages.size < 4) {
-      this.audio.playAlienBark(0.8);
-      this.hud.showToast(`BRIDGE LOCKED — NEED ${4 - this.collectedPages.size} MORE RECIPE PAGES!`);
-      this.hud.showSubtitle(
-        'SHIP COMPUTER',
-        `Executive Galley sealed! Recover at least 4 stolen Recipe Pages from Mess Hall & Hydroponics (${this.collectedPages.size}/4).`,
-        5.0
-      );
-      return;
-    }
-    this.ship.unlockBridgeDoor();
-    this.audio.playDoorOpen();
-    this.hud.showToast('GRAND GALLEY BRIDGE UNLOCKED!');
-    this.hud.showSubtitle('CHEF', 'Time to have a word with whoever runs this flying kitchen.', 4.5);
-    this.updateShipObjective();
-  }
-
   private updateShipObjective(): void {
     if (this.mode !== 'ship') return;
-    if (!this.ship.cellBroken) {
+    if (!this.ship.cellBroken && this.player.position.z > 6.2) {
       this.hud.setObjective(
-        'Break out of the Holding Cell: Overload the sparking panel [E]',
-        new THREE.Vector3(2.2, 1.5, -2.1),
+        'Break out of Cell #4 [E] or flank through the West Vent!',
+        new THREE.Vector3(2.4, 1.4, 6.6),
         'CELL LOCK'
       );
       return;
     }
     if (!this.weapons.unlocked.has('knife')) {
       this.hud.setObjective(
-        'Reclaim your Chef Knife Sword from the evidence cart',
-        new THREE.Vector3(-2.2, 1.4, -5.8),
+        'Reclaim your Chef Knife from the Detention Evidence Cart',
+        new THREE.Vector3(-3.5, 1.35, 1.5),
         'CHEF KNIFE'
       );
       return;
     }
     if (this.ship.escapeUnlocked) {
       this.hud.setObjective(
-        'Board the Bakery Drop-Shuttle & escape to Earth! [E]',
-        new THREE.Vector3(12.5, 2.2, -74.2),
+        'Grab Page #7 & board the Escape Shuttle in NE Hangar [E]',
+        new THREE.Vector3(18, 4.5, -239.2),
         'ESCAPE SHUTTLE'
       );
       return;
@@ -703,34 +939,35 @@ export class Game {
       this.hud.setObjective('Defeat Grand Overlord Gordon-X9 on the Grand Galley Bridge!');
       return;
     }
-    if (this.collectedPages.size < 4) {
-      // Guide to nearest uncollected page
-      const nextPage = this.ship.pickups.find((p) => p.kind === 'page' && !p.collected && (p.pageId ?? 99) <= 6);
-      if (nextPage) {
-        this.hud.setObjective(
-          `Explore Mess Hall (West) & Hydroponics (East) for Recipe Pages (${this.collectedPages.size}/4 to unlock Bridge)`,
-          nextPage.position,
-          `RECIPE PAGE #${nextPage.pageId}`
-        );
-        return;
-      }
-    }
-    if (!this.ship.bridgeDoorOpen) {
+    const powered = (this.ship.westCouplingActive ? 1 : 0) + (this.ship.eastCouplingActive ? 1 : 0);
+    if (!this.ship.northDoorOpen && powered < 2) {
+      const targetPos = !this.ship.westCouplingActive
+        ? new THREE.Vector3(-78, 2.2, -121)
+        : new THREE.Vector3(78, 8.2, -114);
+      const targetLbl = !this.ship.westCouplingActive ? 'WEST COUPLING' : 'EAST COUPLING';
       this.hud.setObjective(
-        'Return to Central Atrium & unlock the Grand Galley Bridge [E]',
-        new THREE.Vector3(3.4, 1.6, -42.6),
-        'BRIDGE CONSOLE'
+        `Strike Push: Fight through Cargo Trench & Atrium — Power West & East Couplings (${powered}/2)`,
+        targetPos,
+        targetLbl
+      );
+      return;
+    }
+    if (!this.ship.northDoorOpen) {
+      this.hud.setObjective(
+        'Return via shortcut & open North Blast Door to Orbital Promenade [E]',
+        new THREE.Vector3(7.5, 1.5, -124.2),
+        'PROMENADE DOOR'
       );
     } else {
       this.hud.setObjective(
-        'Advance onto the Grand Galley Bridge & confront Gordon-X9!',
-        new THREE.Vector3(0, 2.0, -56),
+        'Push up the Orbital Promenade Gauntlet & storm the Grand Galley Bridge!',
+        new THREE.Vector3(0, 4.5, -210),
         'GRAND BRIDGE'
       );
     }
   }
 
-  private handleWeaponFire(spec: WeaponSpec, origin: THREE.Vector3, dir: THREE.Vector3, isHeavyMelee: boolean): void {
+  private handleWeaponFire(spec: WeaponSpec, origin: THREE.Vector3, dir: THREE.Vector3, isHeavyAlt: boolean): void {
     // 1. Check Bakery interactive targets (Cake Frosting & Crème Brûlée Torching!)
     if (this.mode === 'bakery') {
       this.raycaster.set(origin, dir);
@@ -759,8 +996,9 @@ export class Game {
 
     // 2. Raycast World Geometry via Rapier
     const worldHit = this.physics.castWorldRay(origin, dir, spec.range, this.player.collider);
-    let maxHitDist = worldHit ? worldHit.distance : spec.range;
+    const maxHitDist = worldHit ? worldHit.distance : spec.range;
     let endPoint = worldHit ? worldHit.point : origin.clone().addScaledVector(dir, spec.range);
+    const isMeleeSwing = Boolean(spec.isMelee || spec.id === 'waffle');
 
     // 3. Raycast Alien Enemy Hitboxes (Head / Body / Shield!)
     let hitEnemy = false;
@@ -769,56 +1007,91 @@ export class Game {
       this.raycaster.far = maxHitDist;
       const targets = this.enemies.getRaycastTargets();
       const hits = this.raycaster.intersectObjects(targets, false);
+      const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
 
-      if (hits.length > 0) {
+      if (spec.id === 'cookie' && hits.length > 0) {
+        const pierced = new Set<string>();
+        for (const h of hits) {
+          const { enemyId, part } = h.object.userData as { enemyId: string; part: 'head' | 'body' | 'shield' };
+          if (pierced.has(enemyId)) continue;
+          pierced.add(enemyId);
+          const critAdjust = part === 'head' ? 2.2 / 1.95 : 1.0;
+          const dmg = spec.damage * superMult * critAdjust;
+          this.enemies.damageEnemy(enemyId, part, dmg, 'cookie', h.point);
+          endPoint = h.point;
+          hitEnemy = true;
+          if (pierced.size >= 2) break;
+        }
+      } else if (hits.length > 0) {
         const h = hits[0];
         const { enemyId, part } = h.object.userData as { enemyId: string; part: 'head' | 'body' | 'shield' };
-        const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
-        const dmg = spec.damage * (isHeavyMelee ? 1.75 : 1.0) * superMult;
+        const dmg = spec.damage * (isHeavyAlt ? 1.75 : 1.0) * superMult;
         this.enemies.damageEnemy(enemyId, part, dmg, spec.id, h.point);
         endPoint = h.point;
         hitEnemy = true;
-      } else if (spec.isMelee) {
-        // Forgiving melee arc check for Chef Knife Sword so slashes feel ultra-responsive!
+      } else if (isMeleeSwing) {
+        // Forgiving melee arc check for Chef's Knife, Waffle Shield Bash & Heavy Rolling Pin!
         for (const e of this.enemies.enemies) {
           if (!e.alive) continue;
-          const toE = e.position.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(origin);
+          const targetCenter = e.position.clone().add(new THREE.Vector3(0, e.type === 'boss' ? 1.8 : 1.1, 0));
+          const toE = targetCenter.clone().sub(origin);
           const dist = toE.length();
-          if (dist < spec.range + (isHeavyMelee ? 1.0 : 0.35) && toE.normalize().dot(dir) > 0.68) {
-            const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
-            this.enemies.damageEnemy(
-              e.id,
-              'body',
-              spec.damage * (isHeavyMelee ? 1.75 : 1.0) * superMult,
-              'knife',
-              e.position.clone().add(new THREE.Vector3(0, 1.2, 0))
-            );
-            hitEnemy = true;
-            break;
+          const reach = spec.range + (isHeavyAlt ? 1.0 : 0.45) + (e.type === 'boss' ? 0.9 : 0);
+          if (dist < reach) {
+            const toEDir = toE.clone().divideScalar(Math.max(1e-5, dist));
+            if (toEDir.dot(dir) > 0.65) {
+              if (dist > 0.25) {
+                const meleeWallHit = this.physics.castWorldRay(origin, toEDir, dist - 0.15, this.player.collider);
+                if (meleeWallHit) continue;
+              }
+              this.enemies.damageEnemy(
+                e.id,
+                'body',
+                spec.damage * (isHeavyAlt ? 1.75 : 1.0) * superMult,
+                spec.id,
+                targetCenter
+              );
+              hitEnemy = true;
+              break;
+            }
           }
         }
       }
     }
 
-    // 4. Spawn Tracer & Persistent Kitchen Impact Decal on Walls!
-    if (!spec.isMelee) {
+    // 4. Spawn Tracer & Distinct Persistent Kitchen Impact Decal on Walls for all 11 Weapons!
+    if (!isMeleeSwing) {
       const muzzlePos = origin
         .clone()
         .addScaledVector(dir, 0.55)
         .add(new THREE.Vector3(0, -0.1, 0));
-      this.weapons.spawnTracer(muzzlePos, endPoint, spec.color, spec.id === 'torch' ? 0.045 : 0.025);
+      const tracerRadius =
+        spec.id === 'torch'
+          ? 0.045
+          : spec.id === 'cookie'
+            ? 0.04
+            : spec.id === 'steam'
+              ? 0.036
+              : 0.025;
+      this.weapons.spawnTracer(muzzlePos, endPoint, spec.color, tracerRadius);
+    }
 
-      if (!hitEnemy && worldHit) {
-        const decalColor =
-          spec.id === 'frosting'
-            ? Math.random() < 0.5
-              ? 0xff5da2
-              : 0x57f2e5
-            : spec.id === 'torch'
-              ? 0x3b1808
-              : 0xfff6e5;
-        this.weapons.spawnImpactDecal(worldHit.point, worldHit.normal, decalColor, spec.id === 'shotgun' ? 0.24 : 0.35);
-      }
+    if (!hitEnemy && worldHit) {
+      const decalMap: Record<WeaponId, { color: number; size: number }> = {
+        knife: { color: 0x2cf4e6, size: 0.22 },
+        frosting: { color: Math.random() < 0.5 ? 0xff5da2 : 0x57f2e5, size: 0.35 },
+        torch: { color: 0x3b1808, size: 0.36 },
+        shotgun: { color: 0xfff3d6, size: 0.24 },
+        waffle: { color: 0xffae2b, size: 0.3 },
+        steam: { color: 0xa8f9ff, size: 0.32 },
+        boomerang: { color: 0x7b4dff, size: 0.26 },
+        mixer: { color: 0x3ef3ff, size: 0.25 },
+        cookie: { color: 0xff5da2, size: 0.3 },
+        siphon: { color: 0x6cf7e8, size: 0.42 },
+        rollingpin: { color: 0xa86bff, size: 0.36 },
+      };
+      const decal = decalMap[spec.id];
+      this.weapons.spawnImpactDecal(worldHit.point, worldHit.normal, decal.color, decal.size);
     }
   }
 
@@ -918,25 +1191,34 @@ export class Game {
 
   private updateShipZoneAndTriggers(): void {
     const p = this.player.position;
-    let zone = 'M.V. EPICUREAN • DETENTION DECK';
-    if (p.z < -44) {
-      zone = 'WING 4 • THE GRAND GALLEY BRIDGE';
-      if (!this.ship.bossTriggered && p.z < -47) {
+    let zone = 'M.V. EPICUREAN • Z1: DETENTION BLOCK';
+    if (p.z < -184) {
+      zone = 'Z6 • THE GRAND GALLEY BRIDGE';
+      this.lastCheckpoint.set(0, 3.2, -186);
+      if (!this.ship.bossTriggered && p.z < -188) {
         this.ship.bossTriggered = true;
-        this.lastCheckpoint.set(0, 0.2, -46.5);
-        this.enemies.spawnBoss();
+        this.lastCheckpoint.set(0, 3.2, -186);
+        this.enemies.spawnBoss(new THREE.Vector3(0, 4.0, -230));
         this.audio.setMood('boss');
         this.updateShipObjective();
       }
-    } else if (p.x < -11) {
-      zone = 'WING 2 • ALIEN MESS HALL & TEST KITCHEN';
-      this.lastCheckpoint.set(-14, 0.2, -32);
-    } else if (p.x > 11) {
-      zone = 'WING 3 • HYDROPONICS & CRYO STORAGE';
-      this.lastCheckpoint.set(14, 0.2, -32);
-    } else if (p.z < -20) {
-      zone = 'CENTRAL ATRIUM • DECK 4 HUB';
-      this.lastCheckpoint.set(0, 0.2, -23);
+    } else if (p.z < -126) {
+      zone = 'Z5 • ORBITAL VIEWING PROMENADE';
+      this.lastCheckpoint.set(0, 0.2, -130);
+    } else if (p.x < -22) {
+      zone = p.x < -68 ? 'Z4A • SUB-ZERO WALK-IN FREEZER' : 'Z4A • MESS HALL & TEST KITCHEN';
+      this.lastCheckpoint.set(-26, 0.2, -104);
+    } else if (p.x > 22) {
+      zone = p.x > 68 ? 'Z4B • UPPER IRRIGATION CONTROL' : 'Z4B • HYDROPONICS BIO-DOME';
+      this.lastCheckpoint.set(26, 0.2, -104);
+    } else if (p.z < -82) {
+      zone = 'Z3 • 3-TIER CULINARY ATRIUM HUB';
+      this.lastCheckpoint.set(0, 0.2, -88);
+    } else if (p.z < -26) {
+      zone = 'Z2 • CRYO-CARGO CONVEYOR TRENCH';
+      this.lastCheckpoint.set(0, 0.2, -30);
+    } else {
+      this.lastCheckpoint.set(0, 0.2, 12.0);
     }
     this.hud.setZone(zone);
   }
@@ -1126,7 +1408,7 @@ export class Game {
           }
         }
       } else if (this.mode === 'bakery') {
-        const fx = this.bakery.update(dt);
+        const fx = this.bakery.update(dt, this.player.position, this.player.yaw);
         if (this.mode === 'bakery') {
           if (fx.liftFactor > 0) {
             this.camera.position.y += fx.liftFactor * 2.1;

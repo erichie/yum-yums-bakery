@@ -85,6 +85,13 @@ export interface WeaponRigParts {
   needle?: THREE.Object3D;
   flame?: THREE.Group;
   shellPips?: THREE.Mesh[];
+  clamshellPivot?: THREE.Group;
+  lowerHandle?: THREE.Object3D;
+  valveKnob?: THREE.Object3D;
+  wandBallJoint?: THREE.Group;
+  bladeFlex?: THREE.Group;
+  gyroRing?: THREE.Object3D;
+  deflectorArcs?: THREE.Mesh[];
   defaultPoses?: { right: HandPose; left: HandPose };
 }
 
@@ -103,7 +110,7 @@ export interface WeaponRig {
  * Keeps low-to-moderate metalness and capped envMapIntensity (<= 0.34, or <= 0.38 for
  * polished steel/brass) so alien ship neon reflections never tint skin, cloth, or wood.
  */
-function earthMat(opts: {
+export function earthMat(opts: {
   color: THREE.ColorRepresentation;
   roughness?: number;
   metalness?: number;
@@ -152,7 +159,7 @@ function earthMat(opts: {
  * so thin or elongated meshes (palm, knife blade, knife handle, bag) expand
  * uniformly in meters without tip spikes or Z-fighting.
  */
-function addBalancedInkOutline(
+export function addBalancedInkOutline(
   mesh: THREE.Mesh,
   padMeters = 0.002,
   color: THREE.ColorRepresentation = 0x090714
@@ -178,7 +185,7 @@ function addBalancedInkOutline(
 /**
  * Centers any LatheGeometry along its Y axis around (0, 0, 0) before positioning/outlining.
  */
-function makeCenteredLathe(
+export function makeCenteredLathe(
   points: [number, number][],
   radialSegments = 16
 ): { geo: THREE.LatheGeometry; height: number } {
@@ -371,10 +378,10 @@ function getButaneTex() {
 function getFlourSackTex() {
   return (texFlourSack ??= makeFlourSackTexture());
 }
-function getPakkawoodTex() {
+export function getPakkawoodTex() {
   return (texPakkawood ??= makePakkawoodTexture());
 }
-function getDamascusTex() {
+export function getDamascusTex() {
   return (texDamascus ??= makeDamascusBladeTexture());
 }
 
@@ -792,7 +799,7 @@ export function applyHandPose(handRig: ChefHandRig, pose: HandPose, blend = 1): 
 // Helper for Building Ergonomic Gripped Finger Sets
 // ============================================================================
 
-function makeFingers(
+export function makeFingers(
   index: [number, number, number, number],
   middle: [number, number, number, number],
   ring: [number, number, number, number],
@@ -1328,7 +1335,28 @@ export const WeaponModels = {
     baseFoot.position.y = -0.106;
     addBalancedInkOutline(baseFoot, 0.0016);
 
-    magazine.add(bottle, bottleShoulder, baseFoot);
+    // === SUBTLE ALIEN TECH (< 8%): Tiny violet power-cell vial taped to butane canister ===
+    const violetCell = new THREE.Group();
+    violetCell.position.set(0.052, -0.02, 0.015);
+    violetCell.rotation.z = -0.08;
+    const cellGlass = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.01, 0.01, 0.062, 10),
+      new THREE.MeshBasicMaterial({ color: 0xa86bff })
+    );
+    const cellCapTop = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.009, 10), brightSilver);
+    cellCapTop.position.y = 0.031;
+    const cellCapBot = cellCapTop.clone();
+    cellCapBot.position.y = -0.031;
+    // Crisscross black electrical tape straps holding vial to canister
+    const tape1 = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.012, 0.024), matteBlack);
+    tape1.position.set(-0.006, 0.014, 0);
+    tape1.rotation.z = 0.25;
+    const tape2 = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.012, 0.024), matteBlack);
+    tape2.position.set(-0.006, -0.014, 0);
+    tape2.rotation.z = -0.25;
+    violetCell.add(cellGlass, cellCapTop, cellCapBot, tape1, tape2);
+
+    magazine.add(bottle, bottleShoulder, baseFoot, violetCell);
     g.add(magazine);
 
     // 2. Contoured Matte-Black Cast-Alloy Torch Head Shroud + Upper Grip Collar (mounted to main group!)

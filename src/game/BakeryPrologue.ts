@@ -4,6 +4,7 @@ import { createStylizedMaterial, addInkOutline, ProceduralTextures } from '../en
 import { ProceduralPBR } from '../engine/ProceduralPBR';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { ModelFactory } from './ModelFactory';
+import { createStandMixer, createBrickHearthOven, createRecipePedestal } from './HeroProps';
 
 export interface Interactable {
   id: string;
@@ -43,6 +44,8 @@ export class BakeryPrologue {
 
   private ovenLight!: THREE.PointLight;
   private warmLights: THREE.PointLight[] = [];
+  private lights: THREE.Light[] = [];
+  private bakeryMirror: Reflector | null = null;
   private tractorBeams: THREE.Mesh[] = [];
   private floatingProps: THREE.Object3D[] = [];
   private alienSilhouettes: THREE.Group[] = [];
@@ -50,8 +53,22 @@ export class BakeryPrologue {
   private cookieTrayOnCounter!: THREE.Group;
   private cookieTrayInOven!: THREE.Group;
   private animatedShaderMats: THREE.ShaderMaterial[] = [];
+
+  // Articulated Hero Props
+  private standMixerProp: ReturnType<typeof createStandMixer> | null = null;
+  private brickOvenProp: ReturnType<typeof createBrickHearthOven> | null = null;
+  private recipePedestalProp: ReturnType<typeof createRecipePedestal> | null = null;
+  private ovenDoorTargetAngle = 1.32;
+
+  // Third-Person Human Chef Avatar (shadows + mirror reflection)
+  private chefAvatar: ReturnType<typeof ModelFactory.createChefBodyModel> | null = null;
+  private prevPlayerPos = new THREE.Vector3();
+  private hasPrevPlayerPos = false;
+  private chefStridePhase = 0;
+
   private abductionTimer = 0;
   private abductionTriggered = false;
+  private animTime = 0;
 
   private callbacks: BakeryStageCallbacks;
 
@@ -59,20 +76,71 @@ export class BakeryPrologue {
     this.callbacks = callbacks;
   }
 
-  public build(scene: THREE.Scene, physics: PhysicsWorld): void {
+  public dispose(): void {
+    if (this.bakeryMirror) {
+      this.bakeryMirror.dispose();
+      this.bakeryMirror = null;
+    }
+
+    for (const l of this.lights) {
+      const dir = l as THREE.DirectionalLight;
+      if (dir.shadow?.map) {
+        dir.shadow.map.dispose();
+        dir.shadow.map = null;
+      }
+      l.dispose();
+    }
+    this.lights = [];
+
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+    this.group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+        disposedGeos.add(mesh.geometry);
+        mesh.geometry.dispose();
+      }
+      if (mesh.material) {
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          if (m && !disposedMats.has(m)) {
+            disposedMats.add(m);
+            m.dispose();
+          }
+        }
+      }
+    });
+
+    if (this.group.parent) {
+      this.group.parent.remove(this.group);
+    }
     this.group.clear();
+
     this.interactables = [];
     this.warmLights = [];
     this.tractorBeams = [];
     this.floatingProps = [];
     this.alienSilhouettes = [];
     this.bruleeMeshes = [];
-    this.bruleeTorched = [false, false, false];
     this.animatedShaderMats = [];
+    this.standMixerProp = null;
+    this.brickOvenProp = null;
+    this.recipePedestalProp = null;
+    this.chefAvatar = null;
+    this.hasPrevPlayerPos = false;
+  }
+
+  public build(scene: THREE.Scene, physics: PhysicsWorld): void {
+    this.dispose();
+
+    this.bruleeTorched = [false, false, false];
     this.cakeDollops = 0;
     this.stage = 'cookies_mix';
     this.abductionTimer = 0;
     this.abductionTriggered = false;
+    this.ovenDoorTargetAngle = 1.32;
+    this.animTime = 0;
+    this.chefStridePhase = 0;
 
     const addBox = (
       x: number,
@@ -95,7 +163,7 @@ export class BakeryPrologue {
       return m;
     };
 
-    // Room Shell (16m wide x 14m deep x 4.6m tall) — Full Procedural Noise + Normal Map + Roughness Map + Crevice AO!
+    // Room Shell (16m wide x 14m deep x 4.6m tall) — Procedural PBR + Normal + Roughness + Crevice AO
     const tilePbr = ProceduralPBR.bakeryTile(7, 6);
     const floorMat = createStylizedMaterial({
       map: tilePbr.map,
@@ -191,7 +259,8 @@ export class BakeryPrologue {
       this.animatedShaderMats.push(shaft.userData.animatedShaderMat);
     }
 
-    // Subtle Real-Time Planar Reflection on Polished Marble Bakery Showroom Floor Strip!
+    // Real-Time Planar Reflection on Polished Marble Bakery Showroom Floor Strip
+    // Wrap onBeforeRender so the Chef's headGroup is visible in mirror reflections without blocking FP camera!
     const bakeryMirror = new Reflector(new THREE.PlaneGeometry(7.2, 3.2), {
       clipBias: 0.003,
       textureWidth: 256,
@@ -200,6 +269,21 @@ export class BakeryPrologue {
     });
     bakeryMirror.rotation.x = -Math.PI / 2;
     bakeryMirror.position.set(0, 0.006, 2.6);
+    const origMirrorBeforeRender = bakeryMirror.onBeforeRender;
+    bakeryMirror.onBeforeRender = (renderer, scn, cam, geometry, material, group) => {
+      if (this.chefAvatar) {
+        this.chefAvatar.headGroup.visible = true;
+      }
+      try {
+        origMirrorBeforeRender.call(bakeryMirror, renderer, scn, cam, geometry, material, group);
+      } finally {
+        if (this.chefAvatar) {
+          this.chefAvatar.headGroup.visible = false;
+        }
+      }
+    };
+    this.bakeryMirror = bakeryMirror;
+
     const mirrorTint = new THREE.Mesh(
       new THREE.PlaneGeometry(7.2, 3.2),
       new THREE.MeshStandardMaterial({
@@ -214,6 +298,7 @@ export class BakeryPrologue {
     mirrorTint.position.set(0, 0.011, 2.6);
     mirrorTint.receiveShadow = true;
     this.group.add(bakeryMirror, mirrorTint);
+
     const flourDust = ModelFactory.createAmbientParticles(
       140,
       new THREE.Vector3(-7, 0.5, -6),
@@ -246,18 +331,26 @@ export class BakeryPrologue {
     chalk.rotation.y = Math.PI / 2;
     this.group.add(chalk);
 
-    // Brick Hearth Oven on Back Wall (x = 0, z = -6.0)
-    addBox(0, 1.3, -6.0, 3.2, 2.6, 1.7, brickMat, true, true);
-    const ovenMouth = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 0.9, 0.25),
-      new THREE.MeshBasicMaterial({ color: 0xff6e1a })
-    );
-    ovenMouth.position.set(0, 1.25, -5.12);
-    this.group.add(ovenMouth);
+    // =========================================================================
+    // HERO PROP #1: ARTICULATED BRICK HEARTH OVEN (0, 0, -6.0)
+    // =========================================================================
+    this.brickOvenProp = createBrickHearthOven();
+    this.brickOvenProp.group.position.set(0, 0, -6.0);
+    this.brickOvenProp.group.traverse((child) => {
+      const m = child as THREE.Mesh;
+      if (m.isMesh && m.material !== this.brickOvenProp!.emberLightMat) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+      }
+    });
+    this.group.add(this.brickOvenProp.group);
+    physics.addStaticBox(0, 1.3, -6.0, 3.2, 2.6, 1.7);
+    physics.addStaticBox(0, 3.3, -5.42, 0.7, 1.6, 0.7);
 
     this.ovenLight = new THREE.PointLight(0xff7d29, 6.2, 13, 1.55);
     this.ovenLight.position.set(0, 1.45, -4.5);
     this.group.add(this.ovenLight);
+    this.lights.push(this.ovenLight);
 
     // Station 1: Galaxy Cookie Dough Prep (Left side of center island: x = -2.1, z = -0.5)
     this.cookieTrayOnCounter = this.createCookieTray(false);
@@ -266,7 +359,7 @@ export class BakeryPrologue {
     this.floatingProps.push(this.cookieTrayOnCounter);
 
     this.cookieTrayInOven = this.createCookieTray(true);
-    this.cookieTrayInOven.position.set(0, 1.0, -5.4);
+    this.cookieTrayInOven.position.set(0, 1.25, -5.2);
     this.cookieTrayInOven.visible = false;
     this.group.add(this.cookieTrayInOven);
 
@@ -296,20 +389,35 @@ export class BakeryPrologue {
       this.floatingProps.push(ram);
     }
 
-    // Iconic Props that Aliens Will Steal! (Sculpted Red Stand Mixer + Glowing Recipe Book)
-    const mixer = ModelFactory.createDetailedStandMixer(false);
-    mixer.position.set(-5.8, 1.06, -5.6);
+    // =========================================================================
+    // HERO PROP #2: CHERRY-RED STAND MIXER (-5.8, 1.06, -5.6)
+    // =========================================================================
     addBox(-5.8, 0.5, -5.6, 2.2, 1.0, 1.2, woodMat, true);
-    this.group.add(mixer);
-    this.floatingProps.push(mixer);
+    this.standMixerProp = createStandMixer(false);
+    this.standMixerProp.group.position.set(-5.8, 1.06, -5.6);
+    this.standMixerProp.group.rotation.y = 0.35;
+    this.group.add(this.standMixerProp.group);
+    this.floatingProps.push(this.standMixerProp.group);
 
-    const recipeBook = this.createRecipeBookProp();
-    recipeBook.position.set(4.5, 1.15, -5.6);
+    // =========================================================================
+    // HERO PROP #3: RECIPE BOOK & PEDESTAL (4.5, 1.0, -5.6)
+    // =========================================================================
     addBox(4.5, 0.5, -5.6, 2.0, 1.0, 1.2, woodMat, true);
-    this.group.add(recipeBook);
-    this.floatingProps.push(recipeBook);
+    this.recipePedestalProp = createRecipePedestal(0, 0x2cf4e6);
+    this.recipePedestalProp.group.position.set(4.5, 1.0, -5.6);
+    this.recipePedestalProp.group.rotation.y = -0.3;
+    this.group.add(this.recipePedestalProp.group);
+    this.floatingProps.push(this.recipePedestalProp.group);
 
-    // Cozy Hanging Pendant Lamps (grounded natural café light pools — zero highlight blowout)
+    // =========================================================================
+    // THIRD-PERSON HUMAN CHEF AVATAR (Shadows + Mirror Reflection)
+    // =========================================================================
+    this.chefAvatar = ModelFactory.createChefBodyModel();
+    this.chefAvatar.headGroup.visible = false;
+    this.chefAvatar.group.visible = false;
+    this.group.add(this.chefAvatar.group);
+
+    // Cozy Hanging Pendant Lamps (grounded natural café light pools)
     const bulbPositions = [
       [-3.5, 3.8, -1.2],
       [3.5, 3.8, -1.2],
@@ -326,11 +434,14 @@ export class BakeryPrologue {
       pt.position.set(lx, ly - 0.38, lz);
       this.group.add(pt);
       this.warmLights.push(pt);
+      this.lights.push(pt);
     }
 
     // Grounded Warm Café Hemisphere + Soft Shadow-Casting Key Directional Sunlight (PCFSoftShadowMap 2048x2048!)
     const hemi = new THREE.HemisphereLight(0xf2d9b6, 0x45271e, 0.52);
     this.group.add(hemi);
+    this.lights.push(hemi);
+
     const sun = new THREE.DirectionalLight(0xffcfa0, 1.05);
     sun.position.set(4.5, 8.5, 6.5);
     sun.castShadow = true;
@@ -345,6 +456,7 @@ export class BakeryPrologue {
     sun.shadow.normalBias = 0.03;
     sun.shadow.radius = 3.5;
     this.group.add(sun);
+    this.lights.push(sun);
 
     // Hidden Abduction Saucer & Tractor Beams (activated after Batch 3!)
     this.buildAbductionAssets();
@@ -455,39 +567,6 @@ export class BakeryPrologue {
     return g;
   }
 
-  private createStandMixer(): THREE.Group {
-    const g = new THREE.Group();
-    const redMat = createStylizedMaterial({ color: 0xe63946, roughness: 0.28, metalness: 0.3, rimColor: 0x2cf4e6 });
-    const steelMat = createStylizedMaterial({ color: 0xd9e4ee, metalness: 0.8, roughness: 0.2 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.32), redMat);
-    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.22), redMat);
-    neck.position.set(-0.15, 0.24, 0);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.22), redMat);
-    head.position.set(0.02, 0.42, 0);
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.22, 16), steelMat);
-    bowl.position.set(0.08, 0.16, 0);
-    addInkOutline(head, 1.04);
-    addInkOutline(bowl, 1.04);
-    g.add(base, neck, head, bowl);
-    return g;
-  }
-
-  private createRecipeBookProp(): THREE.Group {
-    const g = new THREE.Group();
-    const cover = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.08, 0.6),
-      createStylizedMaterial({
-        color: 0x6b2737,
-        emissive: 0xffae2b,
-        emissiveIntensity: 0.35,
-        rimColor: 0xffe478,
-      })
-    );
-    addInkOutline(cover, 1.05);
-    g.add(cover);
-    return g;
-  }
-
   private buildAbductionAssets(): void {
     // Giant alien tractor beam shafts crashing down through the skylight
     const beamMat = new THREE.MeshBasicMaterial({
@@ -540,6 +619,7 @@ export class BakeryPrologue {
 
   private handleCookieMix(): void {
     this.stage = 'cookies_oven';
+    this.ovenDoorTargetAngle = 1.62;
     this.setInteractable('bake_cookies_prep', false);
     this.setInteractable('bake_cookies_oven', true);
     this.cookieTrayOnCounter.visible = false;
@@ -554,6 +634,7 @@ export class BakeryPrologue {
 
   private handleCookieOven(): void {
     this.stage = 'cake_frost';
+    this.ovenDoorTargetAngle = 0.18;
     this.setInteractable('bake_cookies_oven', false);
     this.setInteractable('bake_cake_start', true);
     this.cookieTrayInOven.visible = true;
@@ -589,7 +670,6 @@ export class BakeryPrologue {
 
   public onCakeHit(hitPoint: THREE.Vector3): void {
     if (this.stage !== 'cake_frost') return;
-    // Stick a stylized pink frosting dollop right onto the cake!
     const dollop = new THREE.Mesh(
       new THREE.ConeGeometry(0.085, 0.14, 10),
       createStylizedMaterial({
@@ -693,19 +773,92 @@ export class BakeryPrologue {
     if (found) found.active = active;
   }
 
-  public update(dt: number): { liftFactor: number; flashWhite: number } {
+  public update(dt: number, playerPos?: THREE.Vector3, playerYaw?: number): { liftFactor: number; flashWhite: number } {
+    this.animTime += dt;
+
     // Animate volumetric skylight FBM fog wisps
     for (const mat of this.animatedShaderMats) {
       mat.uniforms.uTime.value += dt;
     }
 
-    // Flicker cozy brick oven fire
+    // Flicker cozy brick oven fire & swing cast-iron hearth door smoothly
+    const firePulse = Math.sin(this.animTime * 9.5) * 0.5 + Math.sin(this.animTime * 17.3) * 0.4;
     if (this.ovenLight) {
-      this.ovenLight.intensity = 5.8 + Math.sin(performance.now() * 0.014) * 0.9;
+      this.ovenLight.intensity = 5.8 + firePulse;
     }
+    if (this.brickOvenProp) {
+      this.brickOvenProp.doorPivot.rotation.y = THREE.MathUtils.lerp(
+        this.brickOvenProp.doorPivot.rotation.y,
+        this.ovenDoorTargetAngle,
+        Math.min(1, dt * 6.5)
+      );
+      const emberStrength = 0.85 + firePulse * 0.15;
+      this.brickOvenProp.emberLightMat.color.setRGB(
+        1.0 * emberStrength,
+        0.48 * emberStrength,
+        0.11 * emberStrength
+      );
+    }
+
+    // Spin Stand Mixer planetary whisk gently (and tilt head slightly during abduction)
+    if (this.standMixerProp) {
+      this.standMixerProp.whiskPivot.rotation.y += dt * (this.stage === 'abduction' ? 14.0 : 4.2);
+      if (this.stage === 'abduction') {
+        this.standMixerProp.headPivot.rotation.z = THREE.MathUtils.lerp(
+          this.standMixerProp.headPivot.rotation.z,
+          0.32,
+          Math.min(1, dt * 4)
+        );
+      }
+    }
+
+    // Hover & spin Recipe Pedestal glowing page + containment ring
+    if (this.recipePedestalProp) {
+      this.recipePedestalProp.pageMesh.rotation.y += dt * 0.85;
+      this.recipePedestalProp.pageMesh.position.y = 1.05 + Math.sin(this.animTime * 2.4) * 0.05;
+      this.recipePedestalProp.ringMesh.rotation.z += dt * 1.4;
+    }
+
     // Gently spin velvet cake turntable
     if (this.cakeMesh && this.stage !== 'abduction') {
       this.cakeMesh.rotation.y += dt * 0.55;
+    }
+
+    // Position & animate Third-Person Human Chef Avatar (shadows + mirror reflection)
+    if (this.chefAvatar) {
+      if (playerPos) {
+        const yaw = playerYaw ?? 0;
+        this.chefAvatar.group.visible = true;
+        this.chefAvatar.group.position.set(
+          playerPos.x + Math.sin(yaw) * 0.26,
+          playerPos.y,
+          playerPos.z + Math.cos(yaw) * 0.26
+        );
+        this.chefAvatar.group.rotation.y = yaw + Math.PI;
+
+        let horizSpeed = 0;
+        if (this.hasPrevPlayerPos && dt > 0.0001) {
+          horizSpeed = Math.hypot(playerPos.x - this.prevPlayerPos.x, playerPos.z - this.prevPlayerPos.z) / dt;
+        }
+        this.prevPlayerPos.copy(playerPos);
+        this.hasPrevPlayerPos = true;
+
+        const [legL, armL, legR, armR] = this.chefAvatar.limbs;
+        if (horizSpeed > 0.45 && this.stage !== 'abduction') {
+          this.chefStridePhase += dt * Math.min(14, horizSpeed * 1.9);
+          const swing = Math.sin(this.chefStridePhase) * Math.min(0.55, horizSpeed * 0.075);
+          if (legL) legL.rotation.x = swing;
+          if (legR) legR.rotation.x = -swing;
+          if (armL) armL.rotation.x = -swing * 0.65;
+          if (armR) armR.rotation.x = swing * 0.65;
+        } else {
+          for (const limb of [legL, armL, legR, armR]) {
+            if (limb) limb.rotation.x = THREE.MathUtils.lerp(limb.rotation.x, 0, Math.min(1, dt * 10));
+          }
+        }
+      } else {
+        this.chefAvatar.group.visible = false;
+      }
     }
 
     if (this.stage === 'abduction') {

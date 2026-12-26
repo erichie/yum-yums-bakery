@@ -2,6 +2,120 @@ import * as THREE from 'three';
 import { createStylizedMaterial, addInkOutline, ProceduralTextures } from '../engine/SpiderVerseShader';
 import { ProceduralPBR } from '../engine/ProceduralPBR';
 import { createVolumetricBeamMaterial } from '../engine/CausticsShader';
+import { createStandMixer } from './HeroProps';
+
+const characterTexCache = new Map<string, THREE.CanvasTexture>();
+let cachedParticleSpriteTex: THREE.CanvasTexture | null = null;
+
+function getParticleSpriteTexture(): THREE.CanvasTexture {
+  if (cachedParticleSpriteTex) return cachedParticleSpriteTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.4)');
+  grad.addColorStop(1, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  cachedParticleSpriteTex = new THREE.CanvasTexture(c);
+  return cachedParticleSpriteTex;
+}
+
+function getHoundstoothTexture(): THREE.CanvasTexture {
+  const key = 'chef_houndstooth';
+  const cached = characterTexCache.get(key);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#e2e4e8';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#1f232c';
+  const step = 16;
+  for (let y = 0; y < 128; y += step) {
+    for (let x = 0; x < 128; x += step) {
+      if (((x / step) + (y / step)) % 2 === 0) {
+        ctx.fillRect(x, y, step, step);
+        ctx.fillRect(x + step * 0.5, y - step * 0.5, step * 0.5, step * 0.5);
+      } else {
+        ctx.fillRect(x, y + step * 0.5, step * 0.5, step * 0.5);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 4);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  characterTexCache.set(key, tex);
+  return tex;
+}
+
+function getFlourApronTexture(torn = false): THREE.CanvasTexture {
+  const key = torn ? 'scavenger_apron_tex' : 'chef_apron_tex';
+  const cached = characterTexCache.get(key);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = torn ? '#ddd7cb' : '#ece7dc';
+  ctx.fillRect(0, 0, 256, 256);
+  // Subtle fabric weave
+  ctx.fillStyle = 'rgba(130, 115, 95, 0.08)';
+  for (let y = 0; y < 256; y += 6) ctx.fillRect(0, y, 256, 2);
+  // Flour smudge patches
+  for (const [fx, fy, fr, a] of [
+    [90, 110, 48, 0.55],
+    [165, 160, 56, 0.48],
+    [128, 210, 42, 0.42],
+  ]) {
+    const g = ctx.createRadialGradient(fx, fy, 4, fx, fy, fr);
+    g.addColorStop(0, `rgba(255, 252, 245, ${a})`);
+    g.addColorStop(1, 'rgba(255, 252, 245, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(fx - fr, fy - fr, fr * 2, fr * 2);
+  }
+  if (torn) {
+    // Dirt / grease stains for Alien Scavenger
+    for (const [dx, dy, dr] of [
+      [180, 145, 38],
+      [75, 195, 32],
+    ]) {
+      const g = ctx.createRadialGradient(dx, dy, 2, dx, dy, dr);
+      g.addColorStop(0, 'rgba(105, 86, 62, 0.42)');
+      g.addColorStop(1, 'rgba(105, 86, 62, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(dx - dr, dy - dr, dr * 2, dr * 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  characterTexCache.set(key, tex);
+  return tex;
+}
+
+function addBalancedPartOutline(
+  mesh: THREE.Mesh,
+  padMeters = 0.008,
+  color: THREE.ColorRepresentation = 0x090714
+): THREE.Mesh {
+  const geo = mesh.geometry;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const bb = geo.boundingBox!;
+  const sx = Math.max(0.02, bb.max.x - bb.min.x);
+  const sy = Math.max(0.02, bb.max.y - bb.min.y);
+  const sz = Math.max(0.02, bb.max.z - bb.min.z);
+  const outlineMat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+  const outline = new THREE.Mesh(geo, outlineMat);
+  outline.scale.set(1 + (padMeters * 2) / sx, 1 + (padMeters * 2) / sy, 1 + (padMeters * 2) / sz);
+  outline.raycast = () => {};
+  mesh.add(outline);
+  return outline;
+}
 
 /**
  * High-Craft Sculpted 3D Character, Boss & Hero Environment Asset Factory
@@ -112,7 +226,7 @@ export const ModelFactory = {
   },
 
   // =========================================================================
-  // 2. GASTRONOME TROOPER — Armored Bio-Trooper in Quilted Oven Mitts + Whisk Blaster!
+  // 2. GASTRONOME TROOPER — Modular Bio-Trooper (alien_trooper_rig_sheet.png)
   // =========================================================================
   createTrooperModel(): { group: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; limbs: THREE.Object3D[] } {
     const g = new THREE.Group();
@@ -131,92 +245,140 @@ export const ModelFactory = {
     const mittMat = createStylizedMaterial({ color: 0xffcf33, roughness: 0.78, rimColor: 0xff5da2 });
     const steelMat = createStylizedMaterial({ color: 0xd4e2f0, metalness: 0.85, roughness: 0.2 });
 
-    // Sculpted Tapered Chestplate + Ribbed Abdomen + Oxygen Backpack!
+    // trooper_torso_armor (part = 'body')
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.25, 0.94, 12), suit);
+    body.name = 'trooper_torso_armor';
     body.position.set(0, 1.25, 0);
     addInkOutline(body, 1.04);
     g.add(body);
 
-    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.24), suit);
-    chestPlate.position.set(0, 1.42, 0.22);
+    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.24), skin);
+    chestPlate.position.set(0, 0.17, 0.22);
     addInkOutline(chestPlate, 1.04);
     const chestCore = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.13, 0),
+      new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12),
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
     );
-    chestCore.position.set(0, 1.42, 0.37);
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.62, 0.28), suit);
-    pack.position.set(0, 1.38, -0.34);
-    addInkOutline(pack, 1.04);
-    g.add(chestPlate, chestCore, pack);
+    chestCore.rotation.x = Math.PI / 2;
+    chestCore.position.set(0, 0.17, 0.35);
+    const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 8, 14), suit);
+    collarRing.rotation.x = Math.PI / 2;
+    collarRing.position.set(0, 0.48, 0);
+    body.add(chestPlate, chestCore, collarRing);
 
-    // Shoulder Pauldrons
+    // trooper_pelvis: Waist belt & chitin codpiece
+    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.22, 0.22, 10), suit);
+    pelvis.name = 'trooper_pelvis';
+    pelvis.position.set(0, 0.78, 0);
+    const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.08), steelMat);
+    beltBuckle.position.set(0, 0.04, 0.25);
+    pelvis.add(beltBuckle);
+    g.add(pelvis);
+
+    // trooper_cryo_pack: Twin-cylinder dorsal cryo oxygen backpack (z = -0.34m)
+    const packGroup = new THREE.Group();
+    packGroup.name = 'trooper_cryo_pack';
+    packGroup.position.set(0, 1.38, -0.34);
+    const packRack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.16), suit);
+    packGroup.add(packRack);
+    const tankMat = createStylizedMaterial({ color: 0x2f9aa8, metalness: 0.45, roughness: 0.28, rimColor: 0x2cf4e6 });
+    for (const tx of [-0.12, 0.12]) {
+      const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.42, 6, 10), tankMat);
+      tank.position.set(tx, 0, -0.08);
+      addBalancedPartOutline(tank, 0.01);
+      packGroup.add(tank);
+    }
+    g.add(packGroup);
+
+    // trooper_pauldron_L/R: Detached spiked carapace shoulder guards
     for (const side of [-1, 1]) {
-      const pld = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), suit);
+      const pld = new THREE.Group();
+      pld.name = side < 0 ? 'trooper_pauldron_L' : 'trooper_pauldron_R';
       pld.position.set(side * 0.46, 1.62, 0);
-      addInkOutline(pld, 1.05);
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.65), skin);
+      shell.rotation.z = side * -0.45;
+      addInkOutline(shell, 1.05);
+      pld.add(shell);
+      for (let s = 0; s < 3; s++) {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.14, 6), steelMat);
+        spike.position.set(side * (0.04 + s * 0.04), 0.18 - s * 0.03, (s - 1) * 0.06);
+        spike.rotation.z = side * -0.45;
+        pld.add(spike);
+      }
       g.add(pld);
     }
 
-    // Elongated Cranium + Triple-Lens Tactical Visor + Curved Breathing Tubes!
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), skin);
-    head.scale.set(0.88, 1.18, 1.15);
+    // trooper_head_helmet (part = 'head'): Elongated teal cranium + crest + triple visor + chin breathing hose!
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 14, 12), skin);
+    head.name = 'trooper_head_helmet';
+    head.scale.set(0.88, 1.15, 1.24);
     head.position.set(0, 1.98, 0.08);
     addInkOutline(head, 1.05);
     g.add(head);
 
-    const helmetCrest = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.52), suit);
-    helmetCrest.position.set(0, 0.24, -0.04);
+    const helmetCrest = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.56), suit);
+    helmetCrest.position.set(0, 0.22, -0.06);
     head.add(helmetCrest);
 
-    for (const [ex, ey, r] of [
-      [-0.14, 0.05, 0.075],
-      [0.14, 0.05, 0.075],
-      [0, 0.14, 0.055],
-    ]) {
-      const lens = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffae2b }));
+    for (const [ex, ey, r, col] of [
+      [-0.13, 0.04, 0.072, 0xffae2b],
+      [0.13, 0.04, 0.072, 0xffae2b],
+      [0, 0.14, 0.055, 0x2cf4e6],
+    ] as const) {
+      const lens = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 8), new THREE.MeshBasicMaterial({ color: col }));
       lens.position.set(ex, ey, 0.31);
       head.add(lens);
     }
 
     // Breathing Hose from Chin to Backpack
     const hoseCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.14, 1.82, 0.24),
+      new THREE.Vector3(0.14, 1.82, 0.26),
       new THREE.Vector3(0.36, 1.68, 0.04),
-      new THREE.Vector3(0.22, 1.56, -0.28),
+      new THREE.Vector3(0.16, 1.56, -0.32),
     ]);
-    const hose = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 10, 0.032, 6, false), suit);
+    const hose = new THREE.Mesh(
+      new THREE.TubeGeometry(hoseCurve, 10, 0.032, 6, false),
+      createStylizedMaterial({ color: 0x2cf4e6, metalness: 0.35, roughness: 0.35 })
+    );
     g.add(hose);
 
     // Articulated Legs + Arms Wearing Puffy Quilted Yellow Oven Mitts + Multi-Wire Whisk Plasma Rifle!
+    // limbs order: [legL, armL, legR, armR]
     const limbs: THREE.Object3D[] = [];
     for (const side of [-1, 1]) {
       const leg = new THREE.Group();
       leg.position.set(side * 0.21, 0.82, 0);
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.42, 6, 10), suit);
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.4, 6, 10), suit);
       thigh.position.y = -0.22;
       const kneePad = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.18), steelMat);
       kneePad.position.set(0, -0.42, 0.08);
-      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.42, 6, 10), skin);
-      shin.position.set(0, -0.62, 0.05);
-      leg.add(thigh, kneePad, shin);
+      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.38, 6, 10), skin);
+      shin.position.set(0, -0.62, 0.04);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.34), suit);
+      boot.position.set(0, -0.78, 0.08);
+      leg.add(thigh, kneePad, shin, boot);
       g.add(leg);
       limbs.push(leg);
 
       const arm = new THREE.Group();
       arm.position.set(side * 0.48, 1.56, 0.05);
-      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.42, 6, 8), skin);
-      upper.position.set(0, -0.22, 0.14);
-      upper.rotation.x = -0.65;
-      // Quilted Oven Mitt + Thumb Pocket!
-      const mitt = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.24, 6, 10), mittMat);
-      mitt.position.set(0, -0.4, 0.36);
+      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.22, 6, 8), skin);
+      upper.position.set(0, -0.14, 0.06);
+      upper.rotation.x = -0.45;
+      const bracer = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.22, 6, 8), suit);
+      bracer.position.set(0, -0.28, 0.2);
+      bracer.rotation.x = -0.85;
+      // Quilted Yellow Oven Mitt + Thumb Pocket + Quilt Bands!
+      const mitt = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.22, 6, 10), mittMat);
+      mitt.position.set(0, -0.4, 0.38);
       mitt.rotation.x = -Math.PI / 2;
       addInkOutline(mitt, 1.05);
       const thumbMitt = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.12, 4, 8), mittMat);
       thumbMitt.position.set(-side * 0.12, -0.34, 0.34);
       thumbMitt.rotation.z = side * 0.6;
-      arm.add(upper, mitt, thumbMitt);
+      const mittCuff = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.024, 6, 12), mittMat);
+      mittCuff.position.set(0, -0.38, 0.27);
+      arm.add(upper, bracer, mitt, thumbMitt, mittCuff);
 
       if (side === 1) {
         // Multi-Wire Balloon Whisk Plasma Blaster!
@@ -244,6 +406,234 @@ export const ModelFactory = {
     }
 
     return { group: g, body, head, limbs };
+  },
+
+  // =========================================================================
+  // 2B. ALIEN SCAVENGER / BAKER — Lanky 3-Eyed Scavenger (alien_scavenger_rig_sheet.png)
+  // =========================================================================
+  createScavengerModel(
+    propType: 'whisk' | 'ladle' | 'rollingPin' = 'whisk'
+  ): {
+    group: THREE.Group;
+    body: THREE.Mesh;
+    head: THREE.Mesh;
+    limbs: THREE.Object3D[];
+    jaw: THREE.Object3D;
+    hat: THREE.Object3D;
+    apron: THREE.Object3D;
+  } {
+    const g = new THREE.Group();
+    const skinPbr = ProceduralPBR.alienChitin(2, 2);
+    const skinMat = createStylizedMaterial({
+      color: 0x7c8568,
+      normalMap: skinPbr.normalMap,
+      normalScale: 0.55,
+      roughnessMap: skinPbr.roughnessMap,
+      roughness: 0.62,
+      rimColor: 0x7dff5b,
+      rimStrength: 0.45,
+      sssColor: 0xa4b882,
+      sssStrength: 0.25,
+    });
+    const apronMat = createStylizedMaterial({
+      map: getFlourApronTexture(true),
+      roughness: 0.85,
+      side: THREE.DoubleSide,
+      rimColor: 0xfff3d6,
+      rimStrength: 0.25,
+    });
+    const hatMat = createStylizedMaterial({ color: 0xf2eee4, roughness: 0.72, rimColor: 0xffffff, rimStrength: 0.22 });
+    const mittMat = createStylizedMaterial({ color: 0xffcf33, roughness: 0.78, rimColor: 0xfff3d6, rimStrength: 0.28 });
+    const steelMat = createStylizedMaterial({ color: 0xd4e2f0, metalness: 0.86, roughness: 0.2 });
+    const woodMat = createStylizedMaterial({ color: 0xc28044, roughness: 0.55, rimColor: 0xffd27d, rimStrength: 0.25 });
+
+    // scavenger_torso (lean ribbed torso without heavy armor plating, part = 'body')
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.82, 12), skinMat);
+    body.name = 'scavenger_torso';
+    body.position.set(0, 1.24, 0);
+    addInkOutline(body, 1.045);
+    g.add(body);
+
+    // Subtle ribcage contours
+    for (let r = 0; r < 3; r++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.22 - r * 0.015, 0.024, 6, 12, Math.PI * 1.1), skinMat);
+      rib.rotation.x = Math.PI / 2;
+      rib.rotation.z = -Math.PI * 0.05;
+      rib.position.set(0, 0.18 - r * 0.11, 0.06);
+      body.add(rib);
+    }
+
+    // scavenger_pelvis
+    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.17, 0.2, 10), skinMat);
+    pelvis.name = 'scavenger_pelvis';
+    pelvis.position.set(0, 0.78, 0);
+    g.add(pelvis);
+
+    // scavenger_apron: Separate torn flour-stained white kitchen apron + waist tie straps
+    const apron = new THREE.Group();
+    apron.name = 'scavenger_apron';
+    apron.position.set(0, 0.92, 0.04);
+    const apronBelt = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.024, 6, 16), apronMat);
+    apronBelt.rotation.x = Math.PI / 2;
+    const apronSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.28, 0.56, 12, 1, true, -Math.PI * 0.42, Math.PI * 0.84), apronMat);
+    apronSkirt.position.set(0, -0.26, 0.02);
+    addBalancedPartOutline(apronSkirt, 0.008);
+    // Side tie straps
+    for (const side of [-1, 1]) {
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 0.02), apronMat);
+      tie.position.set(side * 0.24, -0.1, -0.06);
+      tie.rotation.z = side * -0.32;
+      apron.add(tie);
+    }
+    apron.add(apronBelt, apronSkirt);
+    g.add(apron);
+
+    // scavenger_head (lanky olive-gray cranium with 3 wide panicked bulbous eyes + hinged jaw, part = 'head')
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 12), skinMat);
+    head.name = 'scavenger_head';
+    head.scale.set(0.92, 1.24, 1.04);
+    head.position.set(0, 1.92, 0.06);
+    addInkOutline(head, 1.05);
+    g.add(head);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.2, 8), skinMat);
+    neck.position.set(0, -0.32, -0.02);
+    head.add(neck);
+
+    // 3 Wide Panicked Bulbous Eyes
+    const scleraMat = new THREE.MeshBasicMaterial({ color: 0xf7f7ee });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0b0b12 });
+    for (const [ex, ey, ez, er] of [
+      [-0.14, 0.06, 0.22, 0.088],
+      [0.14, 0.06, 0.22, 0.088],
+      [0, 0.18, 0.21, 0.078],
+    ]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(er, 10, 8), scleraMat);
+      eye.position.set(ex, ey, ez);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(er * 0.36, 8, 8), pupilMat);
+      pupil.position.set(0, 0, er * 0.85);
+      eye.add(pupil);
+      head.add(eye);
+    }
+
+    // Hinged Jaw (scavenger_jaw)
+    const jaw = new THREE.Group();
+    jaw.name = 'scavenger_jaw';
+    jaw.position.set(0, -0.14, 0.14);
+    const lowerLip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.16), skinMat);
+    lowerLip.position.set(0, -0.04, 0.06);
+    const mouthCavity = new THREE.Mesh(
+      new THREE.BoxGeometry(0.13, 0.08, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0x3b121c })
+    );
+    mouthCavity.position.set(0, 0.01, 0.05);
+    jaw.add(lowerLip, mouthCavity);
+    head.add(jaw);
+
+    // scavenger_chef_hat: Crooked pleated white baker's toque atop hat_socket
+    const hat = new THREE.Group();
+    hat.name = 'scavenger_chef_hat';
+    hat.position.set(0.05, 0.3, -0.02);
+    hat.rotation.z = -0.24;
+    const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 0.14, 14), hatMat);
+    const hatPuff = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), hatMat);
+    hatPuff.scale.set(1.05, 0.72, 1.05);
+    hatPuff.position.y = 0.14;
+    addBalancedPartOutline(hatBand, 0.008);
+    addBalancedPartOutline(hatPuff, 0.008);
+    hat.add(hatBand, hatPuff);
+    head.add(hat);
+
+    // Lean limbs: [legL, armL, legR, armR]
+    const limbs: THREE.Object3D[] = [];
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.15, 0.76, 0);
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.34, 6, 8), skinMat);
+      thigh.position.y = -0.19;
+      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.34, 6, 8), skinMat);
+      shin.position.set(0, -0.52, 0.02);
+      // 3-toed splayed alien foot
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.07, 0.24), skinMat);
+      foot.position.set(0, -0.72, 0.07);
+      leg.add(thigh, shin, foot);
+      g.add(leg);
+      limbs.push(leg);
+
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.34, 1.56, 0.03);
+      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.24, 6, 8), skinMat);
+      upper.position.set(0, -0.15, 0.04);
+      upper.rotation.x = -0.35;
+      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.24, 6, 8), skinMat);
+      forearm.position.set(0, -0.34, 0.16);
+      forearm.rotation.x = -0.75;
+      arm.add(upper, forearm);
+
+      // Flour-dusted oven mitt on left hand, 3-fingered bare hand or mitt on right
+      if (side === -1) {
+        const mitt = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.16, 6, 8), mittMat);
+        mitt.position.set(0, -0.45, 0.3);
+        mitt.rotation.x = -Math.PI / 2;
+        addInkOutline(mitt, 1.05);
+        arm.add(mitt);
+      } else {
+        const palm = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), skinMat);
+        palm.position.set(0, -0.45, 0.28);
+        arm.add(palm);
+        for (let f = -1; f <= 1; f++) {
+          const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.08, 4, 6), skinMat);
+          finger.position.set(f * 0.035, -0.47, 0.36);
+          finger.rotation.x = Math.PI * 0.45;
+          arm.add(finger);
+        }
+
+        // Comedic stolen bakery prop on weapon_r_socket
+        const propGroup = new THREE.Group();
+        propGroup.position.set(0, -0.44, 0.34);
+        if (propType === 'whisk') {
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.28, 8), steelMat);
+          handle.rotation.x = Math.PI / 2;
+          handle.position.z = 0.14;
+          propGroup.add(handle);
+          for (let w = 0; w < 3; w++) {
+            const loop = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.01, 6, 14), steelMat);
+            loop.position.z = 0.38;
+            loop.rotation.y = (w / 3) * Math.PI;
+            propGroup.add(loop);
+          }
+        } else if (propType === 'ladle') {
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.54, 8), steelMat);
+          stem.rotation.x = Math.PI / 2;
+          stem.position.z = 0.25;
+          const cup = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 10, 8, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
+            steelMat
+          );
+          cup.position.set(0, -0.02, 0.54);
+          propGroup.add(stem, cup);
+        } else {
+          // 'rollingPin'
+          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.46, 12), woodMat);
+          barrel.rotation.z = Math.PI / 2;
+          barrel.position.z = 0.14;
+          addBalancedPartOutline(barrel, 0.008);
+          for (const hs of [-1, 1]) {
+            const hnd = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.12, 8), woodMat);
+            hnd.rotation.z = Math.PI / 2;
+            hnd.position.set(hs * 0.29, 0, 0.14);
+            propGroup.add(hnd);
+          }
+          propGroup.add(barrel);
+        }
+        arm.add(propGroup);
+      }
+
+      g.add(arm);
+      limbs.push(arm);
+    }
+
+    return { group: g, body, head, limbs, jaw, hat, apron };
   },
 
   // =========================================================================
@@ -407,7 +797,14 @@ export const ModelFactory = {
   // =========================================================================
   // 5. GRAND OVERLORD GORDON-X9 — AAA Centerpiece Cyber-Alien Executive Chef Boss!
   // =========================================================================
-  createBossGordonX9Model(): { group: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; limbs: THREE.Object3D[] } {
+  createBossGordonX9Model(): {
+    group: THREE.Group;
+    body: THREE.Mesh;
+    head: THREE.Mesh;
+    limbs: THREE.Object3D[];
+    innerChest: THREE.Object3D;
+    jaw: THREE.Object3D;
+  } {
     const g = new THREE.Group();
     const coatArmor = createStylizedMaterial({
       color: 0x2e1a47,
@@ -435,11 +832,55 @@ export const ModelFactory = {
       rimColor: 0x2cf4e6,
     });
 
-    // Sculpted Tapered Double-Breasted Executive Chef Armor Coat + Flared Coattails!
+    // boss_coat_torso (part = 'body'): Double-Breasted Executive Chef Armor Coat
     const body = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 0.78, 2.25, 16), coatArmor);
+    body.name = 'boss_coat_torso';
     body.position.set(0, 2.08, 0);
     addInkOutline(body, 1.028);
     g.add(body);
+
+    // boss_inner_chest: Cybernetic dark-alloy under-chassis with glowing cyan/magenta conduits
+    // Revealed at Phase II (<65% HP) / Phase III (<32% HP)!
+    const innerChest = new THREE.Group();
+    innerChest.name = 'boss_inner_chest';
+    innerChest.position.set(0, 2.08, 0);
+    innerChest.visible = false;
+    const alloyChassisMat = createStylizedMaterial({
+      color: 0x16192b,
+      metalness: 0.88,
+      roughness: 0.2,
+      rimColor: 0x2cf4e6,
+      rimStrength: 1.0,
+    });
+    const cyanConduitMat = new THREE.MeshBasicMaterial({ color: 0x2cf4e6 });
+    const magentaConduitMat = new THREE.MeshBasicMaterial({ color: 0xff2e88 });
+    const chassisChest = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 0.8, 1.75, 16), alloyChassisMat);
+    chassisChest.position.y = 0.08;
+    innerChest.add(chassisChest);
+    for (let r = 0; r < 4; r++) {
+      const ribRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.16 - r * 0.08, 0.055, 8, 20),
+        r % 2 === 0 ? cyanConduitMat : magentaConduitMat
+      );
+      ribRing.rotation.x = Math.PI / 2;
+      ribRing.position.set(0, 0.56 - r * 0.32, 0.06);
+      innerChest.add(ribRing);
+    }
+    for (const side of [-1, 1]) {
+      const conduitCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.14, 1.18),
+        new THREE.Vector3(side * 0.64, 0.42, 0.94),
+        new THREE.Vector3(side * 1.12, 0.72, 0.24),
+      ]);
+      const conduit = new THREE.Mesh(new THREE.TubeGeometry(conduitCurve, 12, 0.055, 6, false), cyanConduitMat);
+      const shoulderNode = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), magentaConduitMat);
+      shoulderNode.position.set(side * 0.72, 0.46, 0.86);
+      innerChest.add(conduit, shoulderNode);
+    }
+    const innerCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 1), cyanConduitMat);
+    innerCore.position.set(0, 0.16, 1.18);
+    innerChest.add(innerCore);
+    g.add(innerChest);
 
     const lapel = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.16, 10, 20), crimsonMat);
     lapel.rotation.x = Math.PI / 2;
@@ -448,6 +889,20 @@ export const ModelFactory = {
     const waistBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.96, 0.34, 16), goldMat);
     waistBelt.position.set(0, 1.06, 0);
     g.add(lapel, waistBelt);
+
+    // Segmented dark-plated waist apron + cleaver scabbard on left hip
+    const waistApron = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.94, 1.08, 0.72, 12, 1, true, -Math.PI * 0.45, Math.PI * 0.9),
+      coatArmor
+    );
+    waistApron.name = 'boss_waist_apron';
+    waistApron.position.set(0, 0.72, 0.04);
+    const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.12), goldMat);
+    beltBuckle.position.set(0, 1.06, 0.92);
+    const scabbard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.85, 0.32), coatArmor);
+    scabbard.position.set(-1.02, 0.78, 0.12);
+    scabbard.rotation.z = 0.22;
+    g.add(waistApron, beltBuckle, scabbard);
 
     // 8 Double-Breasted Golden Chef Jacket Buttons + 3-Ring Chest Plasma Reactor!
     for (let row = 0; row < 4; row++) {
@@ -469,7 +924,7 @@ export const ModelFactory = {
     coreRing.position.copy(core.position);
     g.add(core, coreRing);
 
-    // Layered Ornate Golden Pauldrons + Spiked Epaulettes
+    // Layered Ornate Golden Pauldrons + Spiked Epaulettes (boss_pauldron_L/R)
     for (const side of [-1, 1]) {
       const sh = new THREE.Mesh(new THREE.SphereGeometry(0.66, 16, 14), goldMat);
       sh.scale.set(1.22, 0.85, 1.02);
@@ -479,9 +934,15 @@ export const ModelFactory = {
       epaulette.position.set(side * 1.48, 3.32, 0);
       epaulette.rotation.z = side * -0.25;
       g.add(sh, epaulette);
+      for (let sp = 0; sp < 2; sp++) {
+        const pSpike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.36, 8), goldMat);
+        pSpike.position.set(side * (1.35 + sp * 0.28), 3.48 - sp * 0.08, 0);
+        pSpike.rotation.z = side * -0.35;
+        g.add(pSpike);
+      }
     }
 
-    // Furious Horned Alien Critic Head + Hinged Jaw + Towering 12-Pleat Holographic Toque (CRIT WEAKSPOT!)
+    // Furious Horned Alien Critic Head + Hinged Jaw + Cyan Monocle + Towering 12-Pleat Holographic Toque (CRIT WEAKSPOT!)
     const bossPbr = ProceduralPBR.alienChitin(2, 2);
     const head = new THREE.Mesh(
       new THREE.SphereGeometry(0.68, 18, 14),
@@ -496,14 +957,26 @@ export const ModelFactory = {
         sssStrength: 0.38,
       })
     );
+    head.name = 'boss_head';
     head.position.set(0, 3.68, 0.14);
     addInkOutline(head, 1.04);
     g.add(head);
 
-    // Sculpted Jaw + Glowing Eyes + Furious Angled Brows + Side Horns
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.42), coatArmor);
-    jaw.position.set(0, -0.34, 0.34);
+    // Hinged Armored Jaw (jaw)
+    const jaw = new THREE.Group();
+    jaw.name = 'boss_jaw';
+    jaw.position.set(0, -0.32, 0.26);
+    const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.42), coatArmor);
+    jawMesh.position.set(0, -0.04, 0.1);
+    const teethMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+    for (let t = -2; t <= 2; t++) {
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 6), teethMat);
+      tooth.position.set(t * 0.11, 0.1, 0.28);
+      jaw.add(tooth);
+    }
+    jaw.add(jawMesh);
     head.add(jaw);
+
     for (const side of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffef5c }));
       eye.position.set(side * 0.25, 0.06, 0.58);
@@ -515,6 +988,15 @@ export const ModelFactory = {
       horn.rotation.z = side * -0.78;
       head.add(eye, brow, horn);
     }
+    // Glowing Cyan Monocle Visor over right eye
+    const monocleRim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.032, 8, 18), goldMat);
+    monocleRim.position.set(-0.25, 0.06, 0.64);
+    const monocleGlass = new THREE.Mesh(
+      new THREE.CircleGeometry(0.18, 16),
+      new THREE.MeshBasicMaterial({ color: 0x2cf4e6, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    monocleGlass.position.set(-0.25, 0.06, 0.65);
+    head.add(monocleRim, monocleGlass);
 
     // Towering 12-Pleat Holographic Chef's Toque + Orbiting Fondue Halo!
     const toqueBand = new THREE.Mesh(
@@ -527,6 +1009,7 @@ export const ModelFactory = {
         opacity: 0.84,
       })
     );
+    toqueBand.name = 'boss_holo_toque';
     toqueBand.position.y = 0.78;
     head.add(toqueBand);
     for (let i = 0; i < 8; i++) {
@@ -557,15 +1040,20 @@ export const ModelFactory = {
     toqueHalo.position.y = 1.15;
     head.add(topPuff, toqueHalo);
 
-    // Armored Boots & Dual Weapon Arms (Industrial Stand-Mixer Flail w/ Planetary Whisk + Notched Plasma Cleaver!)
+    // Armored Boots & Dual Weapon Arms: limbs = [legL, armL, legR, armR]
+    // Left arm = Plasma Butcher's Cleaver, Right arm = Stand-Mixer Planetary Whisk Flail!
     const limbs: THREE.Object3D[] = [];
     for (const side of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.96, 6, 12), coatArmor);
-      leg.position.set(side * 0.58, 0.68, 0);
-      addInkOutline(leg, 1.04);
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.58, 1.05, 0);
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.66, 6, 12), coatArmor);
+      thigh.position.y = -0.38;
+      addInkOutline(thigh, 1.04);
       const boot = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.34, 0.72), goldMat);
-      boot.position.set(side * 0.58, 0.18, 0.14);
-      g.add(leg, boot);
+      boot.position.set(0, -0.88, 0.14);
+      leg.add(thigh, boot);
+      g.add(leg);
+      limbs.push(leg);
 
       const arm = new THREE.Group();
       arm.position.set(side * 1.48, 2.58, 0.16);
@@ -612,7 +1100,194 @@ export const ModelFactory = {
       limbs.push(arm);
     }
 
-    return { group: g, body, head, limbs };
+    return { group: g, body, head, limbs, innerChest, jaw };
+  },
+
+  // =========================================================================
+  // 6. HUMAN CHEF PROTAGONIST — Full Body (chef_protagonist_body_rig_sheet.png)
+  // =========================================================================
+  createChefBodyModel(): { group: THREE.Group; headGroup: THREE.Group; limbs: THREE.Object3D[] } {
+    const g = new THREE.Group();
+    const jacketMat = createStylizedMaterial({
+      color: 0xf4f1ea,
+      roughness: 0.68,
+      rimColor: 0xfff5e0,
+      rimStrength: 0.2,
+    });
+    const crimsonMat = createStylizedMaterial({
+      color: 0xc92c3e,
+      roughness: 0.55,
+      rimColor: 0xffb3ba,
+      rimStrength: 0.18,
+    });
+    const skinMat = createStylizedMaterial({
+      color: 0xde9f78,
+      roughness: 0.62,
+      rimColor: 0xffd7ba,
+      rimStrength: 0.18,
+      sssColor: 0xff7a5c,
+      sssStrength: 0.22,
+    });
+    const apronMat = createStylizedMaterial({
+      map: getFlourApronTexture(false),
+      roughness: 0.82,
+      side: THREE.DoubleSide,
+      rimColor: 0xfff5e0,
+      rimStrength: 0.16,
+    });
+    const trousersMat = createStylizedMaterial({
+      map: getHoundstoothTexture(),
+      roughness: 0.72,
+      rimColor: 0xd0d8e8,
+      rimStrength: 0.16,
+    });
+    const clogMat = createStylizedMaterial({ color: 0x18181f, roughness: 0.36, metalness: 0.15 });
+    const hairMat = createStylizedMaterial({ color: 0x2b1e19, roughness: 0.85 });
+
+    // chef_jacket_torso: White double-breasted cotton-twill chef coat + crimson piping + buttons
+    const jacket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.58, 14), jacketMat);
+    jacket.name = 'chef_jacket_torso';
+    jacket.position.set(0, 1.18, 0);
+    jacket.castShadow = true;
+    addBalancedPartOutline(jacket, 0.008);
+    g.add(jacket);
+
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 0.09, 12), jacketMat);
+    collar.position.set(0, 0.32, 0.01);
+    const piping = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.014, 6, 14), crimsonMat);
+    piping.rotation.x = Math.PI / 2;
+    piping.position.set(0, 0.36, 0.01);
+    jacket.add(collar, piping);
+
+    // Double-breasted placket seam + twin button columns
+    const seamLine = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.52, 0.03), crimsonMat);
+    seamLine.position.set(0.055, 0.02, 0.21);
+    jacket.add(seamLine);
+    const btnMat = createStylizedMaterial({ color: 0xfaf7f0, roughness: 0.3 });
+    for (let row = 0; row < 3; row++) {
+      for (const bx of [-0.06, 0.075]) {
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), btnMat);
+        btn.position.set(bx, 0.18 - row * 0.15, 0.215);
+        jacket.add(btn);
+      }
+    }
+
+    // chef_apron: Separate flour-dusted canvas waist apron + rear tie tails
+    const apronGroup = new THREE.Group();
+    apronGroup.name = 'chef_apron';
+    apronGroup.position.set(0, 0.92, 0.01);
+    const apronWaist = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.022, 6, 16), clogMat);
+    apronWaist.rotation.x = Math.PI / 2;
+    const apronSkirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.26, 0.5, 14, 1, true, -Math.PI * 0.44, Math.PI * 0.88),
+      apronMat
+    );
+    apronSkirt.position.set(0, -0.25, 0.02);
+    apronSkirt.castShadow = true;
+    addBalancedPartOutline(apronSkirt, 0.006);
+    for (const side of [-1, 1]) {
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.02), clogMat);
+      tie.position.set(side * 0.1, -0.1, -0.22);
+      tie.rotation.z = side * 0.25;
+      apronGroup.add(tie);
+    }
+    apronGroup.add(apronWaist, apronSkirt);
+    g.add(apronGroup);
+
+    // headGroup: Human Baker Head + Flour Smudge + Tall Pleated Baker's Toque
+    const headGroup = new THREE.Group();
+    headGroup.name = 'chef_head_group';
+    headGroup.position.set(0, 1.56, 0.02);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.085, 0.12, 10), skinMat);
+    neck.position.set(0, -0.05, 0);
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), skinMat);
+    cranium.name = 'chef_head';
+    cranium.scale.set(0.92, 1.12, 0.98);
+    cranium.position.set(0, 0.09, 0.01);
+    cranium.castShadow = true;
+    addBalancedPartOutline(cranium, 0.006);
+
+    const hairCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.148, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      hairMat
+    );
+    hairCap.position.set(0, 0.11, -0.01);
+    hairCap.rotation.x = -0.25;
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1a1512 });
+    const flourMat = new THREE.MeshBasicMaterial({ color: 0xfff8eb, transparent: true, opacity: 0.72 });
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), eyeMat);
+      eye.position.set(side * 0.052, 0.11, 0.132);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.014, 0.02), hairMat);
+      brow.position.set(side * 0.052, 0.138, 0.132);
+      brow.rotation.z = side * -0.18;
+      const flourDust = new THREE.Mesh(new THREE.CircleGeometry(0.028, 8), flourMat);
+      flourDust.position.set(side * 0.078, 0.06, 0.125);
+      flourDust.rotation.y = side * 0.4;
+      headGroup.add(eye, brow, flourDust);
+    }
+
+    // Tall Pleated White Baker's Toque (chef_toque)
+    const toqueBand = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.142, 0.11, 16), jacketMat);
+    toqueBand.name = 'chef_toque';
+    toqueBand.position.set(0, 0.25, 0);
+    toqueBand.castShadow = true;
+    addBalancedPartOutline(toqueBand, 0.006);
+    const toqueCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.148, 0.26, 16), jacketMat);
+    toqueCrown.position.set(0, 0.42, 0);
+    toqueCrown.castShadow = true;
+    addBalancedPartOutline(toqueCrown, 0.006);
+    const toqueCap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), jacketMat);
+    toqueCap.scale.set(1, 0.35, 1);
+    toqueCap.position.set(0, 0.54, 0);
+    headGroup.add(neck, cranium, hairCap, toqueBand, toqueCrown, toqueCap);
+    g.add(headGroup);
+
+    // limbs: [legL, armL, legR, armR]
+    const limbs: THREE.Object3D[] = [];
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.11, 0.88, 0);
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.3, 6, 10), trousersMat);
+      thigh.position.y = -0.2;
+      thigh.castShadow = true;
+      addBalancedPartOutline(thigh, 0.006);
+      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.32, 6, 10), trousersMat);
+      shin.position.y = -0.54;
+      shin.castShadow = true;
+      addBalancedPartOutline(shin, 0.006);
+      const clog = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.095, 0.24), clogMat);
+      clog.position.set(0, -0.78, 0.05);
+      clog.castShadow = true;
+      addBalancedPartOutline(clog, 0.006);
+      leg.add(thigh, shin, clog);
+      g.add(leg);
+      limbs.push(leg);
+
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.28, 1.42, 0);
+      const sleeveBell = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.18, 6, 8), jacketMat);
+      sleeveBell.position.set(side * 0.03, -0.1, 0);
+      sleeveBell.rotation.z = side * 0.16;
+      sleeveBell.castShadow = true;
+      addBalancedPartOutline(sleeveBell, 0.006);
+      const cuffRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.064, 0.07, 10), jacketMat);
+      cuffRoll.position.set(side * 0.05, -0.23, 0.03);
+      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.17, 6, 8), skinMat);
+      forearm.position.set(side * 0.05, -0.34, 0.06);
+      forearm.rotation.x = -0.25;
+      forearm.castShadow = true;
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.054, 8, 8), skinMat);
+      hand.scale.set(0.85, 1.15, 0.7);
+      hand.position.set(side * 0.05, -0.47, 0.1);
+      arm.add(sleeveBell, cuffRoll, forearm, hand);
+      g.add(arm);
+      limbs.push(arm);
+    }
+
+    return { group: g, headGroup, limbs };
   },
 
   // =========================================================================
@@ -670,56 +1345,7 @@ export const ModelFactory = {
   },
 
   createDetailedStandMixer(chaotic = false): THREE.Group {
-    const g = new THREE.Group();
-    const redMat = createStylizedMaterial({ color: 0xe63946, metalness: 0.35, roughness: 0.24, rimColor: 0x2cf4e6 });
-    const steelMat = createStylizedMaterial({ color: 0xdbe6f0, metalness: 0.9, roughness: 0.16 });
-    const brassMat = createStylizedMaterial({ color: 0xf4be47, metalness: 0.85, roughness: 0.2 });
-
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.36), redMat);
-    base.position.y = 0.045;
-    // Curved Cast-Iron Mixer Arm (TubeGeometry!)
-    const neckCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.2, 0.08, 0),
-      new THREE.Vector3(-0.24, 0.34, 0),
-      new THREE.Vector3(-0.12, 0.54, 0),
-      new THREE.Vector3(0.14, 0.54, 0),
-    ]);
-    const neck = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 16, 0.1, 12, false), redMat);
-    addInkOutline(neck, 1.035);
-    const chromeTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.106, 0.06, 14), steelMat);
-    chromeTrim.rotation.z = Math.PI / 2;
-    chromeTrim.position.set(0.04, 0.54, 0);
-    const speedLever = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), brassMat);
-    speedLever.position.set(-0.04, 0.54, 0.12);
-
-    // LatheGeometry Stainless Mixing Bowl
-    const bowlPts = [
-      new THREE.Vector2(0, 0),
-      new THREE.Vector2(0.14, 0),
-      new THREE.Vector2(0.22, 0.26),
-      new THREE.Vector2(0.24, 0.28),
-    ];
-    const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlPts, 18), steelMat);
-    bowl.position.set(0.11, 0.09, 0);
-    addInkOutline(bowl, 1.04);
-
-    // Wire Beater Whisk hanging into bowl
-    const beater = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.012, 6, 14), steelMat);
-    beater.position.set(0.11, 0.34, 0);
-    g.add(base, neck, chromeTrim, speedLever, bowl, beater);
-
-    if (chaotic) {
-      for (let i = 0; i < 6; i++) {
-        const puff = new THREE.Mesh(
-          new THREE.SphereGeometry(0.16, 10, 8),
-          new THREE.MeshBasicMaterial({ color: 0xfff6e5, transparent: true, opacity: 0.68 })
-        );
-        const a = (i / 6) * Math.PI * 2;
-        puff.position.set(Math.cos(a) * 0.68, 0.48 + (i % 2) * 0.28, Math.sin(a) * 0.68);
-        g.add(puff);
-      }
-    }
-    return g;
+    return createStandMixer(chaotic).group;
   },
 
   createCopperPanRack(): THREE.Group {
@@ -821,17 +1447,7 @@ export const ModelFactory = {
     colors: number[],
     size = 0.055
   ): THREE.Points {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext('2d')!;
-    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
-    grad.addColorStop(0.45, 'rgba(255,255,255,0.4)');
-    grad.addColorStop(1, 'rgba(255,255,255,0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 64, 64);
-    const sprite = new THREE.CanvasTexture(c);
+    const sprite = getParticleSpriteTexture();
 
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);

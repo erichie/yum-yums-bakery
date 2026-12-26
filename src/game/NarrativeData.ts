@@ -13,7 +13,7 @@ export const RECIPE_PAGES: RecipePageData[] = [
   {
     id: 1,
     title: 'Page 1: Galaxy Chocolate Chip Cookies',
-    wing: 'Detention Deck',
+    wing: 'Zone 1: Detention Block',
     subtitle: 'Crisp edges, molten stardust centers',
     ingredients: [
       '2¼ cups unbleached cosmic flour',
@@ -30,7 +30,7 @@ export const RECIPE_PAGES: RecipePageData[] = [
   {
     id: 2,
     title: 'Page 2: Triple-Tier Velvet Nebula Cake',
-    wing: 'Alien Mess Hall',
+    wing: 'Zone 2: Cryo-Cargo Trench',
     subtitle: 'Whipped mascarpone buttercream with berry swirl',
     ingredients: [
       '3 cups cake flour, sifted TWICE',
@@ -47,7 +47,7 @@ export const RECIPE_PAGES: RecipePageData[] = [
   {
     id: 3,
     title: 'Page 3: Midnight Espresso Croissants',
-    wing: 'Test Kitchen Lab',
+    wing: 'Zone 3: 3-Tier Atrium Gantry',
     subtitle: '27 laminated layers of pure butter joy',
     ingredients: [
       '500g bread flour + cold European butter block',
@@ -64,7 +64,7 @@ export const RECIPE_PAGES: RecipePageData[] = [
   {
     id: 4,
     title: 'Page 4: Torch-Kissed Crème Brûlée',
-    wing: 'Hydroponics Lower Deck',
+    wing: 'Zone 4A: Dry Goods Pantry Vault',
     subtitle: 'Silky vanilla bean custard under shattered amber glass',
     ingredients: [
       '2 cups heavy cream + 1 split Madagascar vanilla pod',
@@ -81,7 +81,7 @@ export const RECIPE_PAGES: RecipePageData[] = [
   {
     id: 5,
     title: 'Page 5: Cloud-9 Cinnamon Brioche',
-    wing: 'Hydroponics Catwalks',
+    wing: 'Zone 4A: Sub-Zero Walk-In Freezer',
     subtitle: 'Pillowy braided loaf glazed in brown-butter icing',
     ingredients: [
       '4 cups strong bread flour + 6 rich yolks',
@@ -98,7 +98,7 @@ export const RECIPE_PAGES: RecipePageData[] = [
   {
     id: 6,
     title: 'Page 6: Spicy Ginger-Molasses Snaps',
-    wing: 'Cryo Cold Storage',
+    wing: 'Zone 4B: Hydroponics Sunken Basin',
     subtitle: 'Crackly tops with a fiery ginger kick',
     ingredients: [
       '¾ cup dark molasses + freshly grated ginger root',
@@ -115,7 +115,7 @@ export const RECIPE_PAGES: RecipePageData[] = [
   {
     id: 7,
     title: 'Page 7: Yum Yum’s Immortal Sourdough Starter',
-    wing: 'The Grand Galley Bridge',
+    wing: 'Zone 6: Grand Galley Bridge',
     subtitle: 'The 80-year-old heirloom culture worth invading Earth for',
     ingredients: [
       '100g active mother starter ("Bready Mercury", est. 1946)',

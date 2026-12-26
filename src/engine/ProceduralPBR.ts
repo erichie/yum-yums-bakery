@@ -418,4 +418,107 @@ export const ProceduralPBR = {
       };
     });
   },
+
+  hazardStripePbr(rx = 4, ry = 1): ProceduralPBRSet {
+    return buildPBRSet('pbr_hazardStripe', 256, rx, ry, 2.4, (u, v) => {
+      const diag = (((u * 2 + v * 2) % 1) + 1) % 1;
+      const isYellow = diag < 0.5;
+      const edge = Math.min(diag, Math.abs(diag - 0.5), 1 - diag);
+      const paintChip = tileableFbm(u * 2, v * 2, 10, 4, 241);
+      const scuff = paintChip > 0.68 ? (paintChip - 0.68) * 3.0 : 0;
+      const fbm = tileableFbm(u, v, 8, 3, 251);
+
+      if (scuff > 0.35) {
+        return {
+          r: 68 + fbm * 22,
+          g: 72 + fbm * 22,
+          b: 84 + fbm * 24,
+          h: 0.22 + fbm * 0.12,
+          rough: 0.32 + fbm * 0.2,
+          ao: 0.75,
+        };
+      }
+
+      const r = isYellow ? 236 - fbm * 28 : 26 + fbm * 14;
+      const g = isYellow ? 172 - fbm * 24 : 25 + fbm * 14;
+      const b = isYellow ? 38 - fbm * 12 : 36 + fbm * 18;
+      const bevel = Math.min(1, edge / 0.04);
+      return {
+        r,
+        g,
+        b,
+        h: (isYellow ? 0.64 : 0.48) + bevel * 0.12 + fbm * 0.08,
+        rough: (isYellow ? 0.44 : 0.62) + fbm * 0.18,
+        ao: 0.8 + bevel * 0.2,
+      };
+    });
+  },
+
+  hydroBarkPbr(rx = 2, ry = 2): ProceduralPBRSet {
+    return buildPBRSet('pbr_hydroBark', 256, rx, ry, 3.0, (u, v) => {
+      const warp = tileableFbm(u, v, 6, 3, 263) * 0.18;
+      const ridge = Math.sin((u + warp) * Math.PI * 12) * 0.5 + 0.5;
+      const vor = tileableVoronoi(u, v, 5, 277);
+      const spore = Math.max(0, 1 - vor * 3.1);
+      const fbm = tileableFbm(u, v, 10, 3, 283);
+
+      if (spore > 0.25) {
+        return {
+          r: 68 + spore * 86,
+          g: 225 + spore * 30,
+          b: 158 + spore * 45,
+          h: 0.72 + spore * 0.24,
+          rough: 0.18 + (1 - spore) * 0.2,
+          ao: 1.0,
+        };
+      }
+
+      return {
+        r: 42 + ridge * 34 + fbm * 16,
+        g: 34 + ridge * 46 + fbm * 18,
+        b: 70 + ridge * 38 + fbm * 22,
+        h: 0.26 + ridge * 0.48 + fbm * 0.1,
+        rough: 0.56 + (1 - ridge) * 0.28,
+        ao: 0.68 + ridge * 0.32,
+      };
+    });
+  },
+
+  copperPbr(rx = 2, ry = 2): ProceduralPBRSet {
+    return buildPBRSet('pbr_copper', 256, rx, ry, 2.2, (u, v) => {
+      const vor = tileableVoronoi(u, v, 12, 307);
+      const fbm = tileableFbm(u, v, 10, 3, 313);
+      const dimple = Math.min(1, vor * 1.45);
+      return {
+        r: 198 + dimple * 34 + fbm * 12,
+        g: 108 + dimple * 26 + fbm * 10,
+        b: 62 + dimple * 18 + fbm * 8,
+        h: 0.34 + dimple * 0.52 + fbm * 0.08,
+        rough: 0.18 + (1 - dimple) * 0.22 + fbm * 0.08,
+        ao: 0.78 + dimple * 0.22,
+      };
+    });
+  },
+
+  freezerTilePbr(rx = 4, ry = 4): ProceduralPBRSet {
+    return buildPBRSet('pbr_freezerTile', 256, rx, ry, 2.8, (u, v) => {
+      const vor = tileableVoronoi(u, v, 7, 331);
+      const fbm = tileableFbm(u, v, 10, 4, 347);
+      const crack = vor > 0.42 ? Math.min(1, (vor - 0.42) * 5.2) : 0;
+      const border = u < 0.035 || u > 0.965 || v < 0.035 || v > 0.965;
+
+      if (border) {
+        return { r: 24, g: 58, b: 86, h: 0.15, rough: 0.58, ao: 0.65 };
+      }
+
+      return {
+        r: 48 + crack * 115 + fbm * 22,
+        g: 132 + crack * 98 + fbm * 24,
+        b: 186 + crack * 62 + fbm * 18,
+        h: 0.58 + crack * 0.34 + fbm * 0.08,
+        rough: 0.14 + (1 - crack) * 0.22 + fbm * 0.12,
+        ao: 0.78 + crack * 0.22,
+      };
+    });
+  },
 };

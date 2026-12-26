@@ -464,31 +464,55 @@ body,
 
 .weapon-slots {
   display: flex;
-  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 560px;
 }
 
 .slot-pip {
-  width: 32px;
   height: 22px;
-  display: flex;
+  padding: 0 7px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   font-weight: 700;
   background: rgba(10, 9, 20, 0.72);
   border: 2px solid var(--ink);
-  color: #9e93b8;
+  color: #8c82a8;
+  opacity: 0.62;
+  transition: transform 0.1s ease, background 0.1s ease, opacity 0.1s ease;
+}
+
+.slot-pip .pip-key {
+  color: var(--cyan);
+  font-weight: 800;
+}
+
+.slot-pip .pip-name {
+  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
 .slot-pip.unlocked {
   color: var(--cream);
+  background: rgba(14, 12, 28, 0.86);
+  opacity: 1;
 }
 
 .slot-pip.active {
   background: var(--frosting);
   color: var(--ink);
+  opacity: 1;
   transform: translateY(-2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.slot-pip.active .pip-key {
+  color: var(--ink);
 }
 
 /* Interact Prompt */

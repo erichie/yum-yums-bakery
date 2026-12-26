@@ -271,6 +271,154 @@ export class AudioEngine {
     this.tone(680, t + 0.32, 0.07, 'triangle', 0.18, this.sfxGain);
   }
 
+  public playWaffleBash(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Heavy cast-iron thud + heated sear hiss
+    this.playKick(t, 0.65, this.sfxGain);
+    this.tone(185, t, 0.18, 'triangle', 0.28, this.sfxGain, 640);
+    this.tone(420, t, 0.14, 'sine', 0.16, this.sfxGain);
+    this.noiseBurst(t + 0.02, 0.16, 1600, 'bandpass', 0.24);
+  }
+
+  public playWaffleBlock(parried = false): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Resonant cast-iron clang; timed parry adds bright reflect harmonic ring
+    this.tone(parried ? 1240 : 620, t, parried ? 0.34 : 0.18, 'triangle', parried ? 0.34 : 0.24, this.sfxGain);
+    this.tone(parried ? 1860 : 880, t + 0.01, parried ? 0.3 : 0.14, 'sine', parried ? 0.28 : 0.18, this.sfxGain);
+    this.noiseBurst(t, parried ? 0.18 : 0.1, parried ? 2600 : 1400, 'bandpass', parried ? 0.32 : 0.2);
+  }
+
+  public playSteamHiss(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Pressurized café steam jet hiss + subtle brass valve whistle
+    this.noiseBurst(t, 0.11, 2400 + Math.random() * 450, 'bandpass', 0.26);
+    this.tone(1680 + Math.random() * 180, t, 0.08, 'sine', 0.06, this.sfxGain);
+  }
+
+  public playSteamPurge(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Concussive valve pop + wide scalding steam blast
+    this.playKick(t, 0.55, this.sfxGain);
+    this.noiseBurst(t, 0.36, 1900, 'highpass', 0.48);
+    this.tone(720, t, 0.22, 'sawtooth', 0.16, this.sfxGain, 1500);
+  }
+
+  public playBoomerangThrow(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Aerodynamic gyro-whoosh + metallic ring shimmer
+    this.noiseBurst(t, 0.19, 1350, 'bandpass', 0.32);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.exponentialRampToValueAtTime(1180, t + 0.16);
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.2);
+  }
+
+  public playBoomerangCatch(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Crisp leather palm slap + stainless steel chime ring
+    this.noiseBurst(t, 0.06, 950, 'lowpass', 0.28);
+    this.tone(1320, t, 0.22, 'triangle', 0.22, this.sfxGain);
+    this.tone(1980, t + 0.015, 0.18, 'sine', 0.16, this.sfxGain);
+  }
+
+  public playMixerZap(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Whirring twin-beater motor hum + snappy plasma arc zap
+    const f = 310 + Math.random() * 90;
+    this.tone(f, t, 0.07, 'sawtooth', 0.14, this.sfxGain, 1200);
+    this.tone(1420 + Math.random() * 240, t, 0.05, 'square', 0.1, this.sfxGain, 2200);
+    this.noiseBurst(t, 0.05, 2200, 'bandpass', 0.16);
+  }
+
+  public playCookieRailSnap(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Mechanical ratchet click + crisp high-tech magnetic railgun crack
+    this.playKick(t, 0.45, this.sfxGain);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1950, t);
+    osc.frequency.exponentialRampToValueAtTime(210, t + 0.18);
+    g.gain.setValueAtTime(0.28, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.21);
+    this.noiseBurst(t, 0.12, 2800, 'highpass', 0.28);
+  }
+
+  public playSiphonPop(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Pneumatic café N2O cartridge pop + bubbly launch
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, t);
+    osc.frequency.exponentialRampToValueAtTime(110, t + 0.13);
+    g.gain.setValueAtTime(0.38, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.16);
+    this.noiseBurst(t, 0.1, 1450, 'bandpass', 0.26);
+  }
+
+  public playSiphonDetonate(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Frothy cryo-foam burst + sparkling ice crystal chime
+    this.playKick(t, 0.72, this.sfxGain);
+    this.noiseBurst(t, 0.34, 900, 'bandpass', 0.52);
+    this.tone(1180, t + 0.02, 0.22, 'triangle', 0.22, this.sfxGain);
+    this.tone(1760, t + 0.05, 0.24, 'sine', 0.18, this.sfxGain);
+  }
+
+  public playRollingPinSwing(heavy = false): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Deep wooden whoosh + gravity-collar hum
+    this.noiseBurst(t, heavy ? 0.28 : 0.18, heavy ? 620 : 880, 'bandpass', heavy ? 0.44 : 0.32);
+    this.tone(heavy ? 140 : 195, t, heavy ? 0.24 : 0.14, 'triangle', 0.26, this.sfxGain, 520);
+  }
+
+  public playRollingPinSlam(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Massive sub-bass gravity-collar thud + metallic fin chime
+    this.playKick(t, 0.88, this.sfxGain);
+    this.noiseBurst(t, 0.36, 420, 'lowpass', 0.58);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(32, t + 0.38);
+    g.gain.setValueAtTime(0.42, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.42);
+    this.tone(680, t + 0.02, 0.26, 'sine', 0.18, this.sfxGain);
+  }
+
   public playGrenadeThrow(): void {
     if (!this.ctx || !this.sfxGain) return;
     const t = this.ctx.currentTime;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RECIPE_PAGES } from './NarrativeData';
-import { WeaponId, WeaponSpec } from './WeaponSystem';
+import { WEAPON_ORDER, WEAPON_SPECS, WeaponId, WeaponSpec } from './WeaponSystem';
 import { WorldBubbleAnchor } from './AlienShipBuilder';
 import { GrayboxWing } from './GrayboxWorld';
 
@@ -79,6 +79,11 @@ export class HUD {
   }
 
   private buildDOM(initialTouchMode: boolean): void {
+    const weaponSlotsHtml = WEAPON_ORDER.map((id) => {
+      const spec = WEAPON_SPECS[id];
+      return `<div class="slot-pip" data-slot="${spec.slot}" data-weapon="${id}" title="${spec.name} [${spec.keyLabel}]"><span class="pip-key">${spec.keyLabel}</span><span class="pip-name">${spec.shortName}</span></div>`;
+    }).join('');
+
     this.root.innerHTML = `
       <div id="screen-fx"></div>
       <div id="world-bubbles-layer"></div>
@@ -161,10 +166,7 @@ export class HUD {
 
       <div class="hud-bottom-right">
         <div class="weapon-slots" id="weapon-slots">
-          <div class="slot-pip" data-slot="1">1</div>
-          <div class="slot-pip" data-slot="2">2</div>
-          <div class="slot-pip" data-slot="3">3</div>
-          <div class="slot-pip" data-slot="4">4</div>
+          ${weaponSlotsHtml}
         </div>
         <div class="weapon-card">
           <div class="weapon-name" id="weapon-name">BARE HANDS</div>
@@ -211,7 +213,7 @@ export class HUD {
           <span><span class="kbd">C/CTRL</span>Destiny Slide</span>
           <span><span class="kbd">SPACE×2</span>Double-Jump / Hold Glide</span>
           <span><span class="kbd">LMB/RMB</span>Fire / ADS / Slash</span>
-          <span><span class="kbd">1-4</span>Weapons</span>
+          <span><span class="kbd">1-9/0/-</span>Weapons</span>
           <span><span class="kbd">Q</span>Sourdough Bomb</span>
           <span><span class="kbd">F</span>450°F Super</span>
           <span><span class="kbd">E</span>Bake / Interact</span>
@@ -480,7 +482,7 @@ export class HUD {
     if (!activePage || !this.collectedPages.has(activePage.id)) {
       bodyEl.innerHTML = `
         <h2 style="font-family:'Bangers',cursive;font-size:2.2rem;letter-spacing:0.05em;">LOST RECIPE PAGES</h2>
-        <p style="margin-top:12px;font-size:1.05rem;">Explore the 4 wings of the <em>M.V. Epicurean</em> to recover Grandmother's 7 stolen recipe pages. Each page unlocks hilarious chef notes and intercepted alien research logs!</p>
+        <p style="margin-top:12px;font-size:1.05rem;">Explore the 6 zones of the <em>M.V. Epicurean</em> to recover Grandmother's 7 stolen recipe pages. Each page unlocks hilarious chef notes and intercepted alien research logs!</p>
       `;
       return;
     }
@@ -610,11 +612,13 @@ export class HUD {
     if (state.weapon) {
       this.weaponNameEl.textContent = state.weapon.name;
       if (state.weapon.isMelee) {
-        this.weaponAmmoEl.textContent = 'MELEE • RMB LUNGE';
+        this.weaponAmmoEl.textContent = state.weapon.altLabel ?? 'MELEE • RMB';
       } else if (state.isReloading) {
         this.weaponAmmoEl.textContent = 'RELOADING...';
       } else if (state.superActive) {
         this.weaponAmmoEl.textContent = '∞ / OVERDRIVE';
+      } else if (state.weapon.id === 'boomerang' && state.ammo === 0) {
+        this.weaponAmmoEl.textContent = 'IN FLIGHT • [R] RECALL';
       } else {
         this.weaponAmmoEl.textContent = `${state.ammo} / ${state.weapon.magSize}`;
       }
@@ -623,9 +627,9 @@ export class HUD {
       this.weaponAmmoEl.textContent = 'PRESS [E] TO INTERACT';
     }
 
-    const order: WeaponId[] = ['knife', 'frosting', 'torch', 'shotgun'];
     this.slotPips.forEach((pip, i) => {
-      const id = order[i];
+      const id = WEAPON_ORDER[i];
+      if (!id) return;
       pip.classList.toggle('unlocked', state.unlockedWeapons.has(id));
       pip.classList.toggle('active', state.weapon?.id === id);
     });
