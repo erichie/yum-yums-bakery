@@ -256,10 +256,10 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 1.15,
     scale: 1.14,
     maxSleeveZ: 0.253,
-    hipPos: [0.185, -0.092, -0.355],
+    hipPos: [0.185, -0.098, -0.355],
     adsPos: [0.0, -0.112, -0.365],
-    hipRot: [0.12, 0.16, 0.03],
-    adsRot: [0.04, 0.02, 0],
+    hipRot: [0.02, 0.08, 0.01],
+    adsRot: [0.01, 0.01, 0],
     reloadStage: [-0.04, 0.035, -0.045],
     maxAdsRecoilZ: 0.05,
   },
@@ -278,11 +278,12 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 1.35,
     scale: 0.98,
     maxSleeveZ: 0.26,
-    hipPos: [-0.24, -0.195, -0.35],
-    adsPos: [-0.015, -0.225, -0.34],
-    hipRot: [0.05, -0.52, 0.06],
-    adsRot: [0.05, -0.14, 0.03],
-    reloadStage: [0.04, -0.02, -0.04],
+    // Right-side Destiny carry matching all other weapons (swings cleanly to center 2-hand guard on ADS!)
+    hipPos: [0.245, -0.185, -0.355],
+    adsPos: [0.015, -0.215, -0.34],
+    hipRot: [0.04, 0.48, -0.05],
+    adsRot: [0.05, 0.10, -0.02],
+    reloadStage: [-0.05, -0.02, -0.04],
     maxAdsRecoilZ: 0.045,
   },
   steam: {
@@ -2259,8 +2260,8 @@ export class WeaponSystem {
         );
         const cantEnv =
           p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
-        reloadTiltY = 0.54 * cantEnv;
-        reloadTiltX = -0.26 * cantEnv;
+        reloadTiltY = -0.44 * cantEnv;
+        reloadTiltX = -0.24 * cantEnv;
         reloadOffY = -0.02 * cantEnv;
 
         if (crossedBeat(prevP, p, 0.24)) {
@@ -2779,12 +2780,12 @@ export class WeaponSystem {
           }
         }
       } else if (this.currentId === 'waffle') {
-        // Waffle Iron Shield: bold bash lunge + perimeter emitter extension + clamshell vent flash
+        // Waffle Iron Shield: bold inward bash lunge from right carry + perimeter emitter extension + clamshell vent flash
         if (this.shieldBashAnim > 0) {
           const bash = Math.sin(this.shieldBashAnim * Math.PI);
           reloadOffZ = this.shieldBashAnim > 0.72 ? 0.075 : -0.26 * bash;
-          reloadTiltY = -0.48 * bash;
-          reloadTiltZ = 0.22 * bash;
+          reloadTiltY = 0.48 * bash;
+          reloadTiltZ = -0.22 * bash;
           if (parts.lowerHandle) parts.lowerHandle.rotation.x = Math.sin(this.shieldBashAnim * Math.PI * 2) * 0.16;
         }
         if (parts.clamshellPivot) {

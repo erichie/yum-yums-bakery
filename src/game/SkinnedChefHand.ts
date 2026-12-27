@@ -27,54 +27,51 @@ interface FingerBindSpec {
 }
 
 // Canonical RIGHT-hand bind skeleton (s = +1; mirrored cleanly across X for LEFT hand s = -1)
-// Real human adult proportions (18.6cm length, 8.4cm knuckle width) with true parabolic MCP arch sloping down to pinky
-// and crisp proximal-to-distal finger taper (eliminates flat knuckle shelf & uniform tubular pegs!)
+// Real sturdy adult baker's hand proportions (18.6cm length, 8.8cm knuckle width):
+// Parabolic MCP knuckle arch sloping down to pinky + sturdy full phalanges with >=2.4mm inter-digit clearance (zero voxel bridges!)
 const RIGHT_FINGER_SPECS: readonly FingerBindSpec[] = [
-  // Index: strong expressive baker's finger (8.2cm; tip reaches middle distal nail base)
+  // Index: strong expressive baker's finger (8.2cm; sturdy fuller shaft & tip)
   {
-    mcp: [-0.0275, 0.0025, -0.075],
+    mcp: [-0.0312, 0.0025, -0.075],
     proxLen: 0.039,
     midLen: 0.024,
     distLen: 0.019,
-    radii: [0.0096, 0.0080, 0.0068, 0.0053],
+    radii: [0.0099, 0.0091, 0.0080, 0.0066],
   },
   // Middle: longest, keystone peak of parabolic knuckle arch (9.0cm)
   {
-    mcp: [-0.0080, 0.0062, -0.081],
+    mcp: [-0.0090, 0.0062, -0.081],
     proxLen: 0.043,
     midLen: 0.027,
     distLen: 0.020,
-    radii: [0.0100, 0.0084, 0.0071, 0.0055],
+    radii: [0.0102, 0.0094, 0.0083, 0.0068],
   },
   // Ring: gently stepped down from middle crown (8.4cm)
   {
-    mcp: [0.0115, 0.0015, -0.077],
+    mcp: [0.0132, 0.0015, -0.077],
     proxLen: 0.040,
     midLen: 0.025,
     distLen: 0.019,
-    radii: [0.0093, 0.0078, 0.0066, 0.0051],
+    radii: [0.0097, 0.0089, 0.0078, 0.0064],
   },
-  // Pinky: natural downward ulnar drop & compact anatomical taper (6.6cm; tip aligns with ring DIP crease)
+  // Pinky: natural downward ulnar drop & sturdy taper (6.6cm; tip aligns with ring DIP crease)
   {
-    mcp: [0.0290, -0.0055, -0.066],
+    mcp: [0.0332, -0.0055, -0.066],
     proxLen: 0.031,
     midLen: 0.019,
     distLen: 0.016,
-    radii: [0.0081, 0.0068, 0.0058, 0.0046],
+    radii: [0.0086, 0.0078, 0.0069, 0.0058],
   },
 ];
 
 // True anatomical adult thumb CMC saddle mount:
-// -0.28 rad (16°) natural palmar drop (kills horizontal baguette thumb!), +0.52 rad (30°) radial abduction,
-// +1.18 rad (68°) real human rest thumbnail plane so opposing pronates the thumb pad squarely onto the index/middle pads!
-// Lengths (4.1cm 1st metacarpal + 2.9cm prox + 2.2cm dist) -> open tip sits 40% up index prox phalanx,
-// while opposed fist clamps flush (<4mm) across curled fingers and O-pinch meets index pad (<5mm)!
-const THUMB_BASE_POS_RIGHT: [number, number, number] = [-0.0265, -0.010, -0.014];
+// -0.28 rad (16°) natural palmar drop, +0.52 rad (30°) radial abduction, +1.18 rad (68°) real human rest thumbnail plane!
+const THUMB_BASE_POS_RIGHT: [number, number, number] = [-0.0275, -0.010, -0.014];
 const THUMB_BASE_ROT_RIGHT: [number, number, number] = [-0.28, 0.52, 1.18];
 const THUMB_PROX_LEN = 0.041;
 const THUMB_MID_LEN = 0.029;
 const THUMB_DIST_LEN = 0.022;
-const THUMB_RADII: [number, number, number, number] = [0.0114, 0.0096, 0.0082, 0.0065];
+const THUMB_RADII: [number, number, number, number] = [0.0122, 0.0106, 0.0093, 0.0076];
 
 // Compute exact bind-pose world/hand-local coordinates of the 4 right-thumb joints
 function computeRightThumbBindPoints(): [number, number, number][] {
@@ -91,11 +88,11 @@ function computeRightThumbBindPoints(): [number, number, number][] {
 
 const RIGHT_THUMB_PTS = computeRightThumbBindPoints();
 
-// SDF Grid Bounds (covers exposed wrist z=+0.072 -> fingertips z=-0.184 & palmar-dropped thumb y=-0.050)
-const X_MIN = -0.098;
-const X_MAX = 0.058;
-const Y_MIN = -0.050;
-const Y_MAX = 0.036;
+// SDF Grid Bounds (covers exposed wrist z=+0.072 -> fingertips z=-0.184 & fuller baker hand width)
+const X_MIN = -0.100;
+const X_MAX = 0.062;
+const Y_MIN = -0.052;
+const Y_MAX = 0.038;
 const Z_MIN = -0.19;
 const Z_MAX = 0.078;
 
@@ -170,10 +167,10 @@ function sdFlattenedFingerCapsule(
   const dx = pax - bax * t;
   const dy = pay - bay * t;
   const dz = paz - baz * t;
-  // Subtle anatomical phalanx waisting in mid-shaft (-3.4%) + gentle condyle fullness at ends (+2.2%)
-  const waist = 1.0 - 0.034 * Math.sin(t * Math.PI) + 0.022 * Math.cos(t * Math.PI * 2);
-  // Flatter dorsal nail bed on distal tip (+dy) & fuller fleshy palmar pad (-dy)
-  const yScale = dy > 0 ? (isDistalTip ? 1.26 : 1.18) : 0.96;
+  // Gentle anatomical phalanx waisting (-2.2%) + subtle condyle fullness (+1.8%) — sturdy organic fingers, never spindly!
+  const waist = 1.0 - 0.022 * Math.sin(t * Math.PI) + 0.018 * Math.cos(t * Math.PI * 2);
+  // Natural rounded-oval cross section (only mild dorsal nail-bed flattening 1.14, plump palmar pad 0.94!)
+  const yScale = dy > 0 ? (isDistalTip ? 1.14 : 1.09) : 0.94;
   const r = (ra + (rb - ra) * t) * waist;
   return Math.sqrt(dx * dx + dy * yScale * (dy * yScale) + dz * dz) - r;
 }
@@ -235,15 +232,15 @@ function evalRightHandBindSdf(x: number, y: number, z: number): number {
   d = smin(d, radialBump, 0.0055);
 
   // 2. Sculpted Trapezoidal Adult Palm (parabolic transverse dorsal arch sloping smoothly down toward pinky!)
-  const archY = 0.0056 * (1 - Math.min(1, ((x + 0.006) / 0.043) ** 2));
-  const palmCore = sdEllipsoid(x, y - archY, z, 0.0, -0.0032, -0.041, 0.0420, 0.0158, 0.045);
+  const archY = 0.0056 * (1 - Math.min(1, ((x + 0.006) / 0.046) ** 2));
+  const palmCore = sdEllipsoid(x, y - archY, z, 0.001, -0.0032, -0.041, 0.0448, 0.0164, 0.045);
   d = smin(d, palmCore, 0.012);
 
   // Sloped dorsal metacarpal knuckle arch + 4 crisp bony MCP knuckle domes & sculpted extensor tendon ridges
-  const knuckBar = sdTaperedCapsule(x, y, z, -0.0285, 0.0032, -0.072, 0.0298, -0.0052, -0.064, 0.0112, 0.0092);
+  const knuckBar = sdTaperedCapsule(x, y, z, -0.0315, 0.0032, -0.072, 0.0335, -0.0052, -0.064, 0.0116, 0.0096);
   d = smin(d, knuckBar, 0.0095);
   // Softly blended palmar metacarpal cushion (zero harsh horizontal ledge shadow!)
-  const palmarMound = sdTaperedCapsule(x, y, z, -0.0265, -0.0062, -0.069, 0.0275, -0.0086, -0.062, 0.0088, 0.0078);
+  const palmarMound = sdTaperedCapsule(x, y, z, -0.0295, -0.0064, -0.069, 0.0310, -0.0088, -0.062, 0.0092, 0.0082);
   d = smin(d, palmarMound, 0.0135);
 
   const knuckArchBoost = [0.0046, 0.0052, 0.0040, 0.0032];
@@ -278,7 +275,7 @@ function evalRightHandBindSdf(x: number, y: number, z: number): number {
   const palmHollow = sdEllipsoid(x, y, z, 0.002, -0.0268, -0.044, 0.022, 0.0082, 0.023);
   d = smax(d, -palmHollow, 0.012);
 
-  // Real Anatomical Sloped Palmar Inter-Digital Webs (Commissures) extending 12mm distal on palmar side
+  // Real Anatomical Sloped Palmar Inter-Digital Webs (Commissures) extending 10.5mm distal on palmar side (crisp separation!)
   for (let f = 0; f < 3; f++) {
     const mA = RIGHT_FINGER_SPECS[f].mcp;
     const mB = RIGHT_FINGER_SPECS[f + 1].mcp;
@@ -290,15 +287,15 @@ function evalRightHandBindSdf(x: number, y: number, z: number): number {
       y,
       z,
       wx,
-      wy - 0.0032,
+      wy - 0.0034,
       wz + 0.004,
       wx,
       wy - 0.0052,
-      wz - 0.0125,
-      0.0062,
-      0.0044
+      wz - 0.0105,
+      0.0056,
+      0.0038
     );
-    d = smin(d, webBridge, 0.0060);
+    d = smin(d, webBridge, 0.0052);
   }
 
   // Sculpted Fleshy First-Dorsal-Interosseous Thumb Web anchored PROXIMAL to Index MCP (z=-0.048..-0.058)
@@ -341,8 +338,8 @@ function evalRightHandBindSdf(x: number, y: number, z: number): number {
     const seg = sdFlattenedFingerCapsule(x, y, z, a[0], a[1], a[2], b[0], b[1], b[2], THUMB_RADII[i], THUMB_RADII[i + 1], i === 2);
     dThumb = Math.min(dThumb, seg);
   }
-  const thumbMcpNode = sdEllipsoid(x, y, z, t1[0], t1[1] + 0.0008, t1[2], 0.0100, 0.0088, 0.0084);
-  const thumbIpNode = sdEllipsoid(x, y, z, t2[0], t2[1] + 0.0006, t2[2], 0.0085, 0.0076, 0.0072);
+  const thumbMcpNode = sdEllipsoid(x, y, z, t1[0], t1[1] + 0.0008, t1[2], 0.0110, 0.0098, 0.0092);
+  const thumbIpNode = sdEllipsoid(x, y, z, t2[0], t2[1] + 0.0006, t2[2], 0.0096, 0.0086, 0.0080);
   dThumb = smin(dThumb, thumbMcpNode, 0.0032);
   dThumb = smin(dThumb, thumbIpNode, 0.0028);
   d = smin(d, dThumb, 0.0085);
@@ -1603,12 +1600,12 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
     pip.add(dip);
 
     // Real 3D curved anatomical fingernail plate (72% finger width, covering distal 58% right up to fingertip!)
-    const nailMidR = 0.46 * (sp.radii[2] + sp.radii[3]);
-    const nailSurfY = nailMidR / 1.26;
+    const nailMidR = 0.48 * (sp.radii[2] + sp.radii[3]);
+    const nailSurfY = nailMidR / 1.14;
     const nailGroup = new THREE.Group();
-    nailGroup.position.set(0, nailSurfY - 0.00025, -sp.distLen * 0.62);
+    nailGroup.position.set(0, nailSurfY - 0.0002, -sp.distLen * 0.60);
     nailGroup.rotation.x = 0.07;
-    nailGroup.scale.set(sp.radii[3] * 1.48, sp.radii[3] * 0.42, sp.distLen * 0.62);
+    nailGroup.scale.set(sp.radii[3] * 1.46, sp.radii[3] * 0.42, sp.distLen * 0.60);
     const nailPlate = new THREE.Mesh(cachedNailGeo!, nailMat);
     nailPlate.userData.skipNormalOutline = true;
     nailGroup.add(nailPlate);
@@ -1637,12 +1634,12 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
   thumbMcp.add(thumbIp);
 
   // Real 3D curved thumbnail plate seated flush on distal thumb nail bed (74% width, distal 60% length!)
-  const thumbMidR = 0.46 * (THUMB_RADII[2] + THUMB_RADII[3]);
-  const thumbSurfY = thumbMidR / 1.26;
+  const thumbMidR = 0.48 * (THUMB_RADII[2] + THUMB_RADII[3]);
+  const thumbSurfY = thumbMidR / 1.14;
   const thumbNailGroup = new THREE.Group();
-  thumbNailGroup.position.set(0, thumbSurfY - 0.00025, -THUMB_DIST_LEN * 0.58);
+  thumbNailGroup.position.set(0, thumbSurfY - 0.0002, -THUMB_DIST_LEN * 0.56);
   thumbNailGroup.rotation.x = 0.08;
-  thumbNailGroup.scale.set(THUMB_RADII[3] * 1.54, THUMB_RADII[3] * 0.44, THUMB_DIST_LEN * 0.60);
+  thumbNailGroup.scale.set(THUMB_RADII[3] * 1.50, THUMB_RADII[3] * 0.44, THUMB_DIST_LEN * 0.58);
   const thumbNailPlate = new THREE.Mesh(cachedNailGeo!, nailMat);
   thumbNailPlate.userData.skipNormalOutline = true;
   thumbNailGroup.add(thumbNailPlate);

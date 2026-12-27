@@ -857,16 +857,18 @@ export const WeaponModels = {
     magazine.add(bagBody);
     g.add(magazine);
 
-    // 1. Lush Solid Pink Buttercream Core (gauge)
+    // 1. Watertight Solid Pink Buttercream Core (gauge) — CLOSED at BOTH ends (radius 0.0001) so ZERO rear hole ever shows as ammo drains!
     const { geo: gaugeGeo } = makeCenteredLathe(
       [
-        [0.018, 0.0],
+        [0.0001, 0.0],
+        [0.018, 0.004],
         [0.032, 0.045],
         [0.056, 0.115],
         [0.072, 0.185],
         [0.068, 0.238],
-        [0.042, 0.272],
-        [0.018, 0.288],
+        [0.046, 0.270],
+        [0.024, 0.286],
+        [0.0001, 0.292],
       ],
       32
     );
@@ -877,20 +879,20 @@ export const WeaponModels = {
       const vz = gPos.getZ(i);
       const ang = Math.atan2(vz, vx);
       // Soft creamy buttercream contours inside the pleated clear pastry bag
-      const swirl = 1 + Math.sin(ang * 5 + vy * 24) * 0.028 + Math.cos(ang * 3 - vy * 14) * 0.016;
+      const swirl = 1 + Math.sin(ang * 5 + vy * 24) * 0.026 + Math.cos(ang * 3 - vy * 14) * 0.014;
       gPos.setX(i, vx * swirl);
       gPos.setZ(i, vz * swirl * 0.94);
     }
     gaugeGeo.computeVertexNormals();
     gaugeGeo.rotateX(Math.PI / 2); // narrow tip at -Z, wide belly toward +Z
-    gaugeGeo.translate(0, 0, 0.144); // tip pinned at local z = 0, rear gather at z = +0.288
+    gaugeGeo.translate(0, 0, 0.146); // tip pinned at local z = 0, closed rounded rear dome at z = +0.292
     gaugeGeo.computeBoundingBox();
     const gauge = new THREE.Mesh(gaugeGeo, brightPinkFrosting);
     gauge.position.set(0, 0, -0.295);
     gauge.renderOrder = 1;
     bagBody.add(gauge);
 
-    // 2. Smoothly Sculpted 36-Segment Pleated Translucent Pastry Bag Cone (z = -0.295 to +0.008)
+    // 2. Smoothly Sculpted 36-Segment Pleated Translucent Pastry Bag Cone (closed at rear tie — ZERO open tube hole!)
     const { geo: bagGeo } = makeCenteredLathe(
       [
         [0.023, 0.0],
@@ -900,6 +902,7 @@ export const WeaponModels = {
         [0.072, 0.245],
         [0.046, 0.278],
         [0.022, 0.303], // tightly cinched at red elastic tie (z = +0.008)
+        [0.0001, 0.306],
       ],
       36
     );
@@ -1304,20 +1307,11 @@ export const WeaponModels = {
     wheel.add(knob, mark);
     g.add(wheel);
 
-    // 4. Swept Perforated Stainless Heat-Shield Burner Sleeve + Stepped Weathered Brass Nozzle (blowtorch_keyframe_v2!)
-    const burnerCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.062, -0.048),
-      new THREE.Vector3(0, 0.072, -0.13),
-      new THREE.Vector3(0, 0.073, -0.255),
-    ]);
-    const burnerGeo = new THREE.TubeGeometry(burnerCurve, 18, 0.020, 18, false);
-    burnerGeo.computeBoundingBox();
-    const burnerCenter = new THREE.Vector3();
-    burnerGeo.boundingBox!.getCenter(burnerCenter);
-    burnerGeo.translate(-burnerCenter.x, -burnerCenter.y, -burnerCenter.z);
-    burnerGeo.computeBoundingBox();
+    // 4. Dead-Straight Horizontal Perforated Stainless Heat-Shield Burner Barrel + Level Stepped Brass Nozzle (NO curve!)
+    const burnerGeo = new THREE.CylinderGeometry(0.020, 0.020, 0.214, 20);
+    burnerGeo.rotateX(Math.PI / 2);
     const burnerPipe = new THREE.Mesh(burnerGeo, perfBarrelMat);
-    burnerPipe.position.copy(burnerCenter);
+    burnerPipe.position.set(0, 0.068, -0.152);
     addBalancedInkOutline(burnerPipe, 0.0016);
     g.add(burnerPipe);
 
@@ -1333,7 +1327,7 @@ export const WeaponModels = {
     addBalancedInkOutline(rearDial, 0.0013);
     g.add(rearDial);
 
-    // Stepped Machined Brass Flame Nozzle Collar & Tip (blowtorch_keyframe_v2!)
+    // Stepped Machined Brass Flame Nozzle Collar & Tip aligned dead-straight on y = 0.068
     const { geo: nozzleGeo } = makeCenteredLathe(
       [
         [0.022, 0.0],
@@ -1347,13 +1341,13 @@ export const WeaponModels = {
     );
     const brassNozzle = new THREE.Mesh(nozzleGeo, brassMat);
     brassNozzle.rotation.x = Math.PI / 2;
-    brassNozzle.position.set(0, 0.073, -0.278);
+    brassNozzle.position.set(0, 0.068, -0.278);
     addBalancedInkOutline(brassNozzle, 0.0016);
     g.add(brassNozzle);
 
     // === SUBTLE ALIEN TECH (< 8%): Micro plasma-pilot ring inside nozzle + sleek recessed top fuel LED strip ===
     const spinCore = new THREE.Group();
-    spinCore.position.set(0, 0.073, -0.308);
+    spinCore.position.set(0, 0.068, -0.308);
     const pilotRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.0175, 0.003, 8, 16),
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
@@ -1371,7 +1365,7 @@ export const WeaponModels = {
     gauge.position.set(0, 0.093, -0.008);
     g.add(gauge);
 
-    // Dramatic 3x Bolder Blue-Core / Blazing Amber-Orange Culinary Jet Flame (additive, depthWrite:false, skipNormalOutline!)
+    // Dramatic 3x Bolder Blue-Core / Blazing Amber-Orange Culinary Jet Flame (aligned straight on y = 0.068!)
     const flame = new THREE.Group();
     const outerFlame = new THREE.Mesh(
       new THREE.ConeGeometry(0.042, 0.36, 16),
@@ -1405,7 +1399,7 @@ export const WeaponModels = {
       [0, 0, -0.05, 0.10, 0x52f6ff],
     ]);
     flame.add(outerFlame, innerFlame, flameGlow);
-    flame.position.set(0, 0.073, -0.312);
+    flame.position.set(0, 0.068, -0.312);
     g.add(flame);
 
     // Authored Grips: Hand seated down on upper canister grip collar so fingers wrap visibly around front/side & index reaches trigger!
