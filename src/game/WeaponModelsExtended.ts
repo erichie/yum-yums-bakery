@@ -190,17 +190,17 @@ export const WeaponModelsExtended = {
     const g = new THREE.Group();
 
     const castIron = earthMat({
-      color: 0xffffff,
+      color: 0xdce2ee,
       map: getCastIronWaffleTex(),
-      roughness: 0.62,
-      metalness: 0.28,
-      envMapIntensity: 0.26,
+      roughness: 0.46,
+      metalness: 0.40,
+      envMapIntensity: 0.42,
     });
     const seasonedIron = earthMat({
-      color: 0x353944,
-      roughness: 0.54,
-      metalness: 0.32,
-      envMapIntensity: 0.28,
+      color: 0x545d72,
+      roughness: 0.36,
+      metalness: 0.44,
+      envMapIntensity: 0.46,
     });
     const walnutMat = earthMat({
       color: 0xffffff,
@@ -278,8 +278,8 @@ export const WeaponModelsExtended = {
     const barV = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.305, 0.036), seasonedIron);
     const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.008, 8, 28), seasonedIron);
     gridGroup.add(barH, barV, innerRing);
-    const pocketMat = earthMat({ color: 0xffffff, map: getCastIronWaffleTex(), roughness: 0.56, metalness: 0.28 });
-    const pocketCapMat = earthMat({ color: 0x5c6476, roughness: 0.40, metalness: 0.36, envMapIntensity: 0.38 });
+    const pocketMat = earthMat({ color: 0xe2e8f2, map: getCastIronWaffleTex(), roughness: 0.42, metalness: 0.42 });
+    const pocketCapMat = earthMat({ color: 0x8692ab, roughness: 0.28, metalness: 0.48, envMapIntensity: 0.52 });
     for (let gx = -3; gx <= 3; gx++) {
       for (let gy = -3; gy <= 3; gy++) {
         if (gx === 0 || gy === 0) continue;
@@ -345,6 +345,21 @@ export const WeaponModelsExtended = {
       const knob = buildWoodHandle(0.052);
       knob.position.set(sx * 0.208, 0, 0);
       shieldRoot.add(collar, knob);
+    }
+
+    // Warm amber-orange heated seam coil peeking subtly around clamshell rim + 4 gleaming brass perimeter rivets
+    const heatSeam = new THREE.Mesh(
+      new THREE.TorusGeometry(0.164, 0.0032, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff8224 })
+    );
+    heatSeam.position.z = -0.004;
+    shieldRoot.add(heatSeam);
+    for (const deg of [0, 90, 180, 270]) {
+      const r = (deg * Math.PI) / 180;
+      const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.022, 10), brassMat);
+      stud.rotation.x = Math.PI / 2;
+      stud.position.set(Math.cos(r) * 0.152, Math.sin(r) * 0.152, 0.012);
+      shieldRoot.add(stud);
     }
 
     // === SUBTLE ALIEN TECH (< 8%): Electromagnetic perimeter rim coil + 4 cyan nodes (shellPips) ===
@@ -477,11 +492,11 @@ export const WeaponModelsExtended = {
       envMapIntensity: 0.40,
     });
     const brassMat = earthMat({
-      color: 0xffffff,
+      color: 0xffecc4,
       map: getWeatheredBrassTex(),
-      metalness: 0.38,
-      roughness: 0.24,
-      envMapIntensity: 0.38,
+      metalness: 0.46,
+      roughness: 0.20,
+      envMapIntensity: 0.48,
     });
     const walnutMat = earthMat({
       color: 0xffffff,
@@ -582,12 +597,17 @@ export const WeaponModelsExtended = {
     addBalancedInkOutline(armPipe, 0.0014);
     wandBallJoint.add(armPipe);
 
-    // Black Heat-Insulated Rubber Grip Sleeve (cradled cleanly by left hand!)
-    const rubberSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.135, 14), rubberMat);
+    // Black Heat-Insulated Ribbed Rubber Grip Sleeve (cradled cleanly by left hand — unmistakably insulated!)
+    const rubberSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.0195, 0.0195, 0.135, 16), rubberMat);
     rubberSleeve.rotation.x = Math.PI / 2;
     rubberSleeve.position.set(0, 0, -0.132);
     addBalancedInkOutline(rubberSleeve, 0.0015);
     wandBallJoint.add(rubberSleeve);
+    for (let r = 0; r < 5; r++) {
+      const gripRib = new THREE.Mesh(new THREE.TorusGeometry(0.0202, 0.0022, 6, 16), rubberMat);
+      gripRib.position.set(0, 0, -0.084 - r * 0.024);
+      wandBallJoint.add(gripRib);
+    }
 
     // 4-Hole Fluted Stainless Frothing Nozzle Tip
     const { geo: tipGeo } = makeCenteredLathe(
@@ -722,13 +742,13 @@ export const WeaponModelsExtended = {
     steamVentFx.visible = false;
     g.add(steamVentFx);
 
-    // Top-Mounted Chrome Analog Pressure Gauge bolted via brass bracket directly to rear manifold (never floats during vial swap!)
+    // Top-Mounted Chrome Analog Pressure Gauge canted ~12° right so ADS sightline stays razor-clear!
     const gaugeBracket = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
           new THREE.Vector3(0.0, 0.056, 0.018),
-          new THREE.Vector3(0.022, 0.088, 0.016),
-          new THREE.Vector3(0.0, 0.118, -0.006),
+          new THREE.Vector3(0.026, 0.088, 0.014),
+          new THREE.Vector3(0.016, 0.118, -0.006),
         ]),
         10,
         0.0048,
@@ -739,12 +759,12 @@ export const WeaponModelsExtended = {
     );
     const dialCase = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.014, 20), chromeMat);
     dialCase.rotation.x = Math.PI / 2;
-    dialCase.position.set(0.0, 0.132, -0.008);
+    dialCase.position.set(0.016, 0.132, -0.008);
     addBalancedInkOutline(dialCase, 0.0013);
     const dialFace = new THREE.Mesh(new THREE.CircleGeometry(0.0185, 20), dialFaceMat);
-    dialFace.position.set(0.0, 0.132, 0.000);
+    dialFace.position.set(0.016, 0.132, 0.000);
     const needle = new THREE.Group();
-    needle.position.set(0.0, 0.132, 0.0015);
+    needle.position.set(0.016, 0.132, 0.0015);
     const needleBar = new THREE.Mesh(
       new THREE.BoxGeometry(0.0026, 0.014, 0.002),
       new THREE.MeshBasicMaterial({ color: 0xe03131 })
@@ -824,9 +844,9 @@ export const WeaponModelsExtended = {
     const bladeMat = earthMat({
       color: 0xffffff,
       map: getBrushedSteelTex(),
-      metalness: 0.40,
-      roughness: 0.18,
-      envMapIntensity: 0.40,
+      metalness: 0.50,
+      roughness: 0.14,
+      envMapIntensity: 0.54,
     });
     const brightSteel = earthMat({ color: 0xffffff, map: getBrushedSteelTex(), metalness: 0.40, roughness: 0.18, envMapIntensity: 0.40 });
     const rosewood = earthMat({
@@ -919,12 +939,12 @@ export const WeaponModelsExtended = {
       }
     }
 
-    // === SUBTLE ALIEN TECH (< 8%): Gyro-return stabilizer ring around offset tang ===
+    // === SUBTLE ALIEN TECH (< 8%): Sleek forged brass/steel aerodynamic finger-ring gyro bolster ===
     const gyroRing = new THREE.Group();
     gyroRing.position.set(0, 0.002, -0.038);
-    const ringHousing = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.007, 8, 20), slateTech);
+    const ringHousing = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0044, 8, 22), brassRivet);
     const gauge = new THREE.Mesh(
-      new THREE.TorusGeometry(0.035, 0.003, 6, 20),
+      new THREE.TorusGeometry(0.031, 0.0020, 6, 22),
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
     );
     gyroRing.add(ringHousing, gauge);
@@ -1864,11 +1884,11 @@ export const WeaponModelsExtended = {
     const g = new THREE.Group();
 
     const mapleMat = earthMat({
-      color: 0xffffff,
+      color: 0xffebd0,
       map: getFlourMapleTex(),
-      roughness: 0.56,
+      roughness: 0.46,
       metalness: 0.0,
-      envMapIntensity: 0.16,
+      envMapIntensity: 0.22,
     });
     const brassMat = earthMat({
       color: 0xffffff,
@@ -1935,26 +1955,33 @@ export const WeaponModelsExtended = {
       g.add(handle);
     }
 
-    // === SUBTLE ALIEN TECH (< 8%): Bolted gravity-accelerator center collar + 4 flare-out micro-fins ===
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.054, 20), slateTech);
+    // === SUBTLE ALIEN TECH (< 8%): Chamfered forged-iron & brass gravity gyro collar + 4 sleek micro-fins ===
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.048, 22), slateTech);
     collar.rotation.z = Math.PI / 2;
     addBalancedInkOutline(collar, 0.0016);
     g.add(collar);
+    for (const fx of [-0.025, 0.025]) {
+      const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.0575, 0.0575, 0.0065, 22), brassMat);
+      flange.rotation.z = Math.PI / 2;
+      flange.position.x = fx;
+      addBalancedInkOutline(flange, 0.0012);
+      g.add(flange);
+    }
 
     // Recessed Violet Gravity Energy Vents (gauge)
     const gauge = new THREE.Mesh(
-      new THREE.TorusGeometry(0.057, 0.0042, 8, 24),
-      new THREE.MeshBasicMaterial({ color: 0xa86bff })
+      new THREE.TorusGeometry(0.0565, 0.0040, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xb678ff })
     );
     gauge.rotation.y = Math.PI / 2;
     g.add(gauge);
 
-    // 4 Hinged Flare-Out Shockwave Micro-Fins (parts.shellPips)
+    // 4 Sleek Hinged Flare-Out Shockwave Micro-Fins (parts.shellPips)
     const shellPips: THREE.Mesh[] = [];
     for (let i = 0; i < 4; i++) {
       const ang = (i * Math.PI) / 2 + Math.PI / 4;
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.012, 0.016), slateTech);
-      const r = 0.058;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.009, 0.012), brassMat);
+      const r = 0.057;
       fin.position.set(0, Math.cos(ang) * r, Math.sin(ang) * r);
       fin.rotation.x = ang;
       fin.userData.baseAngle = ang;

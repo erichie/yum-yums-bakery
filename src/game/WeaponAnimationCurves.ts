@@ -155,10 +155,11 @@ export function setHandGrip(
     pose.fingers[i].dipCurl = c * 0.68 * cascade;
     pose.fingers[i].splay = (i - 1.5) * spread;
   }
-  pose.thumb.cmcPitch = 0.22 + thumbCurl * 0.38;
-  pose.thumb.cmcOppose = thumbOppose;
-  pose.thumb.mcpCurl = thumbCurl * 0.88;
-  pose.thumb.ipCurl = thumbCurl * 0.95;
+  // Keep thumb wrapping cleanly ACROSS the front/outside of curled index & middle fingers (never tucked underneath!)
+  pose.thumb.cmcPitch = 0.14 + thumbCurl * 0.24;
+  pose.thumb.cmcOppose = Math.max(thumbOppose, 0.36);
+  pose.thumb.mcpCurl = thumbCurl * 0.68;
+  pose.thumb.ipCurl = thumbCurl * 0.72;
 }
 
 /**

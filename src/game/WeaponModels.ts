@@ -608,23 +608,23 @@ export const WeaponModels = {
     const damascusBlade = earthMat({
       color: 0xffffff,
       map: getBrushedSteelTex(),
-      metalness: 0.40,
-      roughness: 0.22,
-      envMapIntensity: 0.40,
+      metalness: 0.50,
+      roughness: 0.16,
+      envMapIntensity: 0.54,
     });
     const brightSteel = earthMat({
       color: 0xffffff,
       map: getBrushedSteelTex(),
-      metalness: 0.40,
-      roughness: 0.18,
-      envMapIntensity: 0.40,
+      metalness: 0.48,
+      roughness: 0.14,
+      envMapIntensity: 0.52,
     });
     const pakkawood = earthMat({
-      color: 0xffffff,
+      color: 0xffd8bc,
       map: getWalnutWoodTex(),
       metalness: 0.04,
-      roughness: 0.48,
-      envMapIntensity: 0.18,
+      roughness: 0.40,
+      envMapIntensity: 0.24,
     });
     const brassRivet = earthMat({
       color: 0xe3b959,
@@ -723,30 +723,26 @@ export const WeaponModels = {
     fuller.position.set(0, 0.210, 0.006);
     bladePivot.add(fuller);
 
-    // === SUBTLE ALIEN TECH (< 8%): Twin heel micro-capacitors + spine cyan plasma filament (chef_knife_turnaround.png) ===
+    // === SUBTLE ALIEN TECH (< 8%): Recessed brass heat-sink channel + spine cyan thermal filament + compact brass heel micro-caps ===
+    const spineChannel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.0058, 0.208, 0.0044),
+      brassRivet
+    );
+    spineChannel.position.set(0, 0.212, 0.0155);
+    bladePivot.add(spineChannel);
     const gauge = new THREE.Mesh(
-      new THREE.BoxGeometry(0.0042, 0.205, 0.0048),
+      new THREE.BoxGeometry(0.0038, 0.202, 0.0042),
       new THREE.MeshBasicMaterial({ color: 0x3ef5ff })
     );
-    gauge.position.set(0, 0.212, 0.0175);
+    gauge.position.set(0, 0.212, 0.0182);
     bladePivot.add(gauge);
 
-    // Clamped twin micro-capacitors on left blade heel with coiled feed wire to spine filament (chef_knife_turnaround.png)
+    // Compact recessed brass bolster micro-capacitor (replaces stray dark heel squares!)
     const heelCap = new THREE.Group();
-    heelCap.position.set(-0.0065, 0.125, 0.002);
-    for (const [cz, ch] of [[-0.0045, 0.022], [0.0045, 0.018]] as const) {
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0038, ch, 10), slateTech);
-      cyl.position.set(0, 0, cz);
-      heelCap.add(cyl);
-    }
-    const clampStrap = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.0055, 0.022), brightSteel);
-    const feedCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.0, 0.011, 0.004),
-      new THREE.Vector3(-0.003, 0.022, 0.012),
-      new THREE.Vector3(0.004, 0.028, 0.015),
-    ]);
-    const feedWire = new THREE.Mesh(new THREE.TubeGeometry(feedCurve, 8, 0.0014, 6, false), slateTech);
-    heelCap.add(clampStrap, feedWire);
+    heelCap.position.set(-0.0045, 0.112, 0.010);
+    const capCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.018, 10), brassRivet);
+    const clampStrap = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.0045, 0.014), brightSteel);
+    heelCap.add(capCyl, clampStrap);
     bladePivot.add(heelCap);
 
     const spinCore = new THREE.Group();
@@ -761,20 +757,20 @@ export const WeaponModels = {
     spinCore.add(capBody, capRing);
     bladePivot.add(spinCore);
 
-    // Authored Grips (tight confident chef pinch-grip around Pakkawood handle & bolster)
+    // Authored Grips (locked authoritative chef pinch-grip around Pakkawood handle & bolster — ZERO finger air gap!)
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.025, -0.078, 0.098],
-        rot: [0.06, -0.16, -1.48],
+        pos: [0.020, -0.072, 0.086],
+        rot: [0.06, -0.14, -1.48],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [1.1, 1.38, 0.88, -0.04],
-          [1.14, 1.4, 0.9, 0.0],
-          [1.14, 1.38, 0.88, 0.02],
-          [1.12, 1.34, 0.84, 0.04]
+          [1.24, 1.48, 0.94, -0.02],
+          [1.30, 1.54, 0.98, 0.0],
+          [1.32, 1.54, 0.98, 0.01],
+          [1.26, 1.46, 0.92, 0.03]
         ),
-        thumb: { cmcPitch: 0.42, cmcOppose: 0.54, mcpCurl: 0.52, ipCurl: 0.56 },
+        thumb: { cmcPitch: 0.24, cmcOppose: 0.48, mcpCurl: 0.36, ipCurl: 0.40 },
         visible: true,
       },
       left: {
@@ -984,8 +980,8 @@ export const WeaponModels = {
 
     const gatheredTail = new THREE.Mesh(tailGeo, whiteCuffMat);
     gatheredTail.rotation.set(Math.PI / 2, 0.18, 0);
-    gatheredTail.scale.setScalar(0.84);
-    gatheredTail.position.set(-0.008, 0.003, 0.048);
+    gatheredTail.scale.setScalar(0.72);
+    gatheredTail.position.set(-0.008, 0.002, 0.044);
     addBalancedInkOutline(gatheredTail, 0.0014);
     bagBody.add(gatheredTail);
 
@@ -1082,7 +1078,8 @@ export const WeaponModels = {
 
     const metalTip = new THREE.Mesh(tipGeo, brightSilver);
     metalTip.rotation.x = Math.PI / 2;
-    metalTip.position.set(0, 0, -0.36);
+    metalTip.scale.set(1.16, 1.18, 1.16);
+    metalTip.position.set(0, 0, -0.365);
     addBalancedInkOutline(metalTip, 0.0015);
     g.add(metalTip);
 
@@ -1096,14 +1093,14 @@ export const WeaponModels = {
     rosette.add(swirlBase, swirlPeak);
     g.add(rosette);
 
-    // First-person muzzle burst VFX (soft painterly strawberry-pink buttercream puff + cyan mist — ZERO hard torus rings!)
+    // First-person muzzle burst VFX (bold painterly buttercream ribbon/splatter burst — dynamically tinted Pink or Blue!)
     const muzzleFx = new THREE.Group();
-    muzzleFx.position.set(0, 0, -0.43);
+    muzzleFx.position.set(0, 0, -0.44);
     const frostPuff = createPainterlyPuffCloud([
-      [0.0, 0.0, -0.015, 0.14, 0xff94cc],
-      [-0.022, 0.014, -0.032, 0.1, 0xffd6ec],
-      [0.02, -0.012, -0.028, 0.1, 0xff78be],
-      [0.0, 0.006, -0.045, 0.09, 0x7ef7ff],
+      [0.0, 0.0, -0.02, 0.22, 0xff94cc],
+      [-0.032, 0.022, -0.048, 0.16, 0xffd6ec],
+      [0.030, -0.018, -0.042, 0.16, 0xff78be],
+      [0.0, 0.012, -0.075, 0.14, 0xff94cc],
     ]);
     muzzleFx.add(frostPuff);
     muzzleFx.visible = false;
@@ -1229,21 +1226,21 @@ export const WeaponModels = {
       roughness: 0.24,
       envMapIntensity: 0.36,
     });
-    const matteBlack = earthMat({ color: 0x262630, metalness: 0.10, roughness: 0.54 });
-    const redPlastic = earthMat({ color: 0xffffff, map: getCrimsonAnodizedTex(), roughness: 0.38, metalness: 0.08 });
+    const matteBlack = earthMat({ color: 0x353948, metalness: 0.24, roughness: 0.42, envMapIntensity: 0.34 });
+    const redPlastic = earthMat({ color: 0xffffff, map: getCrimsonAnodizedTex(), roughness: 0.34, metalness: 0.10 });
 
     // 1. Removable Butane Fuel Canister (parts.magazine at (0, -0.12, 0))
     const magazine = new THREE.Group();
     magazine.position.set(0, -0.12, 0);
 
-    // CylinderGeometry gives perfectly linear V UVs so "KITCHEN / TORCH / BUTANE FUEL" renders unstretched
+    // CylinderGeometry gives perfectly linear V UVs so "KITCHEN / TORCH / BUTANE FUEL" renders unstretched & faces camera!
     const bottleGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.196, 24, 1, false);
     bottleGeo.computeBoundingBox();
     const bottle = new THREE.Mesh(
       bottleGeo,
-      earthMat({ color: 0xffffff, map: getButaneTex(), roughness: 0.38, metalness: 0.1 })
+      earthMat({ color: 0xffffff, map: getButaneTex(), roughness: 0.36, metalness: 0.12 })
     );
-    bottle.rotation.y = -0.35; // Center "KITCHEN / TORCH / BUTANE FUEL" cleanly toward camera
+    bottle.rotation.y = 0.25; // Face vintage culinary butane label cleanly toward camera!
     addBalancedInkOutline(bottle, 0.0018);
 
     const { geo: shoulderGeo } = makeCenteredLathe(
@@ -1460,38 +1457,38 @@ export const WeaponModels = {
     gauge.position.set(0, 0.093, -0.008);
     g.add(gauge);
 
-    // Dramatic 3x Bolder Blue-Core / Blazing Amber-Orange Culinary Jet Flame (aligned straight on y = 0.068!)
+    // Ferocious High-Contrast Cobalt-Blue Plasma Core + Roaring Golden-Orange Culinary Jet Flame (aligned straight on y = 0.068!)
     const flame = new THREE.Group();
     const outerFlame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.042, 0.36, 16),
+      new THREE.ConeGeometry(0.054, 0.44, 16),
       new THREE.MeshBasicMaterial({
-        color: 0xff8c24,
+        color: 0xff7b14,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.84,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
     outerFlame.rotation.x = -Math.PI / 2;
-    outerFlame.position.z = -0.175;
+    outerFlame.position.z = -0.215;
     outerFlame.userData.skipNormalOutline = true;
     const innerFlame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.020, 0.24, 14),
+      new THREE.ConeGeometry(0.025, 0.28, 14),
       new THREE.MeshBasicMaterial({
-        color: 0x38f3ff,
+        color: 0x2edcff,
         transparent: true,
-        opacity: 0.94,
+        opacity: 0.96,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
     innerFlame.rotation.x = -Math.PI / 2;
-    innerFlame.position.z = -0.115;
+    innerFlame.position.z = -0.135;
     innerFlame.userData.skipNormalOutline = true;
     const flameGlow = createPainterlyPuffCloud([
-      [0, 0, -0.08, 0.14, 0xffaa33],
-      [0, 0, -0.16, 0.18, 0xff7a1a],
-      [0, 0, -0.05, 0.10, 0x52f6ff],
+      [0, 0, -0.09, 0.18, 0xffae2b],
+      [0, 0, -0.20, 0.24, 0xff6e12],
+      [0, 0, -0.06, 0.14, 0x3ef3ff],
     ]);
     flame.add(outerFlame, innerFlame, flameGlow);
     flame.position.set(0, 0.068, -0.312);

@@ -234,9 +234,9 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 0.72,
     scale: 1.14,
     maxSleeveZ: 0.289,
-    hipPos: [0.198, -0.158, -0.320],
-    adsPos: [0.02, -0.165, -0.345],
-    hipRot: [-0.42, 0.24, 0.30],
+    hipPos: [0.174, -0.132, -0.312],
+    adsPos: [0.02, -0.158, -0.345],
+    hipRot: [-0.36, 0.24, 0.26],
     adsRot: [-0.14, 0.06, 0.08],
     reloadStage: [-0.04, -0.01, -0.05],
     maxAdsRecoilZ: 0.045,
@@ -246,9 +246,9 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     scale: 1.14,
     maxSleeveZ: 0.292,
     hipPos: [0.185, -0.162, -0.335],
-    adsPos: [0.032, -0.148, -0.335],
+    adsPos: [0.024, -0.168, -0.345],
     hipRot: [0.02, 0.18, 0.03],
-    adsRot: [0.05, 0.04, 0.02],
+    adsRot: [0.09, 0.04, 0.02],
     reloadStage: [-0.06, -0.02, -0.035],
     maxAdsRecoilZ: 0.045,
   },
@@ -301,10 +301,10 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 0.78,
     scale: 1.32,
     maxSleeveZ: 0.26,
-    hipPos: [0.21, -0.135, -0.3],
-    adsPos: [0.1, -0.132, -0.32],
-    hipRot: [0.24, 0.12, -0.68],
-    adsRot: [0.14, 0.04, -0.44],
+    hipPos: [0.198, -0.135, -0.305],
+    adsPos: [0.082, -0.135, -0.325],
+    hipRot: [0.14, 0.28, -0.40],
+    adsRot: [0.02, 0.14, -1.02],
     reloadStage: [-0.03, -0.01, -0.03],
     maxAdsRecoilZ: 0.045,
   },
@@ -313,9 +313,9 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     scale: 1.12,
     maxSleeveZ: 0.26,
     hipPos: [0.185, -0.168, -0.345],
-    adsPos: [0.052, -0.222, -0.375],
+    adsPos: [0.0, -0.168, -0.365],
     hipRot: [0.03, 0.24, 0.02],
-    adsRot: [0.0, 0.04, -0.26],
+    adsRot: [0.02, 0.02, 0.0],
     reloadStage: [-0.11, -0.02, -0.05],
     maxAdsRecoilZ: 0.045,
   },
@@ -324,7 +324,7 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     scale: 1.14,
     maxSleeveZ: 0.26,
     hipPos: [0.165, -0.152, -0.345],
-    adsPos: [0.0, -0.152, -0.34],
+    adsPos: [0.0, -0.158, -0.388],
     hipRot: [0.04, 0.22, 0.02],
     adsRot: [0, 0.01, 0],
     reloadStage: [-0.06, -0.02, -0.085],
@@ -335,9 +335,9 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     scale: 1.14,
     maxSleeveZ: 0.26,
     hipPos: [0.205, -0.145, -0.335],
-    adsPos: [0.045, -0.142, -0.35],
+    adsPos: [0.018, -0.154, -0.352],
     hipRot: [0.0, 0.04, 0.02],
-    adsRot: [0, 0.02, 0],
+    adsRot: [0.03, 0.04, -0.06],
     reloadStage: [-0.08, -0.025, -0.035],
     maxAdsRecoilZ: 0.05,
   },
@@ -1323,7 +1323,7 @@ export class WeaponSystem {
 
     if (this.muzzleLightTimer > 0) {
       this.muzzleLightTimer -= dt;
-      this.muzzleLight.intensity = Math.max(0, (this.muzzleLightTimer / 0.07) * 1.35);
+      this.muzzleLight.intensity = Math.max(0, (this.muzzleLightTimer / 0.07) * 2.25);
     } else {
       this.muzzleLight.intensity = 0;
     }
@@ -1405,7 +1405,7 @@ export class WeaponSystem {
       const sc = 0.65 + applyEase(t, 'outCubic') * 1.10;
       this.bareFlourPuff.scale.set(sc, sc * 0.92, sc);
       this.bareFlourPuff.position.y = -0.055 + t * 0.052;
-      const op = clamp01((1 - t) * 0.34);
+      const op = clamp01((1 - t) * 0.54);
       for (const ch of this.bareFlourPuff.children) {
         const mat = (ch as THREE.Sprite).material as THREE.SpriteMaterial;
         mat.opacity = op;
@@ -1477,7 +1477,7 @@ export class WeaponSystem {
       this.slideBlend * 0.035;
     let lz =
       rig.leftBasePos.z +
-      pumpCos * (0.01 * walkAmt + 0.092 * this.sprintBlend) +
+      pumpCos * (0.01 * walkAmt + 0.054 * this.sprintBlend) +
       this.slideBlend * 0.02;
 
     let rx = rig.rightBasePos.x + Math.cos(t * 1.4) * 0.003 + this.swayX * 0.7 + this.sprintBlend * 0.016;
@@ -1491,7 +1491,7 @@ export class WeaponSystem {
       this.slideBlend * 0.022;
     let rz =
       rig.rightBasePos.z -
-      pumpCos * (0.01 * walkAmt + 0.092 * this.sprintBlend) -
+      pumpCos * (0.01 * walkAmt + 0.054 * this.sprintBlend) -
       this.slideBlend * 0.025;
 
     let lrx = rig.leftBaseRot.x + Math.cos(t * 2.1) * 0.02 + (0.18 + pumpWave * 0.22) * this.sprintBlend;
@@ -1562,25 +1562,26 @@ export class WeaponSystem {
           this.bareHandFlourTimer = 0.52;
         }
 
-        // Palms meet face-to-face with clean 3.4cm normal clearance (ZERO thumb-into-palm clipping!)
-        lx += meet * 0.102 - Math.abs(rubCycle) * 0.004;
-        ly += meet * 0.046 + rubCycle * 0.022 - clapImpact * 0.005;
-        lz += meet * 0.028 - rubCycle * 0.018;
-        lrx += meet * 0.10 - rubCycle * 0.08;
-        lry += meet * 0.12;
-        lrz += meet * 0.56;
+        // Distinct 2-beat Baker Clap (26%: sharp palm-to-palm clap impact) -> Brush-Off Follow-Through (55%: hands sliding cleanly apart w/ splayed fingers!)
+        const brushOff = p >= 0.36 && p <= 0.78 ? pulseBell((p - 0.36) / 0.42, 0.45) : 0;
+        lx += meet * 0.096 - brushOff * 0.036;
+        ly += meet * 0.044 + brushOff * 0.026 + rubCycle * 0.014 - clapImpact * 0.006;
+        lz += meet * 0.026 - brushOff * 0.018;
+        lrx += meet * 0.10 - brushOff * 0.14;
+        lry += meet * 0.12 - brushOff * 0.18;
+        lrz += meet * 0.56 - brushOff * 0.24;
 
-        rx -= meet * 0.104 - Math.abs(rubCycle) * 0.004;
-        ry += meet * 0.048 - rubCycle * 0.022 - clapImpact * 0.005;
-        rz += meet * 0.028 + rubCycle * 0.018;
-        rrx += meet * 0.10 + rubCycle * 0.08;
-        rry -= meet * 0.12;
-        rrz -= meet * 0.56;
+        rx -= meet * 0.098 - brushOff * 0.036;
+        ry += meet * 0.046 - brushOff * 0.022 - rubCycle * 0.014 - clapImpact * 0.006;
+        rz += meet * 0.026 + brushOff * 0.016;
+        rrx += meet * 0.10 + brushOff * 0.12;
+        rry -= meet * 0.12 - brushOff * 0.18;
+        rrz -= meet * 0.56 - brushOff * 0.24;
 
-        leftCurl = THREE.MathUtils.lerp(0.34, 0.12, meet);
-        rightCurl = THREE.MathUtils.lerp(0.34, 0.12, meet);
-        leftSplay = 0.04 * meet;
-        rightSplay = 0.04 * meet;
+        leftCurl = THREE.MathUtils.lerp(0.34, 0.10, meet);
+        rightCurl = THREE.MathUtils.lerp(0.34, 0.10, meet);
+        leftSplay = 0.04 * meet + 0.09 * brushOff;
+        rightSplay = 0.04 * meet + 0.09 * brushOff;
       }
 
       if (this.bareHandTimer <= 0) {
@@ -1609,17 +1610,17 @@ export class WeaponSystem {
       }
       const sSign = hRig.side === 'right' ? 1 : -1;
       const thumbBreath = Math.sin(t * 2.1 + breathOffset - 0.35) * 0.018;
-      // Exact palm-space CMC saddle opposition conjugated into thumb.base (matches applyHandPose 1:1!):
-      // Natural open relaxed thumb in Act 1 idle -> flush <4mm fist clamp during sprint!
-      const thumbPitch = 0.04 + curl * 0.14 + thumbBreath + this.sprintBlend * 0.10;
-      const thumbOppose = 0.04 + curl * 0.18 + this.sprintBlend * 0.22;
+      // Exact palm-space CMC saddle opposition conjugated into thumb.base:
+      // Natural open relaxed thumb in Act 1 idle -> authentic THUMB-OVER-INDEX-MIDDLE athletic fist clamp in sprint (ZERO tucking underneath!)
+      const thumbPitch = 0.04 + curl * 0.075 + thumbBreath;
+      const thumbOppose = 0.04 + curl * 0.22 + this.sprintBlend * 0.24;
       const qBase = hRig.thumb.base.quaternion;
       const qBaseInv = qBase.clone().invert();
       const qPalm = new THREE.Quaternion().setFromEuler(new THREE.Euler(-thumbPitch, -sSign * thumbOppose, 0, 'YXZ'));
       const qPron = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sSign * thumbOppose * 1.15);
       hRig.thumb.cmc.quaternion.copy(qBaseInv).multiply(qPalm).multiply(qBase).multiply(qPron);
-      hRig.thumb.mcp.rotation.x = -(0.10 + curl * 0.24 + this.sprintBlend * 0.38);
-      hRig.thumb.ip.rotation.x = -(0.12 + curl * 0.26 + this.sprintBlend * 0.38);
+      hRig.thumb.mcp.rotation.x = -(0.10 + curl * 0.20 + this.sprintBlend * 0.14);
+      hRig.thumb.ip.rotation.x = -(0.10 + curl * 0.18 + this.sprintBlend * 0.14);
       // Natural clamped wrist follow-through drag (zero swan-neck wrist drop!)
       hRig.wristPivot.rotation.set(THREE.MathUtils.clamp(wristDragPitch, -0.10, 0.16), wristDragYaw, 0);
     };
@@ -1826,6 +1827,7 @@ export class WeaponSystem {
     const drawEase = applyEase(this.equipProgress, 'outBack');
     const equipDropY = -0.14 * (1 - drawEase);
     const equipPitch = -0.26 * (1 - drawEase) + Math.sin(this.equipProgress * Math.PI) * 0.055;
+    const equipRoll = -0.16 * (1 - drawEase);
 
     const defRight = parts.defaultPoses?.right;
     const defLeft = parts.defaultPoses?.left;
@@ -1987,8 +1989,8 @@ export class WeaponSystem {
             evalVec3Track(
               [
                 { t: 0.0, v: [-0.22, -0.16, 0.06] },
-                { t: 0.14, v: [-0.072, 0.052, 0.052], ease: 'outCubic' },
-                { t: 0.34, v: [-0.056, 0.172, 0.044], ease: 'smooth' },
+                { t: 0.14, v: [-0.068, 0.044, 0.088], ease: 'outCubic' }, // wipe cleanly along BLUNT dorsal spine (never grabbing razor edge!)
+                { t: 0.34, v: [-0.054, 0.164, 0.084], ease: 'smooth' },
                 { t: 0.48, v: [-0.24, -0.18, 0.04], ease: 'inOutQuart' },
               ],
               p,
@@ -2048,20 +2050,20 @@ export class WeaponSystem {
             parts.bagBody?.scale.set(0.72 + d * 0.28, 0.66 + d * 0.34, 1.0);
             if (parts.rosette) parts.rosette.scale.setScalar(1 - p * 4);
           } else if (isTossPhase) {
-            // DETACH & PHYSICALLY TOSS crumpled deflated OLD-flavor bag up-right while LEFT HAND + EMPTY COUPLER stay 100% visible on left!
+            // DETACH & PHYSICALLY TOSS crumpled deflated OLD-flavor bag cleanly UPWARD-FORWARD above open right hand (ZERO wrist/collar clip!)
             this.applyFrostingFlavorVisuals(this.frostingFlavor, this.frostingFlavor);
             parts.magazine.visible = false;
             if (parts.rosette) parts.rosette.scale.setScalar(0.01);
             if (spent) {
               spent.visible = true;
               const u = clamp01((p - 0.10) / 0.34);
-              const yank = clamp01(u / 0.28);
-              const toss = clamp01((u - 0.20) / 0.80);
-              const tx = 0.045 * yank + 0.24 * toss;
-              const ty = 0.095 * Math.sin(toss * Math.PI) - 0.18 * toss * toss;
-              const tz = 0.055 * yank + 0.03 * toss;
+              const yank = clamp01(u / 0.24);
+              const toss = clamp01((u - 0.16) / 0.84);
+              const tx = 0.035 * yank + 0.16 * toss;
+              const ty = 0.075 * yank + 0.115 * Math.sin(toss * Math.PI) - 0.12 * toss * toss;
+              const tz = -0.045 * yank - 0.075 * toss;
               spent.position.set(tx, ty, tz);
-              spent.rotation.set(toss * 1.4, -toss * 1.1, -0.25 * yank - toss * 1.9);
+              spent.rotation.set(0.32 * yank + toss * 1.35, -0.35 * yank - toss * 0.95, -0.45 * yank - toss * 1.85);
             }
           } else if (isInsertPhase) {
             // FETCH & SEAT BRAND-NEW PLUMP FRESH BAG in NEW color — positioned so blue belly + RED TIE RING + WHITE RUFFLE TAIL are ALL 100% visible at 55%!
@@ -2104,8 +2106,8 @@ export class WeaponSystem {
             evalVec3Track(
               [
                 { t: 0.0, v: [defRight.pos[0], defRight.pos[1], defRight.pos[2]] },
-                { t: 0.16, v: [defRight.pos[0] + 0.042, defRight.pos[1] - 0.008, defRight.pos[2] + 0.042], ease: 'outCubic' }, // yank off coupler
-                { t: 0.28, v: [defRight.pos[0] + 0.065, defRight.pos[1] + 0.026, defRight.pos[2] + 0.036], ease: 'outBack' }, // crisp up-right toss flick!
+                { t: 0.16, v: [defRight.pos[0] + 0.044, defRight.pos[1] - 0.022, defRight.pos[2] + 0.046], ease: 'outCubic' }, // yank off coupler
+                { t: 0.28, v: [defRight.pos[0] + 0.068, defRight.pos[1] - 0.026, defRight.pos[2] + 0.052], ease: 'outBack' }, // crisp upward toss release cleanly BELOW airborne spent bag!
                 { t: 0.42, v: [defRight.pos[0] + 0.135, defRight.pos[1] - 0.068, defRight.pos[2] + 0.056], ease: 'inCubic' }, // dip down-right for fresh bag
                 { t: 0.55, v: [defRight.pos[0] + 0.095, defRight.pos[1] - 0.012, defRight.pos[2] + 0.028], ease: 'smooth' }, // right hand clearly grips red tie & white tail of incoming plump blue bag!
                 { t: 0.74, v: [defRight.pos[0] + 0.008, defRight.pos[1] + 0.004, defRight.pos[2] + 0.006], ease: 'outBack' }, // seat fresh bag solidly into coupler!
@@ -3114,14 +3116,23 @@ export class WeaponSystem {
         }
       } else if (this.currentId === 'shotgun') {
         if (parts.crank && this.crankSpin > 0) {
-          parts.crank.rotation.x += dt * 22 * this.crankSpin;
-          if (parts.agitator) parts.agitator.rotation.y += dt * 22 * this.crankSpin;
+          parts.crank.rotation.x += dt * 16 * this.crankSpin;
+          if (parts.agitator) parts.agitator.rotation.y += dt * 16 * this.crankSpin;
         }
         if (parts.trigger) parts.trigger.rotation.x = -0.28 * this.pumpAnim;
         if (this.poseRightOut && this.poseLeftOut && defLeft) {
-          // Keep left hand firmly anchored on the red wooden crank knob in both Hip & ADS (ZERO detachment!)
+          // Keep left hand mathematically locked onto the live red wooden crank knob in Hip, ADS, AND Fire recoil (ZERO detachment!)
           this.poseLeftOut.visible = true;
-          if (this.adsBlend > 0.01) {
+          if (parts.crank && this.crankSpin > 0.02) {
+            const cTheta = parts.crank.rotation.x;
+            const sy = 0.005 + 0.07 * Math.cos(cTheta);
+            const sz = 0.07 * Math.sin(cTheta);
+            this.poseLeftOut.pos = [
+              -0.166,
+              -0.044 + sy * Math.cos(0.26) - sz * Math.sin(0.26),
+              -0.082 + sy * Math.sin(0.26) + sz * Math.cos(0.26),
+            ];
+          } else if (this.adsBlend > 0.01) {
             const tBrace = smoothstep(THREE.MathUtils.clamp(this.adsBlend, 0, 1));
             this.poseLeftOut.pos = [
               THREE.MathUtils.lerp(defLeft.pos[0], -0.160, tBrace),
@@ -3327,24 +3338,25 @@ export class WeaponSystem {
       }
       const { windup, strike } = evalMeleeSwingCurve(this.swingAnim);
       if (this.currentId === 'rollingpin' && this.isHeavySwing) {
-        // Bold two-handed overhead windup -> heroic lower-third slam follow-through (pin stays visible on screen!)
-        slashY = windup * 0.16 - strike * 0.075;
-        slashRotX = windup * 0.46 - strike * 0.42;
+        // Bold two-handed overhead windup -> commanding center-screen diagonal slam apex (BOTH hands & rolling pin stay 100% ON-SCREEN!)
+        slashY = windup * 0.082 - strike * 0.036;
+        slashRotX = windup * 0.32 - strike * 0.28;
+        slashRotZ = -windup * 0.10 + strike * 0.16;
       } else {
         const comboStep = this.swingCombo % 3;
         if (comboStep === 0) {
-          slashX = windup * 0.13 - strike * 0.28;
-          slashY = windup * 0.1 + strike * 0.03;
-          slashRotZ = -windup * 0.56 + strike * 1.24;
-          slashRotY = -windup * 0.34 + strike * 0.82;
+          slashX = windup * 0.09 - strike * 0.13;
+          slashY = windup * 0.07 - strike * 0.02;
+          slashRotZ = -windup * 0.42 + strike * 0.72;
+          slashRotY = -windup * 0.20 + strike * 0.42;
         } else if (comboStep === 1) {
-          slashX = -windup * 0.1 + strike * 0.14;
-          slashY = windup * 0.08 + strike * 0.02;
-          slashRotZ = windup * 0.48 - strike * 1.14;
-          slashRotY = windup * 0.3 - strike * 0.74;
+          slashX = -windup * 0.08 + strike * 0.11;
+          slashY = windup * 0.06 + strike * 0.01;
+          slashRotZ = windup * 0.40 - strike * 0.68;
+          slashRotY = windup * 0.20 - strike * 0.40;
         } else {
-          slashY = windup * 0.15 - strike * 0.13;
-          slashRotX = windup * 0.5 - strike * 1.22;
+          slashY = windup * 0.10 - strike * 0.06;
+          slashRotX = windup * 0.36 - strike * 0.64;
         }
       }
 
@@ -3391,7 +3403,7 @@ export class WeaponSystem {
     vm.rotation.x = baseRotX + this.recoilPitch + breathPitch + equipPitch + sprintRotX + reloadTiltX + slashRotX;
     vm.rotation.y = baseRotY + sprintRotY + reloadTiltY + slashRotY - this.swayX * 2.0;
     vm.rotation.z =
-      baseRotZ + sprintRotZ + slideCantZ + swayRoll + this.strafeTilt + this.recoilRoll + reloadTiltZ + slashRotZ;
+      baseRotZ + sprintRotZ + slideCantZ + swayRoll + this.strafeTilt + this.recoilRoll + reloadTiltZ + slashRotZ + equipRoll;
 
     if (this.currentId === 'knife') {
       ((rig.gauge as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(
