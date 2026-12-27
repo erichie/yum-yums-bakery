@@ -711,6 +711,14 @@ export const WeaponModels = {
     const edgeStrip = new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 14, 0.0018, 6, false), brightSteel);
     bladePivot.add(edgeStrip);
 
+    // Subtle machined fuller groove along upper Damascus blade flat for realistic specular catch
+    const fuller = new THREE.Mesh(
+      new THREE.BoxGeometry(0.0076, 0.165, 0.0038),
+      earthMat({ color: 0x6b7786, metalness: 0.42, roughness: 0.34 })
+    );
+    fuller.position.set(0, 0.210, 0.006);
+    bladePivot.add(fuller);
+
     // === SUBTLE ALIEN TECH (< 8%): Twin heel micro-capacitors + spine cyan plasma filament (chef_knife_turnaround.png) ===
     const gauge = new THREE.Mesh(
       new THREE.BoxGeometry(0.0042, 0.205, 0.0048),
@@ -964,9 +972,10 @@ export const WeaponModels = {
     tailGeo.computeBoundingBox();
 
     const gatheredTail = new THREE.Mesh(tailGeo, whiteCuffMat);
-    gatheredTail.rotation.x = Math.PI / 2;
-    gatheredTail.position.set(0, 0, 0.062);
-    addBalancedInkOutline(gatheredTail, 0.0015);
+    gatheredTail.rotation.set(Math.PI / 2, 0.18, 0);
+    gatheredTail.scale.setScalar(0.84);
+    gatheredTail.position.set(-0.008, 0.003, 0.048);
+    addBalancedInkOutline(gatheredTail, 0.0014);
     bagBody.add(gatheredTail);
 
     // 4. Fluted Ribbed White Polymer Coupler + 12-Point Fluted Stainless Star Piping Tip + Swirl Rosette
@@ -1307,13 +1316,20 @@ export const WeaponModels = {
     wheel.add(knob, mark);
     g.add(wheel);
 
-    // 4. Dead-Straight Horizontal Perforated Stainless Heat-Shield Burner Barrel + Level Stepped Brass Nozzle (NO curve!)
+    // 4. Dead-Straight Horizontal Perforated Stainless Heat-Shield Burner Barrel + Brass Collar + Level Stepped Nozzle
     const burnerGeo = new THREE.CylinderGeometry(0.020, 0.020, 0.214, 20);
     burnerGeo.rotateX(Math.PI / 2);
     const burnerPipe = new THREE.Mesh(burnerGeo, perfBarrelMat);
     burnerPipe.position.set(0, 0.068, -0.152);
     addBalancedInkOutline(burnerPipe, 0.0016);
     g.add(burnerPipe);
+
+    // Machined knurled brass barrel-to-housing mounting collar
+    const barrelCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.0245, 0.0255, 0.022, 18), brassMat);
+    barrelCollar.rotation.x = Math.PI / 2;
+    barrelCollar.position.set(0, 0.068, -0.052);
+    addBalancedInkOutline(barrelCollar, 0.0014);
+    g.add(barrelCollar);
 
     // Sculpted Cooling Grip Ribs on Matte-Black Torch Shroud + Rear Knurled Flame Dial
     for (let r = 0; r < 3; r++) {

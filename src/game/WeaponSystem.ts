@@ -283,7 +283,7 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     adsPos: [0.015, -0.215, -0.34],
     hipRot: [0.04, 0.48, -0.05],
     adsRot: [0.05, 0.10, -0.02],
-    reloadStage: [-0.05, -0.02, -0.04],
+    reloadStage: [-0.14, -0.05, -0.03],
     maxAdsRecoilZ: 0.045,
   },
   steam: {
@@ -1287,6 +1287,7 @@ export class WeaponSystem {
     // Continuous idle mechanical flourishes
     const torchRig = this.rigs.get('torch');
     if (torchRig?.parts.flame) {
+      torchRig.parts.flame.visible = !(this.isReloading && this.currentId === 'torch');
       const pulse = 0.88 + Math.sin(this.animTimeSec * 44) * 0.18 + Math.cos(this.animTimeSec * 71) * 0.08;
       const jetLen = pulse * (0.95 + this.torchSpinBoost * 2.35);
       const jetWid = pulse * (0.92 + this.torchSpinBoost * 0.62);
@@ -1332,12 +1333,12 @@ export class WeaponSystem {
     // Update reusable flour-dust puff VFX (airy translucent baker's dust rising cleanly above palms!)
     if (this.bareHandFlourTimer > 0) {
       this.bareHandFlourTimer = Math.max(0, this.bareHandFlourTimer - dt);
-      const t = 1 - this.bareHandFlourTimer / 0.52;
+      const t = clamp01(1 - this.bareHandFlourTimer / 0.52);
       this.bareFlourPuff.visible = this.bareHandFlourTimer > 0;
-      const sc = 0.65 + applyEase(t, 'outCubic') * 1.25;
+      const sc = 0.65 + applyEase(t, 'outCubic') * 1.10;
       this.bareFlourPuff.scale.set(sc, sc * 0.92, sc);
-      this.bareFlourPuff.position.y = -0.055 + t * 0.058;
-      const op = (1 - t) * 0.34;
+      this.bareFlourPuff.position.y = -0.055 + t * 0.052;
+      const op = clamp01((1 - t) * 0.34);
       for (const ch of this.bareFlourPuff.children) {
         const mat = (ch as THREE.Sprite).material as THREE.SpriteMaterial;
         mat.opacity = op;
@@ -1397,31 +1398,33 @@ export class WeaponSystem {
     const pumpWave = Math.sin(this.bobTimer * 1.15);
     const pumpCos = Math.cos(this.bobTimer * 1.15);
 
-    // Base asymmetric idle breathing + unmistakable athletic opposite-phase sprint arm-pump!
-    let lx = rig.leftBasePos.x + Math.sin(t * 1.5) * 0.003 + this.swayX * 0.7 - this.sprintBlend * 0.022;
+    // Base asymmetric idle breathing + balanced athletic opposite-phase sprint arm-pump on BOTH fists!
+    let lx = rig.leftBasePos.x + Math.sin(t * 1.5) * 0.003 + this.swayX * 0.7 - this.sprintBlend * 0.016;
     let ly =
       rig.leftBasePos.y +
       Math.sin(t * 2.1) * 0.0045 +
       this.swayY * 0.7 +
       this.airDropPos +
-      pumpWave * (0.01 * walkAmt + 0.064 * this.sprintBlend) -
+      pumpWave * (0.01 * walkAmt + 0.088 * this.sprintBlend) +
+      0.046 * this.sprintBlend -
       this.slideBlend * 0.035;
     let lz =
       rig.leftBasePos.z +
-      pumpCos * (0.01 * walkAmt + 0.072 * this.sprintBlend) +
+      pumpCos * (0.01 * walkAmt + 0.092 * this.sprintBlend) +
       this.slideBlend * 0.02;
 
-    let rx = rig.rightBasePos.x + Math.cos(t * 1.4) * 0.003 + this.swayX * 0.7 + this.sprintBlend * 0.022;
+    let rx = rig.rightBasePos.x + Math.cos(t * 1.4) * 0.003 + this.swayX * 0.7 + this.sprintBlend * 0.016;
     let ry =
       rig.rightBasePos.y +
       Math.sin(t * 2.1 + 0.65) * 0.0045 +
       this.swayY * 0.7 +
       this.airDropPos -
-      pumpWave * (0.01 * walkAmt + 0.064 * this.sprintBlend) +
+      pumpWave * (0.01 * walkAmt + 0.082 * this.sprintBlend) +
+      0.018 * this.sprintBlend +
       this.slideBlend * 0.022;
     let rz =
       rig.rightBasePos.z -
-      pumpCos * (0.01 * walkAmt + 0.072 * this.sprintBlend) -
+      pumpCos * (0.01 * walkAmt + 0.092 * this.sprintBlend) -
       this.slideBlend * 0.025;
 
     let lrx = rig.leftBaseRot.x + Math.cos(t * 2.1) * 0.02 + (0.18 + pumpWave * 0.22) * this.sprintBlend;
@@ -1492,20 +1495,20 @@ export class WeaponSystem {
           this.bareHandFlourTimer = 0.52;
         }
 
-        // Palms pull closer & rub along tangent plane with clean ~2.8cm normal separation (ZERO palm interpenetration!)
-        lx += meet * 0.118 - Math.abs(rubCycle) * 0.004;
-        ly += meet * 0.042 + rubCycle * 0.022 - clapImpact * 0.005;
-        lz += meet * 0.032 - rubCycle * 0.018;
-        lrx += meet * 0.12 - rubCycle * 0.08;
-        lry += meet * 0.20;
-        lrz += meet * 0.42;
+        // Palms meet face-to-face with clean 3.4cm normal clearance (ZERO thumb-into-palm clipping!)
+        lx += meet * 0.102 - Math.abs(rubCycle) * 0.004;
+        ly += meet * 0.046 + rubCycle * 0.022 - clapImpact * 0.005;
+        lz += meet * 0.028 - rubCycle * 0.018;
+        lrx += meet * 0.10 - rubCycle * 0.08;
+        lry += meet * 0.12;
+        lrz += meet * 0.56;
 
-        rx -= meet * 0.120 - Math.abs(rubCycle) * 0.004;
-        ry += meet * 0.044 - rubCycle * 0.022 - clapImpact * 0.005;
-        rz += meet * 0.032 + rubCycle * 0.018;
-        rrx += meet * 0.12 + rubCycle * 0.08;
-        rry -= meet * 0.20;
-        rrz -= meet * 0.42;
+        rx -= meet * 0.104 - Math.abs(rubCycle) * 0.004;
+        ry += meet * 0.048 - rubCycle * 0.022 - clapImpact * 0.005;
+        rz += meet * 0.028 + rubCycle * 0.018;
+        rrx += meet * 0.10 + rubCycle * 0.08;
+        rry -= meet * 0.12;
+        rrz -= meet * 0.56;
 
         leftCurl = THREE.MathUtils.lerp(0.34, 0.12, meet);
         rightCurl = THREE.MathUtils.lerp(0.34, 0.12, meet);
@@ -1917,15 +1920,15 @@ export class WeaponSystem {
             evalVec3Track(
               [
                 { t: 0.0, v: [-0.22, -0.16, 0.06] },
-                { t: 0.14, v: [-0.044, 0.064, 0.064], ease: 'outCubic' },
-                { t: 0.34, v: [-0.040, 0.185, 0.056], ease: 'smooth' },
+                { t: 0.14, v: [-0.072, 0.052, 0.052], ease: 'outCubic' },
+                { t: 0.34, v: [-0.056, 0.172, 0.044], ease: 'smooth' },
                 { t: 0.48, v: [-0.24, -0.18, 0.04], ease: 'inOutQuart' },
               ],
               p,
               this.trackPosScratch
             );
             this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
-            this.poseLeftOut.rot = [0.14, -0.10, 0.96];
+            this.poseLeftOut.rot = [0.22, -0.16, 1.18];
             setPrecisionPinch(this.poseLeftOut, 0.92);
           } else {
             this.poseLeftOut.visible = false;
@@ -1962,11 +1965,11 @@ export class WeaponSystem {
               : p < 0.74
                 ? 1.0 - applyEase((p - 0.38) / 0.36, 'outBack')
                 : 0.0;
-          const bx = pullT * 0.045;
-          const by = -pullT * 0.082;
-          const bz = pullT * 0.068;
+          const bx = pullT * 0.028;
+          const by = -pullT * 0.048;
+          const bz = pullT * 0.046;
           parts.magazine.position.set(bx, by, bz);
-          parts.magazine.rotation.z = -pullT * Math.PI * 0.85;
+          parts.magazine.rotation.z = -pullT * Math.PI * 0.65;
 
           if (p < 0.38) {
             const deflate = THREE.MathUtils.lerp(this.reloadStartRatio, 0.18, pullT);
@@ -2032,10 +2035,21 @@ export class WeaponSystem {
               : p < 0.88
                 ? 1.0
                 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
-        reloadTiltZ = -0.22 * cantEnv;
-        reloadTiltX = 0.24 * cantEnv;
+        reloadTiltZ = -0.16 * cantEnv;
+        reloadTiltX = 0.12 * cantEnv;
         reloadTiltY = -0.22 * wheelStageEnv;
-        reloadOffY += 0.095 * cantEnv;
+        reloadOffY += 0.036 * cantEnv;
+
+        // Kill pilot jet flame while propane canister is detached; ignite a crisp blue-amber flash when flint wheel flicks at 82%!
+        if (parts.flame) {
+          if (p < 0.80) {
+            parts.flame.visible = false;
+          } else if (p <= 0.94) {
+            const ig = pulseBell((p - 0.80) / 0.14, 0.35);
+            parts.flame.visible = ig > 0.05;
+            parts.flame.scale.set(0.75 + ig * 0.6, 0.75 + ig * 0.6, 0.65 + ig * 0.8);
+          }
+        }
 
         if (crossedBeat(prevP, p, 0.3)) {
           this.recoilPitchVel -= 0.75;
@@ -2097,12 +2111,12 @@ export class WeaponSystem {
           );
           this.poseLeftOut.rot = [this.trackRotScratch[0], this.trackRotScratch[1], this.trackRotScratch[2]];
           if (this.poseRightOut && defRight) {
-            // Raise right hand cleanly onto the black upper torch collar while canister unlocks below (ZERO floating torch head!)
+            // Raise right hand cleanly onto the black upper torch collar while canister unlocks below (ZERO floating head or giant sleeve wall!)
             const holdHead = p < 0.12 ? applyEase(p / 0.12, 'outCubic') : p < 0.86 ? 1.0 : 1.0 - applyEase((p - 0.86) / 0.14, 'inOutQuart');
             this.poseRightOut.pos = [
               defRight.pos[0] - holdHead * 0.008,
-              defRight.pos[1] + holdHead * 0.058,
-              defRight.pos[2] - holdHead * 0.006,
+              defRight.pos[1] + holdHead * 0.044,
+              defRight.pos[2] - holdHead * 0.010,
             ];
             setHandGrip(this.poseRightOut, 1.24, 0.0, 0.34, 0.52);
           }
@@ -2169,15 +2183,15 @@ export class WeaponSystem {
           const knobY = -0.046 + sy * Math.cos(0.26) - sz * Math.sin(0.26);
           const knobZ = -0.088 + sy * Math.sin(0.26) + sz * Math.cos(0.26);
 
-          // Single continuous left-hand position track from Ref B idle support -> visible side-grip flour pour -> lid slap -> crank -> idle support!
+          // Single continuous left-hand position track from crank hold -> flour pour -> compact lid slap -> crank spin -> idle!
           evalVec3Track(
             [
               { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
               { t: 0.16, v: [-0.158, 0.088, -0.055], ease: 'outCubic' },
               { t: 0.32, v: [-0.162, 0.082, -0.058], ease: 'smooth' },
               { t: 0.48, v: [-0.158, 0.086, -0.056], ease: 'smooth' },
-              { t: 0.56, v: [-0.185, 0.105, -0.095], ease: 'smooth' },
-              { t: 0.64, v: [-0.125, 0.108, -0.11], ease: 'smooth' },
+              { t: 0.56, v: [-0.156, 0.086, -0.068], ease: 'smooth' },
+              { t: 0.64, v: [-0.126, 0.092, -0.074], ease: 'smooth' },
               { t: 0.7, v: [knobX, knobY, knobZ], ease: 'inOutQuart' },
               { t: 0.9, v: [knobX, knobY, knobZ], ease: 'linear' },
               { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
@@ -2246,45 +2260,52 @@ export class WeaponSystem {
           }
         }
       } else if (this.currentId === 'waffle') {
-        // Waffle Iron Shield Vent — bold 42° clamshell open exposing sizzling heated waffle pockets + left hand gripping top walnut loop handle!
+        // Waffle Iron Shield Vent — distinct 3-stage mechanical reload:
+        // Stage 1 (0..32%): cant 3/4 & visibly crack clamshell forward 22°; Stage 2 (32..68%): hinge WIDE open FORWARD 45° (+X) showing steam vent w/ ZERO hand clip; Stage 3 (68..100%): SLAM shut w/ cyan charge flash!
         const openCurve = evalScalarTrack(
           [
             { t: 0.0, v: 0.0 },
-            { t: 0.16, v: 0.0, ease: 'linear' },
-            { t: 0.32, v: 1.0, ease: 'outBack' },
-            { t: 0.72, v: 1.0, ease: 'linear' },
-            { t: 0.84, v: 0.0, ease: 'inCubic' },
+            { t: 0.25, v: 0.50, ease: 'outCubic' },
+            { t: 0.52, v: 1.0, ease: 'outBack' },
+            { t: 0.66, v: 0.94, ease: 'smooth' },
+            { t: 0.78, v: 0.0, ease: 'inCubic' },
             { t: 1.0, v: 0.0, ease: 'linear' },
           ],
           p
         );
+        const slamShock = p >= 0.75 && p <= 0.94 ? pulseBell((p - 0.75) / 0.19, 0.35) : 0;
+        const ventPeak = p >= 0.35 && p <= 0.72 ? pulseBell((p - 0.35) / 0.37, 0.5) : 0;
         const cantEnv =
           p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
-        reloadTiltY = -0.44 * cantEnv;
-        reloadTiltX = -0.24 * cantEnv;
-        reloadOffY = -0.02 * cantEnv;
+        reloadTiltY = (0.14 + ventPeak * 0.46 - slamShock * 0.34) * cantEnv;
+        reloadTiltX = (-0.06 - ventPeak * 0.15 + slamShock * 0.26) * cantEnv;
+        reloadTiltZ = (0.06 - ventPeak * 0.12 + slamShock * 0.14) * cantEnv;
+        reloadOffX = (-0.025 - ventPeak * 0.03) * cantEnv;
+        reloadOffY = (ventPeak * 0.032 - slamShock * 0.036) * cantEnv;
+        reloadOffZ = (-0.045 * ventPeak) * cantEnv;
 
         if (crossedBeat(prevP, p, 0.24)) {
           this.recoilPitchVel -= 0.7;
           this.recoilRollVel += 0.65;
         }
-        if (crossedBeat(prevP, p, 0.82)) {
+        if (crossedBeat(prevP, p, 0.78)) {
           this.recoilVelZ += 0.75;
           this.recoilPitchVel += 1.45;
           this.recoilRollVel -= 0.95;
         }
 
         if (parts.clamshellPivot) {
-          parts.clamshellPivot.rotation.x = -0.74 * openCurve;
+          // Positive +X rotation swings the top-hinged front waffle plate FORWARD (-Z) away from camera!
+          parts.clamshellPivot.rotation.x = 0.78 * openCurve;
         }
         if (parts.lowerHandle) {
-          parts.lowerHandle.rotation.x = 0.22 * openCurve;
+          parts.lowerHandle.rotation.x = 0.24 * openCurve;
         }
         if (parts.steamVentFx) {
-          parts.steamVentFx.visible = openCurve > 0.18;
+          parts.steamVentFx.visible = openCurve > 0.22;
           if (parts.steamVentFx.visible) {
-            const sc = 0.72 + openCurve * 1.1;
-            parts.steamVentFx.scale.set(sc, sc * 1.15, sc);
+            const sc = 0.68 + openCurve * 0.72;
+            parts.steamVentFx.scale.set(sc, sc * 1.08, sc);
             parts.steamVentFx.rotation.z = nowSec * 4.2;
           }
         }
@@ -2296,24 +2317,28 @@ export class WeaponSystem {
           });
         }
 
-        // Left hand enters clearly from lower-left and grasps the top walnut loop handle to pry open & slam shut!
+        // Keep right palm cleanly behind the compact side knob during angled vent (ZERO dorsal knob pass-through!)
+        if (this.poseRightOut && defRight) {
+          this.poseRightOut.pos = [defRight.pos[0] + 0.004 * ventPeak, defRight.pos[1], defRight.pos[2] + 0.014 * ventPeak];
+        }
+
+        // Left hand enters cleanly from LOWER-LEFT onto left handle -> holds steady while clamshell vents forward -> slams shut (ZERO sky-sleeve!)
         if (this.poseLeftOut && defLeft) {
-          this.poseLeftOut.visible = p < 0.96;
+          this.poseLeftOut.visible = p < 0.94;
           evalVec3Track(
             [
-              { t: 0.0, v: [-0.26, -0.22, 0.06] },
-              { t: 0.16, v: [-0.085, 0.195, 0.032], ease: 'outCubic' },
-              { t: 0.32, v: [-0.085, 0.215, -0.065], ease: 'outBack' },
-              { t: 0.72, v: [-0.085, 0.215, -0.065], ease: 'linear' },
-              { t: 0.84, v: [-0.085, 0.195, 0.032], ease: 'inCubic' },
-              { t: 1.0, v: [-0.26, -0.22, 0.06], ease: 'inOutQuart' },
+              { t: 0.0, v: [-0.26, -0.16, 0.08] },
+              { t: 0.22, v: [-0.220, -0.016, 0.048], ease: 'outCubic' },
+              { t: 0.52, v: [-0.218, 0.006, 0.044], ease: 'outBack' },
+              { t: 0.78, v: [-0.224, -0.024, 0.048], ease: 'inCubic' },
+              { t: 1.0, v: [-0.26, -0.16, 0.08], ease: 'inOutQuart' },
             ],
             p,
             this.trackPosScratch
           );
           this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
-          this.poseLeftOut.rot = [0.24 - openCurve * 0.22, -0.26, 0.96];
-          setHandGrip(this.poseLeftOut, 0.98, 0.0);
+          this.poseLeftOut.rot = [0.14, 0.16, 1.48];
+          setHandGrip(this.poseLeftOut, 1.24, 0.0, 0.34, 0.52);
         }
       } else if (this.currentId === 'steam') {
         // Espresso Steam Wand — ZERO telekinetic floating! Vial position mathematically locked to left palm socket during p=0.22..0.76!
@@ -2371,14 +2396,14 @@ export class WeaponSystem {
 
           if (parts.magazine) {
             if (p >= 0.24 && p <= 0.72) {
-              // Seated cleanly INSIDE the curled 4-finger cylinder pocket (+0.042, +0.002, -0.092)!
+              // Seated cleanly INSIDE the curled 4-finger cylinder pocket w/ glowing cyan top cap clearly showcased!
               parts.magazine.position.set(
-                this.poseLeftOut.pos[0] + 0.042,
-                this.poseLeftOut.pos[1] + 0.002,
-                this.poseLeftOut.pos[2] - 0.092
+                this.poseLeftOut.pos[0] + 0.044,
+                this.poseLeftOut.pos[1] + 0.014,
+                this.poseLeftOut.pos[2] - 0.088
               );
               const liftAmt = clamp01((this.poseLeftOut.pos[1] - 0.051) / 0.085);
-              parts.magazine.rotation.set(0, 0, liftAmt * 0.32);
+              parts.magazine.rotation.set(0.18 * liftAmt, 0, -0.32 * liftAmt);
               if (p >= 0.54) {
                 const fill = clamp01((p - 0.54) / 0.18);
                 rig.gauge.scale.set(1, 1, THREE.MathUtils.lerp(this.reloadStartRatio, 1, fill));
@@ -2413,26 +2438,29 @@ export class WeaponSystem {
           parts.needle.rotation.z = THREE.MathUtils.lerp(1.8, -1.6, applyEase(clamp01((p - 0.65) / 0.25), 'outBack'));
         }
       } else if (this.currentId === 'boomerang') {
-        // Pie Server Boomerang Gyro Spin Flourish (0.55s): upward toss + crisp 360° gyro spin + catch shock!
+        // Pie Server Boomerang Mid-Air Toss Flip Flourish (0.55s): bold +9.2cm airborne 360° flip cleanly above lowered open catching palm -> crisp catch!
         const toss = pulseBell(p, 0.45);
-        reloadTiltZ = 0.28 * toss;
-        reloadOffY = 0.03 * toss;
+        reloadTiltZ = 0.24 * toss;
+        reloadOffY = 0.02 * toss;
         if (crossedBeat(prevP, p, 0.82)) {
           this.recoilPitchVel -= 1.2;
           this.recoilRollVel += 0.9;
         }
         if (parts.bladePivot && parts.bladePivot.visible) {
           parts.bladePivot.rotation.y = applyEase(p, 'outBack') * Math.PI * 2;
-          parts.bladePivot.position.set(0, -0.012 + toss * 0.034, 0.02);
+          parts.bladePivot.rotation.x = toss * 0.28;
+          parts.bladePivot.position.set(-toss * 0.018, -0.012 + toss * 0.092, 0.01 - toss * 0.024);
         }
         if (this.poseRightOut && defRight) {
           const open = pulseBell(p, 0.45);
-          this.poseRightOut.pos[1] -= open * 0.026;
+          this.poseRightOut.pos[1] -= open * 0.048;
+          this.poseRightOut.pos[2] += open * 0.016;
           for (let i = 0; i < 4; i++) {
-            this.poseRightOut.fingers[i].mcpCurl *= 1 - 0.55 * open;
-            this.poseRightOut.fingers[i].pipCurl *= 1 - 0.55 * open;
+            this.poseRightOut.fingers[i].mcpCurl *= 1 - 0.72 * open;
+            this.poseRightOut.fingers[i].pipCurl *= 1 - 0.72 * open;
+            this.poseRightOut.fingers[i].splay = (i - 1.5) * 0.06 * open;
           }
-          this.poseRightOut.wristPitch = (defRight.wristPitch ?? 0) - 0.14 * open;
+          this.poseRightOut.wristPitch = (defRight.wristPitch ?? 0) - 0.22 * open;
         }
       } else if (this.currentId === 'mixer') {
         // Retro Electric Hand Mixer — tilt battery bay toward left hand so left arm enters steeply from bottom-left (zero horizontal sleeve beam!)
@@ -2476,11 +2504,11 @@ export class WeaponSystem {
 
           if (parts.magazine) {
             if (p >= 0.14 && p <= 0.78) {
-              // Locked directly to left hand thumb-index pad pinch!
+              // Locked flush inside left thumb-index O-pinch pads (ZERO gap between index pad and cyan cryo-cell!)
               parts.magazine.position.set(
-                this.poseLeftOut.pos[0] + 0.042,
-                this.poseLeftOut.pos[1] - 0.008,
-                this.poseLeftOut.pos[2] - 0.025
+                this.poseLeftOut.pos[0] + 0.052,
+                this.poseLeftOut.pos[1] + 0.002,
+                this.poseLeftOut.pos[2] - 0.042
               );
               if (p >= 0.48) {
                 const fill = clamp01((p - 0.48) / 0.26);
@@ -2493,14 +2521,15 @@ export class WeaponSystem {
           }
         }
       } else if (this.currentId === 'cookie') {
-        // Cookie Press / Spritz Gun — dramatic 3-beat mechanical reload:
-        // Beat 1 (0..30%): bold side cant as left hand unscrews front die cap; Beat 2 (30..68%): golden dough sleeve visibly slots into barrel; Beat 3 (68..100%): cap locks & notched plunger rod racks!
+        // Cookie Press / Spritz Gun — heroic 3/4 broad-profile Destiny side-reload:
+        // Turns clear dough barrel & chrome die cap cleanly into 3/4 side view as left hand pops cap, loads golden cookie stack & locks!
         const cantEnv =
           p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
-        reloadTiltZ = 0.26 * cantEnv;
-        reloadTiltY = -0.42 * cantEnv;
+        reloadTiltZ = 0.34 * cantEnv;
+        reloadTiltY = 0.56 * cantEnv;
         reloadTiltX = 0.14 * cantEnv;
-        reloadOffY = 0.028 * cantEnv;
+        reloadOffX = -0.065 * cantEnv;
+        reloadOffY = 0.036 * cantEnv;
 
         if (crossedBeat(prevP, p, 0.24)) {
           this.recoilRollVel -= 0.7;
@@ -2514,34 +2543,32 @@ export class WeaponSystem {
           this.recoilRollVel += 1.05;
         }
 
-        if (parts.hopperLid) {
-          if (p < 0.28) {
-            const t = applyEase(p / 0.28, 'outCubic');
-            parts.hopperLid.position.set(-t * 0.115, 0.025 - t * 0.065, -0.295 - t * 0.065);
-            parts.hopperLid.rotation.z = t * Math.PI * 1.6;
-          } else if (p < 0.68) {
-            parts.hopperLid.position.set(-0.115, -0.04, -0.36);
-            parts.hopperLid.rotation.z = Math.PI * 1.6;
-          } else if (p < 0.9) {
-            const t = applyEase((p - 0.68) / 0.22, 'outBack');
-            parts.hopperLid.position.set(-(1 - t) * 0.115, 0.025 - (1 - t) * 0.065, -0.295 - (1 - t) * 0.065);
-            parts.hopperLid.rotation.z = (1 - t) * Math.PI * 1.6;
-          } else {
-            parts.hopperLid.position.set(0, 0.025, -0.295);
-            parts.hopperLid.rotation.z = 0;
-          }
-        }
         if (parts.bolt) {
-          const pullBack = p < 0.35 ? applyEase(p / 0.35, 'outCubic') : p < 0.72 ? 1.0 : 1.0 - applyEase((p - 0.72) / 0.22, 'outBack') * 0.32;
-          parts.bolt.position.z = THREE.MathUtils.lerp(0.015, 0.165, pullBack);
+          const pullBack = p < 0.35 ? applyEase(p / 0.35, 'outCubic') : p < 0.74 ? 1.0 : 1.0 - applyEase((p - 0.74) / 0.20, 'outBack') * 0.32;
+          parts.bolt.position.z = THREE.MathUtils.lerp(0.015, 0.115, pullBack);
         }
-        if (parts.magazine && p >= 0.28 && p <= 0.68) {
-          const t = applyEase((p - 0.28) / 0.40, 'outBack');
-          rig.gauge.scale.set(1, 1, THREE.MathUtils.lerp(0.45, 1, clamp01(t)));
-          parts.magazine.position.set(-(1 - t) * 0.075, 0.025 + (1 - t) * 0.085, -0.28 - (1 - t) * 0.155);
-        } else if (parts.magazine && p > 0.68) {
-          parts.magazine.position.set(0, 0.025, -0.28);
-          rig.gauge.scale.set(1, 1, 1);
+        // Clear 3-beat dough visibility: EMPTY clear tube at 25% (cap off) -> golden dough stack halfway feeding into open muzzle at 55% -> FULL seated barrel at 80% (cap re-threaded)!
+        if (parts.magazine) {
+          if (p < 0.34) {
+            parts.magazine.visible = false;
+            rig.gauge.scale.set(1, 1, 1);
+          } else if (p <= 0.72) {
+            parts.magazine.visible = true;
+            rig.gauge.scale.set(1, 1, 1);
+            const ins = smoothstep(clamp01((p - 0.34) / 0.38));
+            const rem = 1 - ins;
+            parts.magazine.position.set(
+              -rem * 0.092,
+              0.025 + rem * 0.072,
+              -0.28 - rem * 0.185
+            );
+            parts.magazine.rotation.set(rem * 0.24, -rem * 0.32, 0);
+          } else {
+            parts.magazine.visible = true;
+            rig.gauge.scale.set(1, 1, 1);
+            parts.magazine.position.set(0, 0.025, -0.28);
+            parts.magazine.rotation.set(0, 0, 0);
+          }
         }
 
         if (this.poseLeftOut && defLeft) {
@@ -2549,21 +2576,56 @@ export class WeaponSystem {
           evalVec3Track(
             [
               { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
-              { t: 0.14, v: [-0.068, -0.008, -0.265], ease: 'outCubic' },
-              { t: 0.28, v: [-0.145, -0.055, -0.325], ease: 'smooth' },
-              { t: 0.46, v: [-0.115, 0.095, -0.355], ease: 'outCubic' },
-              { t: 0.66, v: [-0.068, 0.012, -0.275], ease: 'outBack' },
-              { t: 0.86, v: [-0.066, -0.008, -0.265], ease: 'outBack' },
+              { t: 0.14, v: [-0.052, 0.004, -0.215], ease: 'outCubic' }, // grasp chrome muzzle die cap cleanly!
+              { t: 0.32, v: [-0.145, -0.095, -0.225], ease: 'smooth' }, // unscrew & lower cap out of frame
+              { t: 0.46, v: [-0.125, 0.068, -0.265], ease: 'outCubic' }, // bring fresh golden cookie dough stack up to open barrel
+              { t: 0.56, v: [-0.088, 0.044, -0.258], ease: 'smooth' }, // actively slide dough stack halfway into open clear tube!
+              { t: 0.70, v: [-0.054, 0.014, -0.228], ease: 'outBack' }, // push dough stack fully home!
+              { t: 0.84, v: [-0.048, 0.008, -0.220], ease: 'outBack' }, // thread chrome cap back onto muzzle & lock!
               { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
             ],
             p,
             this.trackPosScratch
           );
           this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
-          const twist = p < 0.28 ? (p / 0.28) * 0.45 : p > 0.68 && p < 0.88 ? ((0.88 - p) / 0.2) * 0.45 : 0;
-          this.poseLeftOut.rot = [0.18, 0.30, 0.96 - twist];
+          const twist = p < 0.30 ? (p / 0.30) * 0.48 : p > 0.70 && p < 0.88 ? ((0.88 - p) / 0.18) * 0.48 : 0;
+          const loadElbow = p >= 0.34 && p <= 0.72 ? pulseBell((p - 0.34) / 0.38, 0.5) : 0;
+          this.poseLeftOut.rot = [0.20 + loadElbow * 0.14, 0.28 + loadElbow * 0.18, 1.04 - twist - loadElbow * 0.18];
           if (p > 0.1 && p < 0.9) {
-            setPrecisionPinch(this.poseLeftOut, 0.94);
+            if (p >= 0.34 && p <= 0.72) {
+              setHandGrip(this.poseLeftOut, 1.18, 0.0, 0.32, 0.48);
+            } else {
+              setPrecisionPinch(this.poseLeftOut, 0.94);
+            }
+          }
+
+          // Lock chrome die cap strictly inside left hand fingers during unscrew (14..32%) & re-thread (72..90%); hide while tucked away (32..72%) -> ZERO floating detached cap!
+          if (parts.hopperLid) {
+            if (p < 0.14 || p >= 0.90) {
+              parts.hopperLid.visible = true;
+              parts.hopperLid.position.set(0, 0.025, -0.295);
+              parts.hopperLid.rotation.z = 0;
+            } else if (p < 0.32) {
+              parts.hopperLid.visible = true;
+              const u = applyEase((p - 0.14) / 0.18, 'outCubic');
+              parts.hopperLid.position.set(
+                THREE.MathUtils.lerp(0, this.poseLeftOut.pos[0] + 0.026, u),
+                THREE.MathUtils.lerp(0.025, this.poseLeftOut.pos[1] + 0.012, u),
+                THREE.MathUtils.lerp(-0.295, this.poseLeftOut.pos[2] - 0.070, u)
+              );
+              parts.hopperLid.rotation.z = u * Math.PI * 1.4;
+            } else if (p < 0.72) {
+              parts.hopperLid.visible = false;
+            } else {
+              parts.hopperLid.visible = true;
+              const u = applyEase((p - 0.72) / 0.18, 'outBack');
+              parts.hopperLid.position.set(
+                THREE.MathUtils.lerp(this.poseLeftOut.pos[0] + 0.026, 0, u),
+                THREE.MathUtils.lerp(this.poseLeftOut.pos[1] + 0.012, 0.025, u),
+                THREE.MathUtils.lerp(this.poseLeftOut.pos[2] - 0.070, -0.295, u)
+              );
+              parts.hopperLid.rotation.z = (1 - u) * Math.PI * 1.4;
+            }
           }
         }
       } else if (this.currentId === 'siphon') {
@@ -2650,33 +2712,38 @@ export class WeaponSystem {
           parts.needle.rotation.z = THREE.MathUtils.lerp(1.7, -1.5, applyEase(clamp01((p - 0.62) / 0.28), 'outBack'));
         }
       } else if (this.currentId === 'rollingpin') {
-        // Heavy Wooden Rolling Pin Flourish (matches 12_fp_heavy_wooden_rolling_pin.mp4!):
-        // Spin maple barrel fast & flare violet fins -> left hand opens palm under barrel -> confident palm-tap knock w/ flour puff -> re-grip!
-        const tap = pulseBell(clamp01((p - 0.28) / 0.42), 0.45);
+        // Heavy Wooden Rolling Pin Flourish — bold unmistakable 3-beat diagonal chef power-roll + orbital wrist-crank & violet fin flare!
+        // Stage 1 (25%): high +32° right-up lift; Stage 2 (55%): snappy -42° reverse left-up roll + flour burst; Stage 3 (80%): crisp snap-down!
+        const liftBeat = p < 0.42 ? pulseBell(p / 0.42, 0.55) : 0;
+        const revBeat = p >= 0.34 && p <= 0.82 ? pulseBell((p - 0.34) / 0.48, 0.45) : 0;
+        const snapBeat = p >= 0.70 ? pulseBell((p - 0.70) / 0.30, 0.40) : 0;
         const env = Math.sin(p * Math.PI);
-        reloadOffY = 0.045 * env - tap * 0.025;
-        reloadTiltZ = -0.22 * env + tap * 0.14;
+        reloadOffY = 0.068 * liftBeat + 0.026 * revBeat - 0.032 * snapBeat;
+        reloadOffZ = -0.048 * env;
+        reloadTiltZ = 0.32 * liftBeat - 0.64 * revBeat - 0.08 * snapBeat;
+        reloadTiltX = 0.22 * liftBeat + 0.34 * revBeat - 0.18 * snapBeat;
+        reloadTiltY = 0.16 * liftBeat - 0.24 * revBeat;
         if (crossedBeat(prevP, p, 0.47)) {
           this.recoilPitchVel -= 1.35;
           this.recoilRollVel += 0.95;
           this.bareHandFlourTimer = 0.46;
         }
         if (parts.spinCore) {
-          parts.spinCore.rotation.x += dt * 28;
+          parts.spinCore.rotation.x += dt * 32;
         }
         if (parts.shellPips) {
           for (const fin of parts.shellPips) {
             const ang = (fin.userData.baseAngle as number) ?? 0;
-            const r = 0.058 + 0.014 * env;
+            const r = 0.058 + 0.018 * env;
             fin.position.set(0, Math.cos(ang) * r, Math.sin(ang) * r);
-            fin.rotation.z = 0.314 * env;
+            fin.rotation.z = 0.38 * env;
           }
         }
         if (this.poseLeftOut && defLeft && this.poseRightOut && defRight) {
-          // Keep BOTH hands heroically locked on both red rotating handles during the high-RPM gravity-collar spin-up + power-pump!
-          const pump = Math.sin(p * Math.PI * 2) * 0.012;
-          this.poseLeftOut.wristPitch = (defLeft.wristPitch ?? 0) - 0.14 * env + pump * 6;
-          this.poseRightOut.wristPitch = (defRight.wristPitch ?? 0) - 0.14 * env - pump * 6;
+          // Kinetic alternating power-roll wrist-crank while hands stay heroically locked on both red handles!
+          const crankA = Math.sin(p * Math.PI * 3);
+          this.poseLeftOut.wristPitch = (defLeft.wristPitch ?? 0) - 0.20 * env + crankA * 0.16 * env;
+          this.poseRightOut.wristPitch = (defRight.wristPitch ?? 0) - 0.20 * env - crankA * 0.16 * env;
         }
       }
     } else {
@@ -2753,19 +2820,19 @@ export class WeaponSystem {
         }
         if (parts.trigger) parts.trigger.rotation.x = -0.28 * this.pumpAnim;
         if (this.poseRightOut && this.poseLeftOut && defLeft) {
-          // Ref B 2-hand hero hold: left hand ALWAYS cups the left side of the stainless sifter body, tightening in ADS
+          // Keep left hand firmly anchored on the red wooden crank knob in both Hip & ADS (ZERO detachment!)
           this.poseLeftOut.visible = true;
           if (this.adsBlend > 0.01) {
             const tBrace = smoothstep(THREE.MathUtils.clamp(this.adsBlend, 0, 1));
             this.poseLeftOut.pos = [
-              THREE.MathUtils.lerp(defLeft.pos[0], -0.114, tBrace),
-              THREE.MathUtils.lerp(defLeft.pos[1], -0.056, tBrace),
-              THREE.MathUtils.lerp(defLeft.pos[2], -0.084, tBrace),
+              THREE.MathUtils.lerp(defLeft.pos[0], -0.160, tBrace),
+              THREE.MathUtils.lerp(defLeft.pos[1], 0.002, tBrace),
+              THREE.MathUtils.lerp(defLeft.pos[2], -0.064, tBrace),
             ];
             this.poseLeftOut.rot = [
-              THREE.MathUtils.lerp(defLeft.rot[0], 0.16, tBrace),
-              THREE.MathUtils.lerp(defLeft.rot[1], 0.28, tBrace),
-              THREE.MathUtils.lerp(defLeft.rot[2], 0.86, tBrace),
+              THREE.MathUtils.lerp(defLeft.rot[0], 0.14, tBrace),
+              THREE.MathUtils.lerp(defLeft.rot[1], -0.20, tBrace),
+              THREE.MathUtils.lerp(defLeft.rot[2], 1.44, tBrace),
             ];
           }
           if (this.pumpAnim > 0.001) {
@@ -2780,16 +2847,17 @@ export class WeaponSystem {
           }
         }
       } else if (this.currentId === 'waffle') {
-        // Waffle Iron Shield: bold inward bash lunge from right carry + perimeter emitter extension + clamshell vent flash
+        // Waffle Iron Shield: heavy inward bash slam across center crosshair from right carry!
         if (this.shieldBashAnim > 0) {
           const bash = Math.sin(this.shieldBashAnim * Math.PI);
-          reloadOffZ = this.shieldBashAnim > 0.72 ? 0.075 : -0.26 * bash;
-          reloadTiltY = 0.48 * bash;
-          reloadTiltZ = -0.22 * bash;
+          reloadOffX = -0.14 * bash;
+          reloadOffZ = this.shieldBashAnim > 0.72 ? 0.075 : -0.24 * bash;
+          reloadTiltY = -0.34 * bash;
+          reloadTiltZ = 0.16 * bash;
           if (parts.lowerHandle) parts.lowerHandle.rotation.x = Math.sin(this.shieldBashAnim * Math.PI * 2) * 0.16;
         }
         if (parts.clamshellPivot) {
-          parts.clamshellPivot.rotation.x = -0.35 * this.shieldParryFlash;
+          parts.clamshellPivot.rotation.x = 0.35 * this.shieldParryFlash;
         }
         if (parts.shellPips) {
           const ext = (this.shieldBlocking ? 0.008 : 0) + this.shieldParryFlash * 0.006;
@@ -2874,6 +2942,16 @@ export class WeaponSystem {
           }
         }
       } else if (this.currentId === 'cookie') {
+        if (parts.hopperLid) {
+          parts.hopperLid.visible = true;
+          parts.hopperLid.position.set(0, 0.025, -0.295);
+          parts.hopperLid.rotation.z = 0;
+        }
+        if (parts.magazine) {
+          parts.magazine.visible = true;
+          parts.magazine.position.set(0, 0.025, -0.28);
+          parts.magazine.rotation.set(0, 0, 0);
+        }
         if (parts.trigger) {
           parts.trigger.rotation.x = -0.28 * this.cookieTriggerAnim;
         }

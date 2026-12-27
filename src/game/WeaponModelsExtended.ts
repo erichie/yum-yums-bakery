@@ -337,13 +337,13 @@ export const WeaponModelsExtended = {
     lowerHandle.add(botStrutL, botStrutR, botWood);
     shieldRoot.add(lowerHandle);
 
-    // Left & right side walnut grip handles
+    // Left & right side walnut grip handles (compact proportions so tips seat cleanly inside curled fists with ZERO dorsal clip!)
     for (const sx of [-1, 1]) {
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.028, 10), brassMat);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.024, 10), brassMat);
       collar.rotation.z = Math.PI / 2;
-      collar.position.set(sx * 0.184, 0, 0);
-      const knob = buildWoodHandle(0.072);
-      knob.position.set(sx * 0.228, 0, 0);
+      collar.position.set(sx * 0.180, 0, 0);
+      const knob = buildWoodHandle(0.052);
+      knob.position.set(sx * 0.208, 0, 0);
       shieldRoot.add(collar, knob);
     }
 
@@ -406,7 +406,7 @@ export const WeaponModelsExtended = {
 
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.232, -0.018, 0.036],
+        pos: [0.224, -0.016, 0.048],
         rot: [0.12, -0.14, -1.48],
         wristPitch: 0.04,
         wristYaw: 0.0,
@@ -420,7 +420,7 @@ export const WeaponModelsExtended = {
         visible: true,
       },
       left: {
-        pos: [-0.232, -0.018, 0.036],
+        pos: [-0.224, -0.016, 0.048],
         rot: [0.12, 0.14, 1.48],
         wristPitch: 0.04,
         wristYaw: 0.0,

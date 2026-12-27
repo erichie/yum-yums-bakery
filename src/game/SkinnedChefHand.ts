@@ -665,7 +665,7 @@ function buildSkinnedHandGeometry(mirrorX: boolean): SkinnedHandGeoBundle {
     }
     posArr.set(tmpArr);
   };
-  for (let p = 0; p < 3; p++) {
+  for (let p = 0; p < 4; p++) {
     taubinStep(0.5);
     taubinStep(-0.52);
   }
@@ -940,21 +940,21 @@ function getSkinnedHandTex(): THREE.CanvasTexture {
     ctx.fillRect(fx - 26, fy - 26, 52, 52);
   }
 
-  // Soft warm sienna AO gutters along inter-finger crevices
+  // Soft warm sienna AO gutters along inter-finger crevices (starts cleanly distal to dorsal MCP -> zero stray web dot!)
   for (let i = 0; i < 3; i++) {
     const midX = (RIGHT_FINGER_SPECS[i].mcp[0] + RIGHT_FINGER_SPECS[i + 1].mcp[0]) * 0.5;
     const zBase = (RIGHT_FINGER_SPECS[i].mcp[2] + RIGHT_FINGER_SPECS[i + 1].mcp[2]) * 0.5;
-    const [wx, wy] = mapAtlasXY(midX, zBase - 0.004, false, W, H);
+    const [wx, wy] = mapAtlasXY(midX, zBase - 0.008, false, W, H);
     const [ex, ey] = mapAtlasXY(midX, zBase - 0.088, false, W, H);
     const gutter = ctx.createLinearGradient(wx, wy, ex, ey);
-    gutter.addColorStop(0, 'rgba(98, 42, 24, 0.36)');
-    gutter.addColorStop(0.5, 'rgba(110, 48, 28, 0.22)');
-    gutter.addColorStop(1, 'rgba(110, 48, 28, 0.12)');
+    gutter.addColorStop(0, 'rgba(98, 42, 24, 0.24)');
+    gutter.addColorStop(0.5, 'rgba(110, 48, 28, 0.16)');
+    gutter.addColorStop(1, 'rgba(110, 48, 28, 0.08)');
     ctx.strokeStyle = gutter;
-    ctx.lineWidth = 9;
+    ctx.lineWidth = 8;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(wx, wy + 6);
+    ctx.moveTo(wx, wy);
     ctx.lineTo(ex, ey);
     ctx.stroke();
   }
@@ -1290,6 +1290,19 @@ function getDrapedSleeveTex(): THREE.CanvasTexture {
       ctx.stroke();
     }
   }
+
+  // Tailored French chef coat cuff double-row topstitching near front/back cuff hems
+  ctx.save();
+  ctx.strokeStyle = 'rgba(72, 56, 48, 0.42)';
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([7, 5]);
+  for (const sy of [26, 36, 476]) {
+    ctx.beginPath();
+    ctx.moveTo(0, sy);
+    ctx.lineTo(512, sy);
+    ctx.stroke();
+  }
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
