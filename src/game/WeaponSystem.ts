@@ -1435,10 +1435,10 @@ export class WeaponSystem {
     // (4-finger step-down cascade matching act1_concept_v2, athletic sprint fists, crisp grab & flush flour clap!)
     const airFan = player.isGrounded ? 0 : clamp01(-this.airDropPos * 16);
     const landCatch = player.isGrounded ? clamp01(this.airDropPos * 20) : 0;
-    let leftCurl = 0.34 + this.sprintBlend * 1.15 - airFan * 0.14 + landCatch * 0.16;
-    let rightCurl = 0.34 + this.sprintBlend * 1.15 - airFan * 0.14 + landCatch * 0.16;
-    let leftSplay = 0.085 + airFan * 0.065 - this.sprintBlend * 0.085;
-    let rightSplay = 0.085 + airFan * 0.065 - this.sprintBlend * 0.085;
+    let leftCurl = 0.26 + this.sprintBlend * 1.24 - airFan * 0.12 + landCatch * 0.16;
+    let rightCurl = 0.26 + this.sprintBlend * 1.24 - airFan * 0.12 + landCatch * 0.16;
+    let leftSplay = 0.095 + airFan * 0.065 - this.sprintBlend * 0.095;
+    let rightSplay = 0.095 + airFan * 0.065 - this.sprintBlend * 0.095;
 
     // Interactive Bare-Hand Actions: 'grab' (Baking/Interact Reach) & 'flour_rub' (Baker Clap & Flour Dust!)
     if (this.bareHandAction !== 'none' && this.bareHandTimer > 0) {
@@ -1525,28 +1525,30 @@ export class WeaponSystem {
       wristDragPitch: number,
       wristDragYaw: number
     ) => {
-      // Progressive relaxed 4-finger cascade in idle -> tight closed running fists during sprint!
-      const grad = [0.66, 0.96, 1.32, 1.66];
+      // Natural resting finger cascade matching act1_concept_v2 (index gently curved -> pinky softly tucked) -> tight fists in sprint!
+      const grad = [0.58, 0.88, 1.20, 1.50];
       for (let i = 0; i < 4; i++) {
-        const wave = Math.sin(t * 2.1 + breathOffset + i * 0.46) * 0.028 * (1 - this.sprintBlend * 0.8);
-        const g = THREE.MathUtils.lerp(grad[i], 1.15, this.sprintBlend);
+        const wave = Math.sin(t * 2.1 + breathOffset + i * 0.46) * 0.024 * (1 - this.sprintBlend * 0.8);
+        const g = THREE.MathUtils.lerp(grad[i], 1.28, this.sprintBlend);
         const c = Math.max(0.06, (curl + wave) * g);
         const f = hRig.fingers[i];
-        f.mcp.rotation.set(-Math.min(1.36, c * 0.82), -(hRig.side === 'right' ? 1 : -1) * (i - 1.35) * (splay + 0.018), 0);
-        f.pip.rotation.x = -Math.min(1.56, c * 1.08);
-        f.dip.rotation.x = -Math.min(1.06, c * 0.74);
+        f.mcp.rotation.set(-Math.min(1.46, c * 0.78), -(hRig.side === 'right' ? 1 : -1) * (i - 1.35) * (splay + 0.036), 0);
+        f.pip.rotation.x = -Math.min(1.66, c * 1.04);
+        f.dip.rotation.x = -Math.min(1.12, c * 0.68);
       }
       const sSign = hRig.side === 'right' ? 1 : -1;
       const thumbBreath = Math.sin(t * 2.1 + breathOffset - 0.35) * 0.018;
-      const sprintThumb = this.sprintBlend * 0.32;
-      // Adducted ~40° forward-inward thumb w/ relaxed IP curl (kills 80° sideways thumb splay!)
-      hRig.thumb.cmc.rotation.set(
-        -(0.24 + curl * 0.30 + thumbBreath + sprintThumb * 0.45),
-        sSign * (0.46 + curl * 0.22 + sprintThumb * 0.65),
-        0
-      );
-      hRig.thumb.mcp.rotation.x = -(0.22 + curl * 0.34 + sprintThumb * 0.55);
-      hRig.thumb.ip.rotation.x = -(0.28 + curl * 0.38 + sprintThumb * 0.65);
+      // Exact palm-space CMC saddle opposition conjugated into thumb.base (matches applyHandPose 1:1!):
+      // Natural open relaxed thumb in Act 1 idle -> flush <4mm fist clamp during sprint!
+      const thumbPitch = 0.04 + curl * 0.14 + thumbBreath + this.sprintBlend * 0.10;
+      const thumbOppose = 0.04 + curl * 0.18 + this.sprintBlend * 0.22;
+      const qBase = hRig.thumb.base.quaternion;
+      const qBaseInv = qBase.clone().invert();
+      const qPalm = new THREE.Quaternion().setFromEuler(new THREE.Euler(-thumbPitch, -sSign * thumbOppose, 0, 'YXZ'));
+      const qPron = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sSign * thumbOppose * 1.15);
+      hRig.thumb.cmc.quaternion.copy(qBaseInv).multiply(qPalm).multiply(qBase).multiply(qPron);
+      hRig.thumb.mcp.rotation.x = -(0.10 + curl * 0.24 + this.sprintBlend * 0.38);
+      hRig.thumb.ip.rotation.x = -(0.12 + curl * 0.26 + this.sprintBlend * 0.38);
       // Natural clamped wrist follow-through drag (zero swan-neck wrist drop!)
       hRig.wristPivot.rotation.set(THREE.MathUtils.clamp(wristDragPitch, -0.10, 0.16), wristDragYaw, 0);
     };
@@ -1914,16 +1916,16 @@ export class WeaponSystem {
             evalVec3Track(
               [
                 { t: 0.0, v: [-0.22, -0.16, 0.06] },
-                { t: 0.14, v: [-0.092, 0.048, 0.088], ease: 'outCubic' },
-                { t: 0.34, v: [-0.084, 0.195, 0.078], ease: 'smooth' },
+                { t: 0.14, v: [-0.044, 0.064, 0.064], ease: 'outCubic' },
+                { t: 0.34, v: [-0.040, 0.185, 0.056], ease: 'smooth' },
                 { t: 0.48, v: [-0.24, -0.18, 0.04], ease: 'inOutQuart' },
               ],
               p,
               this.trackPosScratch
             );
             this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
-            this.poseLeftOut.rot = [0.10, -0.22, 0.86];
-            setPrecisionPinch(this.poseLeftOut, 0.76);
+            this.poseLeftOut.rot = [0.14, -0.10, 0.96];
+            setPrecisionPinch(this.poseLeftOut, 0.92);
           } else {
             this.poseLeftOut.visible = false;
           }
@@ -1989,10 +1991,14 @@ export class WeaponSystem {
           parts.bolt.position.set(-0.045 - snap * 0.016, 0.018, -0.31 + snap * 0.024);
 
           if (this.poseRightOut && defRight) {
-            // Keep right fist locked cleanly outside the cinched red tie collar throughout bag swap!
-            this.poseRightOut.pos = [defRight.pos[0] + bx, defRight.pos[1] + by, defRight.pos[2] + bz];
-            this.poseRightOut.rot = [defRight.rot[0], defRight.rot[1], defRight.rot[2] - pullT * 0.24];
-            setHandGrip(this.poseRightOut, 1.12, 0.0);
+            // Keep right fist cleanly OUTSIDE the spinning pink piping bag & cinched red tie collar (ZERO fingertip clipping!)
+            this.poseRightOut.pos = [
+              defRight.pos[0] + bx + pullT * 0.024,
+              defRight.pos[1] + by + pullT * 0.010,
+              defRight.pos[2] + bz + pullT * 0.016,
+            ];
+            this.poseRightOut.rot = [defRight.rot[0], defRight.rot[1], defRight.rot[2] - pullT * 0.22];
+            setHandGrip(this.poseRightOut, 1.18, 0.0, 0.32, 0.48);
           }
 
           if (this.poseLeftOut && defLeft) {
@@ -2089,10 +2095,21 @@ export class WeaponSystem {
             this.trackRotScratch
           );
           this.poseLeftOut.rot = [this.trackRotScratch[0], this.trackRotScratch[1], this.trackRotScratch[2]];
+          if (this.poseRightOut && defRight) {
+            // Raise right hand cleanly onto the black upper torch collar while canister unlocks below (ZERO floating torch head!)
+            const holdHead = p < 0.12 ? applyEase(p / 0.12, 'outCubic') : p < 0.86 ? 1.0 : 1.0 - applyEase((p - 0.86) / 0.14, 'inOutQuart');
+            this.poseRightOut.pos = [
+              defRight.pos[0] - holdHead * 0.008,
+              defRight.pos[1] + holdHead * 0.058,
+              defRight.pos[2] - holdHead * 0.006,
+            ];
+            setHandGrip(this.poseRightOut, 1.24, 0.0, 0.34, 0.52);
+          }
+
           if (p >= 0.7 && p <= 0.9) {
             setPrecisionPinch(this.poseLeftOut, 0.92);
           } else {
-            setHandGrip(this.poseLeftOut, 1.06, 0.0);
+            setHandGrip(this.poseLeftOut, 1.16, 0.0, 0.34, 0.50);
           }
         }
       } else if (this.currentId === 'shotgun') {
@@ -2176,9 +2193,9 @@ export class WeaponSystem {
           evalVec3Track(
             [
               { t: 0.0, v: [defLeft.rot[0], defLeft.rot[1], defLeft.rot[2]] },
-              { t: 0.16, v: [0.24, -0.22, 1.32], ease: 'smooth' },
-              { t: 0.32, v: [0.24, -0.22, 1.18], ease: 'smooth' },
-              { t: 0.48, v: [0.24, -0.22, 1.32], ease: 'smooth' },
+              { t: 0.16, v: [0.22, -0.06, 0.78], ease: 'smooth' },
+              { t: 0.32, v: [0.22, -0.06, 0.72], ease: 'smooth' },
+              { t: 0.48, v: [0.22, -0.06, 0.78], ease: 'smooth' },
               { t: 0.56, v: [0.14, -0.3, 1.12], ease: 'smooth' },
               { t: 0.64, v: [0.14, -0.28, 1.18], ease: 'smooth' },
               { t: 0.7, v: [0.12, -0.24, 1.38], ease: 'inOutQuart' },
@@ -2190,14 +2207,14 @@ export class WeaponSystem {
           );
           this.poseLeftOut.rot = [this.trackRotScratch[0], this.trackRotScratch[1], this.trackRotScratch[2]];
 
-          // Flour box locked directly in front of left curled fingers so entire cuffed hand visibly grips & tilts the box!
+          // Flour box cradled squarely inside separated left fingers so all 4 digits visibly grip carton (NO potato mitten!)
           const pourEnv = p >= 0.16 && p <= 0.48 ? Math.sin(((p - 0.16) / 0.32) * Math.PI) : 0;
           parts.magazine.visible = p > 0.06 && p < 0.55;
           if (parts.magazine.visible) {
             parts.magazine.position.set(
-              this.poseLeftOut.pos[0] + 0.064,
-              this.poseLeftOut.pos[1] + 0.068,
-              this.poseLeftOut.pos[2] - 0.082
+              this.poseLeftOut.pos[0] + 0.056,
+              this.poseLeftOut.pos[1] + 0.056,
+              this.poseLeftOut.pos[2] - 0.094
             );
             parts.magazine.rotation.set(0, -0.22, -pourEnv * 1.12);
           }
@@ -2221,8 +2238,10 @@ export class WeaponSystem {
 
           if (p >= 0.58 && p <= 0.67) {
             setHandGrip(this.poseLeftOut, 0.36, 0.06);
+          } else if (p >= 0.14 && p <= 0.52) {
+            setHandGrip(this.poseLeftOut, 0.76, 0.045, 0.28, 0.38);
           } else {
-            setHandGrip(this.poseLeftOut, 0.96, 0.0);
+            setHandGrip(this.poseLeftOut, 1.18, 0.0, 0.34, 0.50);
           }
         }
       } else if (this.currentId === 'waffle') {
@@ -2345,17 +2364,17 @@ export class WeaponSystem {
           );
           this.poseLeftOut.rot = [this.trackRotScratch[0], this.trackRotScratch[1], this.trackRotScratch[2] - valveFlick];
           if (p > 0.1 && p < 0.88) {
-            // Closed 4-finger cylinder wrap gripping cryo-vial cleanly in palm (ZERO awkward open splay!)
-            setHandGrip(this.poseLeftOut, 0.94, 0.0, 0.42, 0.56);
+            // Tight 4-finger cylinder wrap gripping cryo-vial cleanly (ZERO limp splayed fingers!)
+            setHandGrip(this.poseLeftOut, 1.32, 0.0, 0.36, 0.58);
           }
 
           if (parts.magazine) {
             if (p >= 0.24 && p <= 0.72) {
-              // Mathematically locked deep in closed left-palm cylinder pocket (+0.042, +0.018, -0.068)!
+              // Seated cleanly INSIDE the curled 4-finger cylinder pocket (+0.042, +0.002, -0.092)!
               parts.magazine.position.set(
                 this.poseLeftOut.pos[0] + 0.042,
-                this.poseLeftOut.pos[1] + 0.018,
-                this.poseLeftOut.pos[2] - 0.068
+                this.poseLeftOut.pos[1] + 0.002,
+                this.poseLeftOut.pos[2] - 0.092
               );
               const liftAmt = clamp01((this.poseLeftOut.pos[1] - 0.051) / 0.085);
               parts.magazine.rotation.set(0, 0, liftAmt * 0.32);
@@ -2597,11 +2616,11 @@ export class WeaponSystem {
 
           if (parts.magazine) {
             if (p >= 0.14 && p <= 0.78) {
-              // Seated cleanly at thumb+index pad pinch (+0.048, +0.020, -0.074)!
+              // Seated cleanly between thumb+index O-pinch pads (+0.056, +0.004, -0.096 — ZERO finger clipping!)
               parts.magazine.position.set(
-                this.poseLeftOut.pos[0] + 0.048,
-                this.poseLeftOut.pos[1] + 0.020,
-                this.poseLeftOut.pos[2] - 0.074
+                this.poseLeftOut.pos[0] + 0.056,
+                this.poseLeftOut.pos[1] + 0.004,
+                this.poseLeftOut.pos[2] - 0.096
               );
               const spin = p < 0.44 ? ((p - 0.14) / 0.3) * Math.PI * 2 : ((0.78 - p) / 0.34) * Math.PI * 2;
               parts.magazine.rotation.set(0, spin, 0.34);

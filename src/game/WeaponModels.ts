@@ -9,7 +9,6 @@ import { createSkinnedChefHand } from './SkinnedChefHand';
 import {
   getBrushedSteelTex,
   getCrimsonAnodizedTex,
-  getFrostingSwirlTex,
   getPerforatedBarrelTex,
   getSifterSteelTex,
   getWalnutWoodTex,
@@ -472,6 +471,11 @@ export function getDamascusTex() {
 const _tmpVec = new THREE.Vector3();
 const _tmpEuler = new THREE.Euler(0, 0, 0, 'XYZ');
 const _tmpQuat = new THREE.Quaternion();
+const _tmpThumbBase = new THREE.Quaternion();
+const _tmpThumbBaseInv = new THREE.Quaternion();
+const _tmpThumbPalm = new THREE.Quaternion();
+const _tmpThumbPronate = new THREE.Quaternion();
+const _thumbZAxis = new THREE.Vector3(0, 0, 1);
 
 /**
  * Builds a true-skinned single-piece seamless anatomical chef hand + draped red-piped chef coat sleeve
@@ -544,16 +548,22 @@ export function applyHandPose(handRig: ChefHandRig, pose: HandPose, blend = 1): 
   }
 
   const t = pose.thumb;
-  const cmcX = -t.cmcPitch;
-  const cmcY = s * t.cmcOppose;
+  // Exact palm-space CMC saddle opposition conjugated into thumb.base local frame:
+  // qPalmMove drops thumb palmarly (-cmcPitch) & swings inward across palm (-s*cmcOppose),
+  // while qPronate twists axially (+s*cmcOppose*1.15) so the thumb pad squares directly onto the opposing fingers!
+  _tmpThumbBase.copy(handRig.thumb.base.quaternion);
+  _tmpThumbBaseInv.copy(_tmpThumbBase).invert();
+  _tmpEuler.set(-t.cmcPitch, -s * t.cmcOppose, 0, 'YXZ');
+  _tmpThumbPalm.setFromEuler(_tmpEuler);
+  _tmpThumbPronate.setFromAxisAngle(_thumbZAxis, s * t.cmcOppose * 1.15);
+  _tmpQuat.copy(_tmpThumbBaseInv).multiply(_tmpThumbPalm).multiply(_tmpThumbBase).multiply(_tmpThumbPronate);
+
   if (b >= 0.9999) {
-    handRig.thumb.cmc.rotation.set(cmcX, cmcY, 0);
+    handRig.thumb.cmc.quaternion.copy(_tmpQuat);
     handRig.thumb.mcp.rotation.x = -t.mcpCurl;
     handRig.thumb.ip.rotation.x = -t.ipCurl;
   } else {
-    handRig.thumb.cmc.rotation.x = THREE.MathUtils.lerp(handRig.thumb.cmc.rotation.x, cmcX, b);
-    handRig.thumb.cmc.rotation.y = THREE.MathUtils.lerp(handRig.thumb.cmc.rotation.y, cmcY, b);
-    handRig.thumb.cmc.rotation.z = 0;
+    handRig.thumb.cmc.quaternion.slerp(_tmpQuat, b);
     handRig.thumb.mcp.rotation.x = THREE.MathUtils.lerp(handRig.thumb.mcp.rotation.x, -t.mcpCurl, b);
     handRig.thumb.ip.rotation.x = THREE.MathUtils.lerp(handRig.thumb.ip.rotation.x, -t.ipCurl, b);
   }
@@ -822,14 +832,13 @@ export const WeaponModels = {
       side: THREE.DoubleSide,
     });
     const brightPinkFrosting = earthMat({
-      color: 0xffffff,
-      map: getFrostingSwirlTex(),
-      emissive: 0x6a1438,
-      emissiveIntensity: 0.18,
-      roughness: 0.26,
+      color: 0xff72b4,
+      emissive: 0x7c1646,
+      emissiveIntensity: 0.22,
+      roughness: 0.28,
       metalness: 0.0,
       sssColor: 0xff9ec7,
-      sssStrength: 0.32,
+      sssStrength: 0.34,
     });
     const brightSilver = earthMat({
       color: 0xffffff,
@@ -848,7 +857,7 @@ export const WeaponModels = {
     magazine.add(bagBody);
     g.add(magazine);
 
-    // 1. High-Res Swirled Strawberry-and-Cream Buttercream Core (gauge) matching viewmodel_keyframe_v3!
+    // 1. Lush Solid Pink Buttercream Core (gauge)
     const { geo: gaugeGeo } = makeCenteredLathe(
       [
         [0.018, 0.0],
@@ -867,8 +876,8 @@ export const WeaponModels = {
       const vy = gPos.getY(i);
       const vz = gPos.getZ(i);
       const ang = Math.atan2(vz, vx);
-      // Lush diagonal buttercream piping swirl ridges + organic hand-squeeze flattening
-      const swirl = 1 + Math.sin(ang * 6 + vy * 42) * 0.065 + Math.cos(ang * 3 - vy * 18) * 0.03;
+      // Soft creamy buttercream contours inside the pleated clear pastry bag
+      const swirl = 1 + Math.sin(ang * 5 + vy * 24) * 0.028 + Math.cos(ang * 3 - vy * 14) * 0.016;
       gPos.setX(i, vx * swirl);
       gPos.setZ(i, vz * swirl * 0.94);
     }
@@ -1066,31 +1075,31 @@ export const WeaponModels = {
     // Authored Two-Hand Pastry Decorator Hold (Matches Ref A: left hand SUPINATED palm-up cradling pink belly, right hand cleanly OUTSIDE bag gripping cinched red tie collar!)
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.042, -0.002, 0.018],
-        rot: [0.14, 0.14, -1.36],
-        wristPitch: 0.06,
+        pos: [0.048, 0.008, 0.056],
+        rot: [0.14, -0.18, -1.28],
+        wristPitch: 0.04,
         wristYaw: -0.04,
         fingers: makeFingers(
-          [1.14, 1.38, 0.92, -0.04],
-          [1.18, 1.42, 0.94, 0.0],
-          [1.20, 1.42, 0.94, 0.02],
-          [1.14, 1.34, 0.88, 0.05]
+          [1.24, 1.48, 0.96, -0.02],
+          [1.28, 1.52, 0.98, 0.0],
+          [1.30, 1.52, 0.98, 0.01],
+          [1.24, 1.44, 0.92, 0.03]
         ),
-        thumb: { cmcPitch: 0.42, cmcOppose: 0.48, mcpCurl: 0.46, ipCurl: 0.50 },
+        thumb: { cmcPitch: 0.24, cmcOppose: 0.36, mcpCurl: 0.52, ipCurl: 0.56 },
         visible: true,
       },
       left: {
-        pos: [-0.046, -0.056, -0.098],
-        rot: [0.16, -0.34, 2.22],
+        pos: [-0.058, -0.068, -0.118],
+        rot: [0.18, -0.26, 2.08],
         wristPitch: 0.04,
         wristYaw: 0.04,
         fingers: makeFingers(
-          [0.64, 0.78, 0.52, -0.04],
-          [0.7, 0.84, 0.56, 0.0],
+          [0.64, 0.78, 0.52, -0.03],
+          [0.70, 0.84, 0.56, 0.0],
           [0.74, 0.88, 0.58, 0.02],
-          [0.76, 0.88, 0.58, 0.05]
+          [0.76, 0.88, 0.58, 0.04]
         ),
-        thumb: { cmcPitch: 0.24, cmcOppose: 0.3, mcpCurl: 0.28, ipCurl: 0.3 },
+        thumb: { cmcPitch: 0.20, cmcOppose: 0.30, mcpCurl: 0.28, ipCurl: 0.30 },
         visible: true,
       },
     };
@@ -1402,17 +1411,17 @@ export const WeaponModels = {
     // Authored Grips: Hand seated down on upper canister grip collar so fingers wrap visibly around front/side & index reaches trigger!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.058, -0.036, 0.062],
-        rot: [0.08, -0.14, -1.42],
+        pos: [0.044, -0.028, 0.046],
+        rot: [0.10, -0.18, -1.42],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.64, 0.92, 0.6, 0.12], // index curved cleanly onto red piezo trigger
-          [0.96, 1.18, 0.78, 0.0],
-          [1.0, 1.22, 0.8, 0.02],
-          [0.96, 1.16, 0.76, 0.05]
+          [0.74, 1.02, 0.66, 0.06], // index curved cleanly onto red piezo trigger
+          [1.14, 1.38, 0.90, 0.0],
+          [1.18, 1.40, 0.92, 0.01],
+          [1.12, 1.34, 0.86, 0.03]
         ),
-        thumb: { cmcPitch: 0.32, cmcOppose: 0.36, mcpCurl: 0.36, ipCurl: 0.4 },
+        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.42, ipCurl: 0.46 },
         visible: true,
       },
       left: {
@@ -1839,17 +1848,17 @@ export const WeaponModels = {
         visible: true,
       },
       left: {
-        pos: [-0.132, -0.082, -0.056],
-        rot: [0.16, -0.30, 2.18],
+        pos: [-0.166, 0.004, -0.066],
+        rot: [0.14, -0.22, 1.42],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.72, 0.88, 0.58, -0.04],
-          [0.78, 0.94, 0.62, 0.0],
-          [0.82, 0.98, 0.64, 0.02],
-          [0.8, 0.94, 0.62, 0.05]
+          [1.22, 1.46, 0.94, -0.02],
+          [1.26, 1.50, 0.96, 0.0],
+          [1.28, 1.50, 0.96, 0.01],
+          [1.22, 1.42, 0.90, 0.03]
         ),
-        thumb: { cmcPitch: 0.26, cmcOppose: 0.32, mcpCurl: 0.30, ipCurl: 0.34 },
+        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.54, ipCurl: 0.56 },
         visible: true,
       },
     };

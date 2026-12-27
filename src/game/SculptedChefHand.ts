@@ -30,21 +30,23 @@ export function createSeamlessBareChefHandsRig(): BareChefHandsRig {
 
   const leftHandRig = createSkinnedChefHand('left');
   const leftHand = leftHandRig.root;
-  leftHandRig.forearmPivot.rotation.set(-0.22, -0.14, 0);
-  const leftBasePos = new THREE.Vector3(-0.166, -0.144, -0.258);
-  const leftBaseRot = new THREE.Euler(0.08, -0.44, 0.30, 'XYZ');
+  // Positive forearmPivot.rotation.x sends elbow DOWNWARD (-Y) toward bottom-left corner (~42° diagonal entry, matching act1_concept_v2!)
+  leftHandRig.forearmPivot.rotation.set(0.24, -0.14, 0);
+  const leftBasePos = new THREE.Vector3(-0.162, -0.152, -0.260);
+  const leftBaseRot = new THREE.Euler(0.28, -0.40, 0.22, 'XYZ');
   leftHand.position.copy(leftBasePos);
   leftHand.rotation.copy(leftBaseRot);
-  leftHand.scale.setScalar(1.06);
+  leftHand.scale.setScalar(1.04);
 
   const rightHandRig = createSkinnedChefHand('right');
   const rightHand = rightHandRig.root;
-  rightHandRig.forearmPivot.rotation.set(-0.22, 0.14, 0);
-  const rightBasePos = new THREE.Vector3(0.168, -0.146, -0.258);
-  const rightBaseRot = new THREE.Euler(0.07, 0.44, -0.30, 'XYZ');
+  // Positive forearmPivot.rotation.x sends elbow DOWNWARD (-Y) toward bottom-right corner (~42° diagonal entry, matching act1_concept_v2!)
+  rightHandRig.forearmPivot.rotation.set(0.24, 0.14, 0);
+  const rightBasePos = new THREE.Vector3(0.162, -0.152, -0.260);
+  const rightBaseRot = new THREE.Euler(0.28, 0.40, -0.22, 'XYZ');
   rightHand.position.copy(rightBasePos);
   rightHand.rotation.copy(rightBaseRot);
-  rightHand.scale.setScalar(1.06);
+  rightHand.scale.setScalar(1.04);
 
   root.add(leftHand, rightHand);
   return {
