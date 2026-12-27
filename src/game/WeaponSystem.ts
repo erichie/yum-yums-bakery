@@ -243,24 +243,24 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
   },
   frosting: {
     weight: 1.0,
-    scale: 1.16,
+    scale: 1.14,
     maxSleeveZ: 0.292,
-    hipPos: [0.2, -0.19, -0.295],
-    adsPos: [0.032, -0.148, -0.325],
-    hipRot: [0.02, 0.14, 0.03],
+    hipPos: [0.185, -0.162, -0.335],
+    adsPos: [0.032, -0.148, -0.335],
+    hipRot: [0.02, 0.18, 0.03],
     adsRot: [0.05, 0.04, 0.02],
-    reloadStage: [-0.06, -0.025, -0.035],
+    reloadStage: [-0.06, -0.02, -0.035],
     maxAdsRecoilZ: 0.045,
   },
   torch: {
     weight: 1.15,
-    scale: 1.22,
+    scale: 1.14,
     maxSleeveZ: 0.253,
-    hipPos: [0.195, -0.148, -0.305],
-    adsPos: [0.0, -0.145, -0.335],
-    hipRot: [0.10, 0.16, 0.03],
-    adsRot: [0, 0.02, 0],
-    reloadStage: [-0.04, 0.065, -0.05],
+    hipPos: [0.185, -0.092, -0.355],
+    adsPos: [0.0, -0.112, -0.365],
+    hipRot: [0.12, 0.16, 0.03],
+    adsRot: [0.04, 0.02, 0],
+    reloadStage: [-0.04, 0.035, -0.045],
     maxAdsRecoilZ: 0.05,
   },
   shotgun: {
@@ -287,11 +287,11 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
   },
   steam: {
     weight: 1.05,
-    scale: 1.16,
+    scale: 1.14,
     maxSleeveZ: 0.26,
-    hipPos: [0.185, -0.155, -0.285],
-    adsPos: [0.045, -0.148, -0.315],
-    hipRot: [0.04, 0.13, 0.02],
+    hipPos: [0.182, -0.148, -0.315],
+    adsPos: [0.052, -0.188, -0.325],
+    hipRot: [0.04, 0.14, 0.02],
     adsRot: [0, 0.03, 0],
     reloadStage: [-0.08, -0.015, -0.045],
     maxAdsRecoilZ: 0.045,
@@ -311,22 +311,22 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 0.95,
     scale: 1.12,
     maxSleeveZ: 0.26,
-    hipPos: [0.185, -0.175, -0.345],
-    adsPos: [0.045, -0.195, -0.375],
+    hipPos: [0.185, -0.168, -0.345],
+    adsPos: [0.052, -0.222, -0.375],
     hipRot: [0.03, 0.24, 0.02],
-    adsRot: [0, 0.06, 0],
+    adsRot: [0.0, 0.04, -0.26],
     reloadStage: [-0.11, -0.02, -0.05],
     maxAdsRecoilZ: 0.045,
   },
   cookie: {
     weight: 1.12,
-    scale: 1.16,
+    scale: 1.14,
     maxSleeveZ: 0.26,
-    hipPos: [0.188, -0.162, -0.305],
-    adsPos: [0.0, -0.152, -0.33],
-    hipRot: [0.04, 0.14, 0.02],
+    hipPos: [0.165, -0.152, -0.345],
+    adsPos: [0.0, -0.152, -0.34],
+    hipRot: [0.04, 0.22, 0.02],
     adsRot: [0, 0.01, 0],
-    reloadStage: [-0.07, -0.02, -0.05],
+    reloadStage: [-0.06, -0.02, -0.085],
     maxAdsRecoilZ: 0.048,
   },
   siphon: {
@@ -342,13 +342,13 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
   },
   rollingpin: {
     weight: 1.42,
-    scale: 1.16,
+    scale: 1.12,
     maxSleeveZ: 0.26,
-    hipPos: [0.145, -0.165, -0.335],
+    hipPos: [0.095, -0.158, -0.345],
     adsPos: [0.0, -0.165, -0.33],
-    hipRot: [-0.18, 0.26, 0.42],
+    hipRot: [-0.14, 0.20, 0.24],
     adsRot: [0, 0, 0],
-    reloadStage: [-0.06, -0.01, -0.04],
+    reloadStage: [-0.05, -0.01, -0.04],
     maxAdsRecoilZ: 0.045,
   },
 };
@@ -1491,20 +1491,20 @@ export class WeaponSystem {
           this.bareHandFlourTimer = 0.52;
         }
 
-        // Palms pull closer to camera & meet FLUSH in center foreground!
-        lx += meet * 0.142 - Math.abs(rubCycle) * 0.004;
-        ly += meet * 0.044 + rubCycle * 0.018 - clapImpact * 0.006;
-        lz += meet * 0.038 - rubCycle * 0.016;
-        lrx += meet * 0.14 - rubCycle * 0.10;
-        lry += meet * 0.26;
-        lrz += meet * 0.72;
+        // Palms pull closer & rub along tangent plane with clean ~2.8cm normal separation (ZERO palm interpenetration!)
+        lx += meet * 0.118 - Math.abs(rubCycle) * 0.004;
+        ly += meet * 0.042 + rubCycle * 0.022 - clapImpact * 0.005;
+        lz += meet * 0.032 - rubCycle * 0.018;
+        lrx += meet * 0.12 - rubCycle * 0.08;
+        lry += meet * 0.20;
+        lrz += meet * 0.42;
 
-        rx -= meet * 0.144 - Math.abs(rubCycle) * 0.004;
-        ry += meet * 0.046 - rubCycle * 0.018 - clapImpact * 0.006;
-        rz += meet * 0.038 + rubCycle * 0.016;
-        rrx += meet * 0.14 + rubCycle * 0.10;
-        rry -= meet * 0.26;
-        rrz -= meet * 0.72;
+        rx -= meet * 0.120 - Math.abs(rubCycle) * 0.004;
+        ry += meet * 0.044 - rubCycle * 0.022 - clapImpact * 0.005;
+        rz += meet * 0.032 + rubCycle * 0.018;
+        rrx += meet * 0.12 + rubCycle * 0.08;
+        rry -= meet * 0.20;
+        rrz -= meet * 0.42;
 
         leftCurl = THREE.MathUtils.lerp(0.34, 0.12, meet);
         rightCurl = THREE.MathUtils.lerp(0.34, 0.12, meet);
@@ -1525,15 +1525,16 @@ export class WeaponSystem {
       wristDragPitch: number,
       wristDragYaw: number
     ) => {
-      // Progressive relaxed 4-finger cascade (index -> middle -> ring -> pinky clearly stepped down like act1_concept_v2!)
+      // Progressive relaxed 4-finger cascade in idle -> tight closed running fists during sprint!
       const grad = [0.66, 0.96, 1.32, 1.66];
       for (let i = 0; i < 4; i++) {
-        const wave = Math.sin(t * 2.1 + breathOffset + i * 0.46) * 0.028;
-        const c = Math.max(0.06, (curl + wave) * grad[i]);
+        const wave = Math.sin(t * 2.1 + breathOffset + i * 0.46) * 0.028 * (1 - this.sprintBlend * 0.8);
+        const g = THREE.MathUtils.lerp(grad[i], 1.15, this.sprintBlend);
+        const c = Math.max(0.06, (curl + wave) * g);
         const f = hRig.fingers[i];
-        f.mcp.rotation.set(-Math.min(1.22, c * 0.78), -(hRig.side === 'right' ? 1 : -1) * (i - 1.35) * (splay + 0.018), 0);
-        f.pip.rotation.x = -Math.min(1.42, c * 1.02);
-        f.dip.rotation.x = -Math.min(0.96, c * 0.70);
+        f.mcp.rotation.set(-Math.min(1.36, c * 0.82), -(hRig.side === 'right' ? 1 : -1) * (i - 1.35) * (splay + 0.018), 0);
+        f.pip.rotation.x = -Math.min(1.56, c * 1.08);
+        f.dip.rotation.x = -Math.min(1.06, c * 0.74);
       }
       const sSign = hRig.side === 'right' ? 1 : -1;
       const thumbBreath = Math.sin(t * 2.1 + breathOffset - 0.35) * 0.018;
@@ -1988,26 +1989,28 @@ export class WeaponSystem {
           parts.bolt.position.set(-0.045 - snap * 0.016, 0.018, -0.31 + snap * 0.024);
 
           if (this.poseRightOut && defRight) {
+            // Keep right fist locked cleanly outside the cinched red tie collar throughout bag swap!
             this.poseRightOut.pos = [defRight.pos[0] + bx, defRight.pos[1] + by, defRight.pos[2] + bz];
-            this.poseRightOut.rot = [defRight.rot[0], defRight.rot[1], defRight.rot[2] - pullT * 0.32];
-            setHandGrip(this.poseRightOut, 0.95, 0.0);
+            this.poseRightOut.rot = [defRight.rot[0], defRight.rot[1], defRight.rot[2] - pullT * 0.24];
+            setHandGrip(this.poseRightOut, 1.12, 0.0);
           }
 
           if (this.poseLeftOut && defLeft) {
+            // Left hand cradles & smooths mid-belly cleanly (NEVER shoots onto cyan nozzle tip at 80%!)
             evalVec3Track(
               [
                 { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
                 { t: 0.14, v: [-0.048, -0.058, -0.105], ease: 'outCubic' },
                 { t: 0.72, v: [-0.048, -0.058, -0.105], ease: 'linear' },
-                { t: 0.82, v: [-0.062, -0.022, -0.228], ease: 'outBack' },
-                { t: 0.9, v: [-0.062, -0.022, -0.212], ease: 'smooth' },
+                { t: 0.82, v: [-0.054, -0.046, -0.145], ease: 'outBack' },
+                { t: 0.9, v: [-0.050, -0.052, -0.125], ease: 'smooth' },
                 { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
               ],
               p,
               this.trackPosScratch
             );
             this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
-            this.poseLeftOut.rot = [defLeft.rot[0] + snap * 0.06, defLeft.rot[1], defLeft.rot[2] - snap * 0.25];
+            this.poseLeftOut.rot = [defLeft.rot[0] + snap * 0.06, defLeft.rot[1], defLeft.rot[2] - snap * 0.14];
           }
         }
       } else if (this.currentId === 'torch') {
@@ -2058,16 +2061,16 @@ export class WeaponSystem {
             parts.wheel.rotation.x = 0;
           }
 
-          // Continuous left-hand track staying cleanly on LEFT side, snug against butane canister
+          // Continuous left-hand track staying cleanly BELOW torch head collar (twist-lock canister & lower regulator flick — ZERO head clipping at 80%!)
           evalVec3Track(
             [
-              { t: 0.0, v: [-0.14, -0.22, 0.045] },
-              { t: 0.12, v: [-0.054, -0.132, 0.036], ease: 'outCubic' },
-              { t: 0.34, v: [-0.064, -0.242, 0.038], ease: 'smooth' },
-              { t: 0.68, v: [-0.054, -0.132, 0.036], ease: 'outBack' },
-              { t: 0.76, v: [-0.088, 0.042, 0.036], ease: 'outCubic' },
-              { t: 0.88, v: [-0.088, 0.048, 0.036], ease: 'linear' },
-              { t: 1.0, v: [-0.14, -0.24, 0.045], ease: 'inOutQuart' },
+              { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
+              { t: 0.12, v: [-0.058, -0.134, 0.036], ease: 'outCubic' },
+              { t: 0.34, v: [-0.068, -0.225, 0.038], ease: 'smooth' },
+              { t: 0.68, v: [-0.058, -0.134, 0.036], ease: 'outBack' },
+              { t: 0.78, v: [-0.066, -0.095, 0.042], ease: 'outCubic' },
+              { t: 0.88, v: [-0.062, -0.102, 0.042], ease: 'linear' },
+              { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
             ],
             p,
             this.trackPosScratch
@@ -2075,12 +2078,12 @@ export class WeaponSystem {
           this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
           evalVec3Track(
             [
-              { t: 0.0, v: [0.14, -0.22, 1.32] },
-              { t: 0.34, v: [0.14, -0.28, 1.42], ease: 'smooth' },
-              { t: 0.68, v: [0.14, -0.24, 1.38], ease: 'smooth' },
-              { t: 0.78, v: [0.1, -0.34, 1.12], ease: 'outCubic' },
-              { t: 0.88, v: [0.1, -0.34, 1.12], ease: 'linear' },
-              { t: 1.0, v: [0.14, -0.22, 1.32], ease: 'inOutQuart' },
+              { t: 0.0, v: [defLeft.rot[0], defLeft.rot[1], defLeft.rot[2]] },
+              { t: 0.34, v: [0.16, 0.22, 1.42], ease: 'smooth' },
+              { t: 0.68, v: [0.16, 0.22, 1.38], ease: 'smooth' },
+              { t: 0.78, v: [0.18, 0.20, 1.34], ease: 'outCubic' },
+              { t: 0.88, v: [0.18, 0.20, 1.34], ease: 'linear' },
+              { t: 1.0, v: [defLeft.rot[0], defLeft.rot[1], defLeft.rot[2]], ease: 'inOutQuart' },
             ],
             p,
             this.trackRotScratch
@@ -2342,16 +2345,17 @@ export class WeaponSystem {
           );
           this.poseLeftOut.rot = [this.trackRotScratch[0], this.trackRotScratch[1], this.trackRotScratch[2] - valveFlick];
           if (p > 0.1 && p < 0.88) {
-            setPrecisionPinch(this.poseLeftOut, 0.96);
+            // Closed 4-finger cylinder wrap gripping cryo-vial cleanly in palm (ZERO awkward open splay!)
+            setHandGrip(this.poseLeftOut, 0.94, 0.0, 0.42, 0.56);
           }
 
           if (parts.magazine) {
             if (p >= 0.24 && p <= 0.72) {
-              // Mathematically locked dead-center in left thumb+index pad pinch pocket (+0.046, +0.026, -0.076)!
+              // Mathematically locked deep in closed left-palm cylinder pocket (+0.042, +0.018, -0.068)!
               parts.magazine.position.set(
-                this.poseLeftOut.pos[0] + 0.046,
-                this.poseLeftOut.pos[1] + 0.026,
-                this.poseLeftOut.pos[2] - 0.076
+                this.poseLeftOut.pos[0] + 0.042,
+                this.poseLeftOut.pos[1] + 0.018,
+                this.poseLeftOut.pos[2] - 0.068
               );
               const liftAmt = clamp01((this.poseLeftOut.pos[1] - 0.051) / 0.085);
               parts.magazine.rotation.set(0, 0, liftAmt * 0.32);
@@ -2435,10 +2439,10 @@ export class WeaponSystem {
           evalVec3Track(
             [
               { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
-              { t: 0.14, v: [-0.058, 0.024, 0.150], ease: 'outCubic' }, // grab rear battery clear of casing!
-              { t: 0.32, v: [-0.155, 0.125, 0.155], ease: 'inBack' }, // visibly pull spent cyan cell UP-LEFT into clear view!
-              { t: 0.56, v: [-0.170, 0.075, 0.135], ease: 'smooth' }, // bring fresh glowing cell clearly inside frame!
-              { t: 0.78, v: [-0.058, 0.024, 0.150], ease: 'outBack' }, // slam fresh cell home!
+              { t: 0.14, v: [-0.092, 0.016, 0.068], ease: 'outCubic' }, // grab hose-clamped flank cryo-battery!
+              { t: 0.32, v: [-0.175, 0.112, 0.095], ease: 'inBack' }, // visibly pull spent cyan cell UP-LEFT into clear view!
+              { t: 0.56, v: [-0.185, 0.065, 0.088], ease: 'smooth' }, // bring fresh glowing cell clearly inside frame!
+              { t: 0.78, v: [-0.092, 0.016, 0.068], ease: 'outBack' }, // slam fresh cell home!
               { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
             ],
             p,
@@ -2454,8 +2458,8 @@ export class WeaponSystem {
             if (p >= 0.14 && p <= 0.78) {
               // Locked directly to left hand thumb-index pad pinch!
               parts.magazine.position.set(
-                this.poseLeftOut.pos[0] + 0.056,
-                this.poseLeftOut.pos[1] - 0.004,
+                this.poseLeftOut.pos[0] + 0.042,
+                this.poseLeftOut.pos[1] - 0.008,
                 this.poseLeftOut.pos[2] - 0.025
               );
               if (p >= 0.48) {
@@ -2463,19 +2467,20 @@ export class WeaponSystem {
                 rig.gauge.scale.set(1, THREE.MathUtils.lerp(this.reloadStartRatio, 1, fill), 1);
               }
             } else {
-              parts.magazine.position.set(0, 0.015, 0.125);
+              parts.magazine.position.set(-0.052, 0.008, 0.042);
               if (p > 0.78) rig.gauge.scale.set(1, 1, 1);
             }
           }
         }
       } else if (this.currentId === 'cookie') {
-        // Cookie Press / Spritz Gun — bold left-camera tilt showcasing retracted plunger, unscrewed cap, and golden dough stack sliding in!
+        // Cookie Press / Spritz Gun — dramatic 3-beat mechanical reload:
+        // Beat 1 (0..30%): bold side cant as left hand unscrews front die cap; Beat 2 (30..68%): golden dough sleeve visibly slots into barrel; Beat 3 (68..100%): cap locks & notched plunger rod racks!
         const cantEnv =
           p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
-        reloadTiltZ = 0.22 * cantEnv;
-        reloadTiltY = -0.34 * cantEnv;
+        reloadTiltZ = 0.26 * cantEnv;
+        reloadTiltY = -0.42 * cantEnv;
         reloadTiltX = 0.14 * cantEnv;
-        reloadOffY = 0.025 * cantEnv;
+        reloadOffY = 0.028 * cantEnv;
 
         if (crossedBeat(prevP, p, 0.24)) {
           this.recoilRollVel -= 0.7;
@@ -2492,28 +2497,28 @@ export class WeaponSystem {
         if (parts.hopperLid) {
           if (p < 0.28) {
             const t = applyEase(p / 0.28, 'outCubic');
-            parts.hopperLid.position.set(-t * 0.095, 0.025 - t * 0.075, -0.295 - t * 0.055);
-            parts.hopperLid.rotation.z = t * Math.PI * 1.4;
+            parts.hopperLid.position.set(-t * 0.115, 0.025 - t * 0.065, -0.295 - t * 0.065);
+            parts.hopperLid.rotation.z = t * Math.PI * 1.6;
           } else if (p < 0.68) {
-            parts.hopperLid.position.set(-0.095, -0.05, -0.35);
-            parts.hopperLid.rotation.z = Math.PI * 1.4;
+            parts.hopperLid.position.set(-0.115, -0.04, -0.36);
+            parts.hopperLid.rotation.z = Math.PI * 1.6;
           } else if (p < 0.9) {
             const t = applyEase((p - 0.68) / 0.22, 'outBack');
-            parts.hopperLid.position.set(-(1 - t) * 0.095, 0.025 - (1 - t) * 0.075, -0.295 - (1 - t) * 0.055);
-            parts.hopperLid.rotation.z = (1 - t) * Math.PI * 1.4;
+            parts.hopperLid.position.set(-(1 - t) * 0.115, 0.025 - (1 - t) * 0.065, -0.295 - (1 - t) * 0.065);
+            parts.hopperLid.rotation.z = (1 - t) * Math.PI * 1.6;
           } else {
             parts.hopperLid.position.set(0, 0.025, -0.295);
             parts.hopperLid.rotation.z = 0;
           }
         }
         if (parts.bolt) {
-          const pullBack = p < 0.35 ? applyEase(p / 0.35, 'outCubic') : 1.0;
-          parts.bolt.position.z = THREE.MathUtils.lerp(-0.04, 0.145, pullBack);
+          const pullBack = p < 0.35 ? applyEase(p / 0.35, 'outCubic') : p < 0.72 ? 1.0 : 1.0 - applyEase((p - 0.72) / 0.22, 'outBack') * 0.32;
+          parts.bolt.position.z = THREE.MathUtils.lerp(0.015, 0.165, pullBack);
         }
-        if (parts.magazine && p >= 0.3 && p <= 0.68) {
-          const t = applyEase((p - 0.3) / 0.38, 'outBack');
-          rig.gauge.scale.set(1, 1, THREE.MathUtils.lerp(0.35, 1, clamp01(t)));
-          parts.magazine.position.set(-(1 - t) * 0.04, 0.025 + (1 - t) * 0.095, -0.28 - (1 - t) * 0.11);
+        if (parts.magazine && p >= 0.28 && p <= 0.68) {
+          const t = applyEase((p - 0.28) / 0.40, 'outBack');
+          rig.gauge.scale.set(1, 1, THREE.MathUtils.lerp(0.45, 1, clamp01(t)));
+          parts.magazine.position.set(-(1 - t) * 0.075, 0.025 + (1 - t) * 0.085, -0.28 - (1 - t) * 0.155);
         } else if (parts.magazine && p > 0.68) {
           parts.magazine.position.set(0, 0.025, -0.28);
           rig.gauge.scale.set(1, 1, 1);
@@ -2524,21 +2529,21 @@ export class WeaponSystem {
           evalVec3Track(
             [
               { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
-              { t: 0.14, v: [-0.056, -0.008, -0.275], ease: 'outCubic' },
-              { t: 0.28, v: [-0.118, -0.068, -0.32], ease: 'smooth' },
-              { t: 0.48, v: [-0.088, 0.085, -0.33], ease: 'outCubic' },
-              { t: 0.65, v: [-0.058, -0.004, -0.27], ease: 'outBack' },
-              { t: 0.86, v: [-0.056, -0.008, -0.275], ease: 'outBack' },
+              { t: 0.14, v: [-0.068, -0.008, -0.265], ease: 'outCubic' },
+              { t: 0.28, v: [-0.145, -0.055, -0.325], ease: 'smooth' },
+              { t: 0.46, v: [-0.115, 0.095, -0.355], ease: 'outCubic' },
+              { t: 0.66, v: [-0.068, 0.012, -0.275], ease: 'outBack' },
+              { t: 0.86, v: [-0.066, -0.008, -0.265], ease: 'outBack' },
               { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
             ],
             p,
             this.trackPosScratch
           );
           this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
-          const twist = p < 0.28 ? (p / 0.28) * 0.38 : p > 0.68 && p < 0.88 ? ((0.88 - p) / 0.2) * 0.38 : 0;
-          this.poseLeftOut.rot = [0.22, 0.34, 0.94 - twist];
+          const twist = p < 0.28 ? (p / 0.28) * 0.45 : p > 0.68 && p < 0.88 ? ((0.88 - p) / 0.2) * 0.45 : 0;
+          this.poseLeftOut.rot = [0.18, 0.30, 0.96 - twist];
           if (p > 0.1 && p < 0.9) {
-            setPrecisionPinch(this.poseLeftOut, 0.92);
+            setPrecisionPinch(this.poseLeftOut, 0.94);
           }
         }
       } else if (this.currentId === 'siphon') {
@@ -2592,11 +2597,11 @@ export class WeaponSystem {
 
           if (parts.magazine) {
             if (p >= 0.14 && p <= 0.78) {
-              // Seated dead-center inside thumb+index pad pinch (+0.056, +0.008, -0.078)!
+              // Seated cleanly at thumb+index pad pinch (+0.048, +0.020, -0.074)!
               parts.magazine.position.set(
-                this.poseLeftOut.pos[0] + 0.056,
-                this.poseLeftOut.pos[1] + 0.008,
-                this.poseLeftOut.pos[2] - 0.078
+                this.poseLeftOut.pos[0] + 0.048,
+                this.poseLeftOut.pos[1] + 0.020,
+                this.poseLeftOut.pos[2] - 0.074
               );
               const spin = p < 0.44 ? ((p - 0.14) / 0.3) * Math.PI * 2 : ((0.78 - p) / 0.34) * Math.PI * 2;
               parts.magazine.rotation.set(0, spin, 0.34);
@@ -2647,23 +2652,11 @@ export class WeaponSystem {
             fin.rotation.z = 0.314 * env;
           }
         }
-        if (this.poseLeftOut && defLeft) {
-          evalVec3Track(
-            [
-              { t: 0.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]] },
-              { t: 0.24, v: [-0.085, -0.096, 0.068], ease: 'outCubic' },
-              { t: 0.48, v: [-0.065, -0.074, 0.058], ease: 'outBack' },
-              { t: 0.68, v: [-0.095, -0.102, 0.072], ease: 'smooth' },
-              { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
-            ],
-            p,
-            this.trackPosScratch
-          );
-          this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
-          this.poseLeftOut.rot = [0.22, 0.18, THREE.MathUtils.lerp(defLeft.rot[2], 2.75, env)];
-          if (p > 0.15 && p < 0.78) {
-            setHandGrip(this.poseLeftOut, 0.24, 0.08, 0.22, 0.2);
-          }
+        if (this.poseLeftOut && defLeft && this.poseRightOut && defRight) {
+          // Keep BOTH hands heroically locked on both red rotating handles during the high-RPM gravity-collar spin-up + power-pump!
+          const pump = Math.sin(p * Math.PI * 2) * 0.012;
+          this.poseLeftOut.wristPitch = (defLeft.wristPitch ?? 0) - 0.14 * env + pump * 6;
+          this.poseRightOut.wristPitch = (defRight.wristPitch ?? 0) - 0.14 * env - pump * 6;
         }
       }
     } else {
@@ -2865,7 +2858,12 @@ export class WeaponSystem {
           parts.trigger.rotation.x = -0.28 * this.cookieTriggerAnim;
         }
         if (parts.spinCore) {
-          parts.spinCore.rotation.x = -this.cookieTriggerAnim * 0.65;
+          parts.spinCore.rotation.x = -this.cookieTriggerAnim * 0.85;
+        }
+        if (parts.bolt) {
+          const ratio = this.ammo.cookie / Math.max(1, WEAPON_SPECS.cookie.magSize);
+          // Notched stainless plunger rod visibly advances forward as cookie discs are fired!
+          parts.bolt.position.z = THREE.MathUtils.lerp(0.015, 0.095, ratio) - this.cookieTriggerAnim * 0.012;
         }
         if (this.poseRightOut && this.cookieTriggerAnim > 0.01) {
           this.poseRightOut.fingers[0].mcpCurl += 0.24 * this.cookieTriggerAnim;
@@ -2975,7 +2973,7 @@ export class WeaponSystem {
       baseRotZ + sprintRotZ + slideCantZ + swayRoll + this.strafeTilt + this.recoilRoll + reloadTiltZ + slashRotZ;
 
     if (this.currentId === 'knife') {
-      (rig.gauge.material as THREE.MeshBasicMaterial).color.setHex(
+      ((rig.gauge as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(
         player.superActiveTimer > 0 ? 0xffae2b : 0x2cf4e6
       );
     }

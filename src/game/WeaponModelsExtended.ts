@@ -5,59 +5,28 @@ import {
   createArticulatedChefHand,
   createPainterlyPuffCloud,
   earthMat,
-  getDamascusTex,
-  getPakkawoodTex,
   HandPose,
   makeCenteredLathe,
   makeFingers,
   WeaponRig,
 } from './WeaponModels';
+import {
+  getBrushedSteelTex,
+  getCastIronWaffleTex,
+  getCrimsonAnodizedTex,
+  getCryoBubbleTex,
+  getFlourMapleTex,
+  getVintageCreamEnamelTex,
+  getWalnutWoodTex,
+  getWeatheredBrassTex,
+} from './WeaponTextures';
 
 // ============================================================================
 // Shared Procedural CanvasTextures for the 7 Newly Concepted Bakery Weapons
 // ============================================================================
 
-let texMapleWood: THREE.CanvasTexture | null = null;
 let texCookieDough: THREE.CanvasTexture | null = null;
 let texPressureDial: THREE.CanvasTexture | null = null;
-
-function getMapleWoodTex(): THREE.CanvasTexture {
-  if (texMapleWood) return texMapleWood;
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#cfa06b';
-  ctx.fillRect(0, 0, 256, 256);
-  const tones = ['#c18e58', '#d9ad78', '#b8834d', '#dcb483'];
-  for (let i = 0; i < 46; i++) {
-    ctx.strokeStyle = tones[i % tones.length];
-    ctx.lineWidth = 2 + (i % 4);
-    const y = (i * 7) % 256;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.bezierCurveTo(85, y + 6, 170, y - 6, 256, y);
-    ctx.stroke();
-  }
-  // Subtle baker's flour dusting patches
-  for (let i = 0; i < 24; i++) {
-    const x = ((i * 73) % 220) + 18;
-    const y = ((i * 41) % 220) + 18;
-    const grad = ctx.createRadialGradient(x, y, 2, x, y, 22);
-    grad.addColorStop(0, 'rgba(252, 246, 232, 0.45)');
-    grad.addColorStop(1, 'rgba(252, 246, 232, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(x, y, 22, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  texMapleWood = tex;
-  return tex;
-}
 
 function getCookieDoughTex(): THREE.CanvasTexture {
   if (texCookieDough) return texCookieDough;
@@ -134,15 +103,15 @@ export function createPieServerWorldMesh(): { group: THREE.Group; spinPivot: THR
 
   const bladeMat = earthMat({
     color: 0xffffff,
-    map: getDamascusTex(),
-    metalness: 0.38,
-    roughness: 0.2,
-    envMapIntensity: 0.38,
+    map: getBrushedSteelTex(),
+    metalness: 0.40,
+    roughness: 0.18,
+    envMapIntensity: 0.40,
   });
   const woodMat = earthMat({
     color: 0xffffff,
-    map: getPakkawoodTex(),
-    roughness: 0.48,
+    map: getWalnutWoodTex(),
+    roughness: 0.46,
     metalness: 0.04,
   });
   const brassMat = earthMat({ color: 0xe3b959, metalness: 0.38, roughness: 0.24 });
@@ -221,7 +190,8 @@ export const WeaponModelsExtended = {
     const g = new THREE.Group();
 
     const castIron = earthMat({
-      color: 0x272a33,
+      color: 0xffffff,
+      map: getCastIronWaffleTex(),
       roughness: 0.62,
       metalness: 0.28,
       envMapIntensity: 0.26,
@@ -234,16 +204,17 @@ export const WeaponModelsExtended = {
     });
     const walnutMat = earthMat({
       color: 0xffffff,
-      map: getPakkawoodTex(),
-      roughness: 0.48,
+      map: getWalnutWoodTex(),
+      roughness: 0.46,
       metalness: 0.04,
       envMapIntensity: 0.18,
     });
     const brassMat = earthMat({
-      color: 0xd9a84e,
+      color: 0xffffff,
+      map: getWeatheredBrassTex(),
       metalness: 0.38,
-      roughness: 0.26,
-      envMapIntensity: 0.34,
+      roughness: 0.24,
+      envMapIntensity: 0.36,
     });
     const slateTech = earthMat({ color: 0x27314a, metalness: 0.34, roughness: 0.36 });
 
@@ -300,21 +271,27 @@ export const WeaponModelsExtended = {
     addBalancedInkOutline(frontDisc, 0.002);
     clamshellPivot.add(frontDisc);
 
-    // Signature Waffle Grid Pockets on BOTH inner/outer faces (visible to camera & enemies!)
+    // Signature Deep 4-Quadrant Belgian Cast-Iron Waffle Grid Pockets (36 sculpted pockets matching turnaround!)
     const gridGroup = new THREE.Group();
     gridGroup.position.set(0, -0.168, 0);
-    const barH = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.012, 0.032), seasonedIron);
-    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.3, 0.032), seasonedIron);
-    gridGroup.add(barH, barV);
-    for (let gx = -2; gx <= 2; gx++) {
-      for (let gy = -2; gy <= 2; gy++) {
+    const barH = new THREE.Mesh(new THREE.BoxGeometry(0.305, 0.014, 0.036), seasonedIron);
+    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.305, 0.036), seasonedIron);
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.008, 8, 28), seasonedIron);
+    gridGroup.add(barH, barV, innerRing);
+    const pocketMat = earthMat({ color: 0xffffff, map: getCastIronWaffleTex(), roughness: 0.56, metalness: 0.28 });
+    const pocketCapMat = earthMat({ color: 0x5c6476, roughness: 0.40, metalness: 0.36, envMapIntensity: 0.38 });
+    for (let gx = -3; gx <= 3; gx++) {
+      for (let gy = -3; gy <= 3; gy++) {
         if (gx === 0 || gy === 0) continue;
-        const px = gx * 0.044;
-        const py = gy * 0.044;
-        if (Math.hypot(px, py) > 0.132) continue;
-        const nub = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.046), seasonedIron);
+        const px = gx * 0.036 + (gx > 0 ? 0.004 : -0.004);
+        const py = gy * 0.036 + (gy > 0 ? 0.004 : -0.004);
+        if (Math.hypot(px, py) > 0.134) continue;
+        const nub = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 0.044), pocketMat);
         nub.position.set(px, py, 0.0);
         gridGroup.add(nub);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.017, 0.017, 0.049), pocketCapMat);
+        cap.position.set(px, py, 0.0);
+        gridGroup.add(cap);
       }
     }
     clamshellPivot.add(gridGroup);
@@ -493,29 +470,31 @@ export const WeaponModelsExtended = {
     const g = new THREE.Group();
 
     const chromeMat = earthMat({
-      color: 0xf1f5fa,
-      metalness: 0.38,
-      roughness: 0.16,
-      envMapIntensity: 0.38,
+      color: 0xffffff,
+      map: getBrushedSteelTex(),
+      metalness: 0.40,
+      roughness: 0.18,
+      envMapIntensity: 0.40,
     });
     const brassMat = earthMat({
-      color: 0xe3b145,
+      color: 0xffffff,
+      map: getWeatheredBrassTex(),
       metalness: 0.38,
       roughness: 0.24,
-      envMapIntensity: 0.36,
+      envMapIntensity: 0.38,
     });
     const walnutMat = earthMat({
       color: 0xffffff,
-      map: getPakkawoodTex(),
-      roughness: 0.48,
+      map: getWalnutWoodTex(),
+      roughness: 0.46,
       metalness: 0.04,
       envMapIntensity: 0.18,
     });
-    const rubberMat = earthMat({ color: 0x24252e, roughness: 0.72, metalness: 0.04 });
-    const copperMat = earthMat({ color: 0xc97642, metalness: 0.36, roughness: 0.28 });
+    const rubberMat = earthMat({ color: 0x20222a, roughness: 0.72, metalness: 0.04 });
+    const copperMat = earthMat({ color: 0xd47d48, metalness: 0.38, roughness: 0.26 });
     const dialFaceMat = earthMat({ color: 0xffffff, map: getPressureDialTex(), roughness: 0.35, metalness: 0.05 });
 
-    // 1. Angled Walnut Portafilter Handle Grip (right-hand anchor)
+    // 1. Angled Walnut Portafilter Handle Grip + Curved Chrome Trigger Paddle (steam_wand_keyframe_v2!)
     const { geo: handleGeo } = makeCenteredLathe(
       [
         [0.014, 0.0],
@@ -524,7 +503,7 @@ export const WeaponModelsExtended = {
         [0.019, 0.135],
         [0.008, 0.146],
       ],
-      16
+      18
     );
     const handleGroup = new THREE.Group();
     handleGroup.position.set(0, -0.065, 0.045);
@@ -532,40 +511,61 @@ export const WeaponModelsExtended = {
     const woodHandle = new THREE.Mesh(handleGeo, walnutMat);
     woodHandle.position.y = -0.045;
     addBalancedInkOutline(woodHandle, 0.0016);
-    const chromeFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.017, 0.024, 14), chromeMat);
+    const chromeFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.017, 0.024, 16), chromeMat);
     chromeFerrule.position.y = 0.032;
-    const pommelCap = new THREE.Mesh(new THREE.SphereGeometry(0.019, 12, 10), chromeMat);
-    pommelCap.scale.set(1, 0.55, 1);
-    pommelCap.position.y = -0.115;
-    handleGroup.add(woodHandle, chromeFerrule, pommelCap);
+    const pommelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.014, 16), chromeMat);
+    pommelCap.position.y = -0.116;
+    // Curved chrome trigger paddle right in front of walnut handle
+    const trigCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.024, -0.022),
+      new THREE.Vector3(0, -0.004, -0.034),
+      new THREE.Vector3(0, -0.026, -0.028),
+    ]);
+    const steamTrigger = new THREE.Mesh(new THREE.TubeGeometry(trigCurve, 8, 0.0055, 8, false), chromeMat);
+    addBalancedInkOutline(steamTrigger, 0.0012);
+    handleGroup.add(woodHandle, chromeFerrule, pommelCap, steamTrigger);
     g.add(handleGroup);
 
-    // 2. Heavy Machined Brass Steam-Valve Manifold + Hex Nuts (straight rifle-lance geometry matching 06_fp_espresso_steam_wand!)
-    const manifold = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.024, 0.078, 14), brassMat);
+    // 2. Heavy Machined Multi-Hex Brass Steam-Valve Manifold (steam_wand_keyframe_v2!)
+    const manifold = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.024, 0.078, 16), brassMat);
     manifold.position.set(0, 0.026, 0.016);
     addBalancedInkOutline(manifold, 0.0015);
-    const breechBlock = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.025, 0.095, 14), brassMat);
+    const breechBlock = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.025, 0.105, 16), brassMat);
     breechBlock.rotation.x = Math.PI / 2;
-    breechBlock.position.set(0, 0.036, -0.022);
+    breechBlock.position.set(0, 0.036, -0.020);
     addBalancedInkOutline(breechBlock, 0.0015);
-    const crossTee = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.056, 10), brassMat);
+    const rearHexCap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.020, 6), brassMat);
+    rearHexCap.rotation.x = Math.PI / 2;
+    rearHexCap.position.set(0, 0.036, 0.042);
+    addBalancedInkOutline(rearHexCap, 0.0013);
+    const midHexNut = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.016, 6), brassMat);
+    midHexNut.rotation.x = Math.PI / 2;
+    midHexNut.position.set(0, 0.036, -0.026);
+    const crossTee = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.056, 12), brassMat);
     crossTee.rotation.z = Math.PI / 2;
     crossTee.position.set(-0.018, 0.036, 0.008);
     const frontHex = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 6), brassMat);
     frontHex.rotation.x = Math.PI / 2;
     frontHex.position.set(0, 0.036, -0.072);
-    g.add(manifold, breechBlock, crossTee, frontHex);
+    addBalancedInkOutline(frontHex, 0.0013);
+    g.add(manifold, breechBlock, rearHexCap, midHexNut, crossTee, frontHex);
 
-    // Knurled Black Rotary Steam Valve Knob (parts.valveKnob, spins around X)
+    // Scalloped 6-Lobe Black Bakelite Rotary Steam Valve Wheel (parts.valveKnob, steam_wand_keyframe_v2!)
     const valveKnob = new THREE.Group();
     valveKnob.position.set(-0.048, 0.036, 0.008);
-    const knobBody = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.021, 0.022, 14), rubberMat);
+    const knobBody = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.019, 0.018, 16), rubberMat);
     knobBody.rotation.z = Math.PI / 2;
-    addBalancedInkOutline(knobBody, 0.0014);
-    const knobCap = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.026, 10), brassMat);
+    addBalancedInkOutline(knobBody, 0.0013);
+    for (let l = 0; l < 6; l++) {
+      const a = (l / 6) * Math.PI * 2;
+      const lobe = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.019, 10), rubberMat);
+      lobe.rotation.z = Math.PI / 2;
+      lobe.position.set(0, Math.cos(a) * 0.018, Math.sin(a) * 0.018);
+      valveKnob.add(lobe);
+    }
+    const knobCap = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.024, 12), brassMat);
     knobCap.rotation.z = Math.PI / 2;
-    const knobMarker = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.006, 0.04), brassMat);
-    valveKnob.add(knobBody, knobCap, knobMarker);
+    valveKnob.add(knobBody, knobCap);
     g.add(valveKnob);
 
     // 3. Sleek Straight Horizontal Polished-Chrome Steam Wand Barrel + Ball-Joint Knuckle (parts.wandBallJoint)
@@ -605,73 +605,98 @@ export const WeaponModelsExtended = {
     addBalancedInkOutline(frothingTip, 0.0015);
     wandBallJoint.add(frothingTip);
 
-    // Pressurized White-Cyan Cryo-Steam Muzzle Jet (soft additive cones + billowing painterly steam sprites — ZERO black outlines!)
+    // Pressurized White-Cyan Cryo-Steam Muzzle Jet (1.8x bolder plume & cyan core glow — ZERO black outlines!)
     const muzzleFx = new THREE.Group();
     muzzleFx.position.set(0, 0, -0.352);
     const outerJet = new THREE.Mesh(
-      new THREE.ConeGeometry(0.055, 0.28, 14, 1, true),
+      new THREE.ConeGeometry(0.088, 0.48, 16, 1, true),
       new THREE.MeshBasicMaterial({
-        color: 0xdffbff,
+        color: 0xe6fdff,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.56,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
     outerJet.rotation.x = Math.PI / 2;
-    outerJet.position.z = -0.13;
+    outerJet.position.z = -0.22;
     outerJet.userData.skipNormalOutline = true;
     const innerJet = new THREE.Mesh(
-      new THREE.ConeGeometry(0.024, 0.2, 12),
+      new THREE.ConeGeometry(0.038, 0.34, 14),
       new THREE.MeshBasicMaterial({
         color: 0x3ef5ff,
         transparent: true,
-        opacity: 0.56,
+        opacity: 0.78,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
     innerJet.rotation.x = Math.PI / 2;
-    innerJet.position.z = -0.09;
+    innerJet.position.z = -0.15;
     innerJet.userData.skipNormalOutline = true;
     const steamJetPuffs = createPainterlyPuffCloud([
-      [0, 0, -0.05, 0.13, 0xe8feff],
-      [-0.02, 0.015, -0.12, 0.16, 0x9cf7ff],
-      [0.02, -0.012, -0.18, 0.18, 0xf2feff],
+      [0, 0, -0.06, 0.19, 0xe8feff],
+      [-0.03, 0.02, -0.16, 0.24, 0x9cf7ff],
+      [0.03, -0.018, -0.26, 0.28, 0xf2feff],
     ]);
     muzzleFx.add(outerJet, innerJet, steamJetPuffs);
     muzzleFx.visible = false;
     wandBallJoint.add(muzzleFx);
     g.add(wandBallJoint);
 
-    // === SUBTLE ALIEN TECH (< 8%): Top-mounted horizontal teal cryo-condenser vial (magazine) + rear analog dial ===
+    // === SUBTLE ALIEN TECH (< 8%): Top horizontal bubbling cryo-condenser vial + twin copper pipes + top-mounted chrome gauge! ===
     const magazine = new THREE.Group();
     magazine.position.set(0.0, 0.084, -0.025);
     const glassShell = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.021, 0.021, 0.098, 14),
-      earthMat({ color: 0x9cf7ff, transparent: true, opacity: 0.44, roughness: 0.14, depthWrite: false })
+      new THREE.CylinderGeometry(0.021, 0.021, 0.098, 18),
+      earthMat({ color: 0xb8fcff, transparent: true, opacity: 0.36, roughness: 0.12, depthWrite: false })
     );
     glassShell.rotation.x = Math.PI / 2;
-    const capFront = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.014, 12), chromeMat);
+    const capFront = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.016, 16), chromeMat);
     capFront.rotation.x = Math.PI / 2;
-    capFront.position.z = -0.052;
+    capFront.position.z = -0.054;
+    addBalancedInkOutline(capFront, 0.0013);
     const capRear = capFront.clone();
-    capRear.position.z = 0.052;
-    // Glowing teal cryo fluid column (diegetic gauge!)
-    const gaugeGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.088, 12);
+    capRear.position.z = 0.054;
+    // Glowing bubbling teal cryo fluid column (diegetic gauge!)
+    const gaugeGeo = new THREE.CylinderGeometry(0.0165, 0.0165, 0.088, 16);
     gaugeGeo.rotateX(Math.PI / 2);
-    const gauge = new THREE.Mesh(gaugeGeo, new THREE.MeshBasicMaterial({ color: 0x2cf4e6 }));
+    const gauge = new THREE.Mesh(gaugeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, map: getCryoBubbleTex() }));
 
-    // Twin copper clamp brackets
-    const tubeCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.02, -0.008, -0.038),
-      new THREE.Vector3(-0.032, -0.026, -0.02),
-      new THREE.Vector3(-0.02, -0.044, 0.0),
-    ]);
-    const copperTube = new THREE.Mesh(new THREE.TubeGeometry(tubeCurve, 10, 0.004, 6, false), copperMat);
-    magazine.add(glassShell, capFront, capRear, gauge, copperTube);
-    g.add(magazine);
+    // Twin sculpted copper pressure feed loops anchored to manifold (g) so they NEVER pierce left hand during vial swap!
+    const tubeFront = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.084, -0.087),
+          new THREE.Vector3(-0.014, 0.086, -0.101),
+          new THREE.Vector3(-0.016, 0.060, -0.093),
+          new THREE.Vector3(0, 0.042, -0.067),
+        ]),
+        12,
+        0.0038,
+        8,
+        false
+      ),
+      copperMat
+    );
+    const tubeRear = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.084, 0.037),
+          new THREE.Vector3(0.018, 0.078, 0.053),
+          new THREE.Vector3(0.022, 0.052, 0.027),
+          new THREE.Vector3(0.004, 0.040, -0.007),
+        ]),
+        12,
+        0.0038,
+        8,
+        false
+      ),
+      copperMat
+    );
+    magazine.add(glassShell, capFront, capRear, gauge);
+    g.add(magazine, tubeFront, tubeRear);
 
     // Soft painterly cryo-vapor hiss cloud when popping out depleted vial
     const steamVentFx = createPainterlyPuffCloud([
@@ -683,21 +708,36 @@ export const WeaponModelsExtended = {
     steamVentFx.visible = false;
     g.add(steamVentFx);
 
-    // Rear-facing Analog Pressure Gauge + Pivoting Needle right behind vial (parts.needle)
-    const dialCase = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.014, 16), chromeMat);
+    // Top-Mounted Chrome Analog Pressure Gauge bolted via brass bracket directly to rear manifold (never floats during vial swap!)
+    const gaugeBracket = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.0, 0.056, 0.018),
+          new THREE.Vector3(0.022, 0.088, 0.016),
+          new THREE.Vector3(0.0, 0.118, -0.006),
+        ]),
+        10,
+        0.0048,
+        8,
+        false
+      ),
+      brassMat
+    );
+    const dialCase = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.014, 20), chromeMat);
     dialCase.rotation.x = Math.PI / 2;
-    dialCase.position.set(-0.034, 0.072, 0.026);
-    const dialFace = new THREE.Mesh(new THREE.CircleGeometry(0.0195, 16), dialFaceMat);
-    dialFace.position.set(-0.034, 0.072, 0.034);
+    dialCase.position.set(0.0, 0.132, -0.008);
+    addBalancedInkOutline(dialCase, 0.0013);
+    const dialFace = new THREE.Mesh(new THREE.CircleGeometry(0.0185, 20), dialFaceMat);
+    dialFace.position.set(0.0, 0.132, 0.000);
     const needle = new THREE.Group();
-    needle.position.set(-0.034, 0.072, 0.0355);
+    needle.position.set(0.0, 0.132, 0.0015);
     const needleBar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.0028, 0.0145, 0.002),
+      new THREE.BoxGeometry(0.0026, 0.014, 0.002),
       new THREE.MeshBasicMaterial({ color: 0xe03131 })
     );
-    needleBar.position.y = 0.0055;
+    needleBar.position.y = 0.0052;
     needle.add(needleBar);
-    g.add(dialCase, dialFace, needle);
+    g.add(gaugeBracket, dialCase, dialFace, needle);
 
     // Matches Ref C (06_fp_espresso_steam_wand.jpg): Left hand SUPINATED (palm-up, rot.z=2.22) cradling black rubber foregrip from underneath; Right hand raised squarely on walnut pistol grip!
     const defaultPoses: { right: HandPose; left: HandPose } = {
@@ -768,15 +808,15 @@ export const WeaponModelsExtended = {
 
     const bladeMat = earthMat({
       color: 0xffffff,
-      map: getDamascusTex(),
-      metalness: 0.38,
-      roughness: 0.2,
-      envMapIntensity: 0.38,
+      map: getBrushedSteelTex(),
+      metalness: 0.40,
+      roughness: 0.18,
+      envMapIntensity: 0.40,
     });
-    const brightSteel = earthMat({ color: 0xeef4fa, metalness: 0.38, roughness: 0.18, envMapIntensity: 0.38 });
+    const brightSteel = earthMat({ color: 0xffffff, map: getBrushedSteelTex(), metalness: 0.40, roughness: 0.18, envMapIntensity: 0.40 });
     const rosewood = earthMat({
       color: 0xffffff,
-      map: getPakkawoodTex(),
+      map: getWalnutWoodTex(),
       roughness: 0.46,
       metalness: 0.04,
       envMapIntensity: 0.18,
@@ -853,13 +893,15 @@ export const WeaponModelsExtended = {
     addBalancedInkOutline(wedge, 0.0016);
     bladeFlex.add(wedge);
 
-    // Subtle serrated teeth ridge along left cutting edge
-    for (let i = 0; i < 8; i++) {
-      const t = i / 7;
-      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.0038, 0.008, 4), brightSteel);
-      tooth.rotation.z = Math.PI / 2;
-      tooth.position.set(THREE.MathUtils.lerp(-0.066, -0.015, t), -0.022, THREE.MathUtils.lerp(-0.085, -0.295, t));
-      bladeFlex.add(tooth);
+    // Fine serrated pastry teeth along BOTH wedge edges (pie_server_boomerang_turnaround.png!)
+    for (let i = 0; i < 10; i++) {
+      const t = i / 9;
+      for (const sx of [-1, 1]) {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.0032, 0.007, 4), brightSteel);
+        tooth.rotation.z = sx * (Math.PI / 2);
+        tooth.position.set(sx * THREE.MathUtils.lerp(0.068, 0.016, t), -0.022, THREE.MathUtils.lerp(-0.085, -0.295, t));
+        bladeFlex.add(tooth);
+      }
     }
 
     // === SUBTLE ALIEN TECH (< 8%): Gyro-return stabilizer ring around offset tang ===
@@ -880,10 +922,10 @@ export const WeaponModelsExtended = {
         wristPitch: 0.04,
         wristYaw: -0.04,
         fingers: makeFingers(
-          [0.72, 0.90, 0.56, -0.04],
-          [0.76, 0.94, 0.58, 0.0],
-          [0.78, 0.96, 0.60, 0.02],
-          [0.74, 0.90, 0.56, 0.05]
+          [0.84, 1.04, 0.66, -0.04],
+          [0.88, 1.08, 0.70, 0.0],
+          [0.90, 1.10, 0.70, 0.02],
+          [0.86, 1.04, 0.66, 0.05]
         ),
         thumb: { cmcPitch: 0.34, cmcOppose: 0.38, mcpCurl: 0.40, ipCurl: 0.44 },
         visible: true,
@@ -935,174 +977,279 @@ export const WeaponModelsExtended = {
   createRetroHandMixer(): WeaponRig {
     const g = new THREE.Group();
 
-    const creamMat = earthMat({ color: 0xf4ebd9, roughness: 0.32, metalness: 0.06, envMapIntensity: 0.24 });
-    const cherryRed = earthMat({ color: 0xcf2f35, roughness: 0.28, metalness: 0.14, envMapIntensity: 0.28 });
-    const chromeMat = earthMat({ color: 0xedf3f9, metalness: 0.38, roughness: 0.16, envMapIntensity: 0.38 });
-    const darkPlastic = earthMat({ color: 0x26252e, roughness: 0.52, metalness: 0.06 });
-    const copperMat = earthMat({ color: 0xc97642, metalness: 0.36, roughness: 0.28 });
-
-    // 1. Lower Cherry-Red Motor Tub (z: -0.11 to +0.10)
-    const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.052, 0.21), cherryRed);
-    lowerHull.position.set(0, -0.025, 0);
-    addBalancedInkOutline(lowerHull, 0.0016);
-    g.add(lowerHull);
-
-    // Chrome Center Trim Band
-    const trimBand = new THREE.Mesh(new THREE.BoxGeometry(0.102, 0.014, 0.216), chromeMat);
-    trimBand.position.set(0, 0.004, 0);
-    g.add(trimBand);
-
-    // Cream Upper Body Dome + Arched Carry Handle
-    const upperBody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.048, 0.16), creamMat);
-    upperBody.position.set(0, 0.032, -0.022);
-    addBalancedInkOutline(upperBody, 0.0016);
-    g.add(upperBody);
-
-    // Swept Top Carry Handle Arch (ExtrudeGeometry in YZ plane)
-    const handleArch = new THREE.Shape();
-    handleArch.moveTo(-0.085, 0.01);
-    handleArch.quadraticCurveTo(-0.075, 0.095, -0.01, 0.1);
-    handleArch.lineTo(0.085, 0.092);
-    handleArch.quadraticCurveTo(0.115, 0.085, 0.105, 0.0);
-    handleArch.lineTo(0.075, 0.0);
-    handleArch.quadraticCurveTo(0.082, 0.062, 0.062, 0.068);
-    handleArch.lineTo(-0.015, 0.072);
-    handleArch.quadraticCurveTo(-0.048, 0.068, -0.055, 0.01);
-    handleArch.closePath();
-
-    const archGeo = new THREE.ExtrudeGeometry(handleArch, {
-      depth: 0.042,
-      bevelEnabled: true,
-      bevelThickness: 0.006,
-      bevelSize: 0.005,
-      bevelSegments: 2,
+    const creamMat = earthMat({
+      color: 0xffffff,
+      map: getVintageCreamEnamelTex(),
+      roughness: 0.30,
+      metalness: 0.06,
+      envMapIntensity: 0.28,
     });
-    archGeo.center();
-    const archMesh = new THREE.Mesh(archGeo, creamMat);
+    const cherryRed = earthMat({
+      color: 0xffffff,
+      map: getCrimsonAnodizedTex(),
+      roughness: 0.26,
+      metalness: 0.16,
+      envMapIntensity: 0.32,
+    });
+    const chromeMat = earthMat({
+      color: 0xffffff,
+      map: getBrushedSteelTex(),
+      metalness: 0.40,
+      roughness: 0.16,
+      envMapIntensity: 0.40,
+    });
+    const darkPlastic = earthMat({ color: 0x22222b, roughness: 0.48, metalness: 0.08 });
+    const copperMat = earthMat({ color: 0xd47d48, metalness: 0.38, roughness: 0.26 });
+
+    // 1. Sleek 0.80x Scaled Streamlined 1950s Sculpted Cherry-Red & Cream Mixer Shell (slim arch handle so right fingers genuinely wrap THROUGH cutout!)
+    const bodyGroup = new THREE.Group();
+    bodyGroup.scale.set(0.78, 0.82, 0.84);
+    g.add(bodyGroup);
+
+    const lowerShape = new THREE.Shape();
+    lowerShape.moveTo(-0.105, 0.004);
+    lowerShape.lineTo(0.105, 0.004);
+    lowerShape.quadraticCurveTo(0.108, -0.036, 0.072, -0.044);
+    lowerShape.lineTo(-0.018, -0.044);
+    lowerShape.quadraticCurveTo(-0.045, -0.056, -0.078, -0.054);
+    lowerShape.quadraticCurveTo(-0.108, -0.048, -0.105, 0.004);
+    const lowerGeo = new THREE.ExtrudeGeometry(lowerShape, {
+      depth: 0.054,
+      curveSegments: 24,
+      bevelEnabled: true,
+      bevelThickness: 0.016,
+      bevelSize: 0.013,
+      bevelSegments: 6,
+    });
+    lowerGeo.center();
+    const lowerHull = new THREE.Mesh(lowerGeo, cherryRed);
+    lowerHull.rotation.y = -Math.PI / 2;
+    lowerHull.position.set(0, -0.024, 0.0);
+    addBalancedInkOutline(lowerHull, 0.0017);
+    bodyGroup.add(lowerHull);
+
+    // Swept Gleaming Chrome Waistband Trim Strip wrapping smoothly around curved body
+    const trimShape = new THREE.Shape();
+    trimShape.moveTo(-0.108, -0.006);
+    trimShape.lineTo(0.108, -0.006);
+    trimShape.lineTo(0.108, 0.007);
+    trimShape.lineTo(-0.108, 0.007);
+    trimShape.closePath();
+    const trimGeo = new THREE.ExtrudeGeometry(trimShape, {
+      depth: 0.064,
+      curveSegments: 20,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.004,
+      bevelSegments: 4,
+    });
+    trimGeo.center();
+    const trimBand = new THREE.Mesh(trimGeo, chromeMat);
+    trimBand.rotation.y = -Math.PI / 2;
+    trimBand.position.set(0, 0.004, 0.0);
+    addBalancedInkOutline(trimBand, 0.0012);
+    bodyGroup.add(trimBand);
+
+    // 2. One-Piece Curved Vintage Cream Upper Teardrop Body + Generous Open Arch Handle Cutout (retro_hand_mixer_fps_keyframe_v2!)
+    const upperShape = new THREE.Shape();
+    upperShape.moveTo(-0.104, 0.006);
+    upperShape.bezierCurveTo(-0.106, 0.064, -0.076, 0.108, -0.020, 0.112);
+    upperShape.lineTo(0.076, 0.100);
+    upperShape.bezierCurveTo(0.112, 0.092, 0.112, 0.042, 0.104, 0.006);
+    upperShape.closePath();
+
+    // Generous open handle arch hole so curled right fingers visibly wrap THROUGH the handle!
+    const handleHole = new THREE.Path();
+    handleHole.moveTo(-0.042, 0.034);
+    handleHole.bezierCurveTo(-0.042, 0.080, -0.006, 0.086, 0.036, 0.080);
+    handleHole.bezierCurveTo(0.076, 0.074, 0.080, 0.054, 0.072, 0.030);
+    handleHole.bezierCurveTo(0.064, 0.022, 0.020, 0.024, -0.016, 0.024);
+    handleHole.bezierCurveTo(-0.034, 0.024, -0.042, 0.028, -0.042, 0.034);
+    upperShape.holes.push(handleHole);
+
+    const upperGeo = new THREE.ExtrudeGeometry(upperShape, {
+      depth: 0.046,
+      curveSegments: 24,
+      bevelEnabled: true,
+      bevelThickness: 0.014,
+      bevelSize: 0.010,
+      bevelSegments: 6,
+    });
+    upperGeo.center();
+    const archMesh = new THREE.Mesh(upperGeo, creamMat);
     archMesh.rotation.y = -Math.PI / 2;
-    archMesh.position.set(0, 0.058, 0.01);
-    addBalancedInkOutline(archMesh, 0.0016);
-    g.add(archMesh);
+    archMesh.position.set(0, 0.056, 0.0);
+    addBalancedInkOutline(archMesh, 0.0017);
+    bodyGroup.add(archMesh);
 
-    // Red Top Handle Spine Cap
-    const topRedCap = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.018, 0.125), cherryRed);
-    topRedCap.position.set(0, 0.104, 0.015);
-    g.add(topRedCap);
+    // Sculpted Curved Cherry-Red Top Handle Ridge Crest sitting cleanly atop cream arch
+    const crestCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.096, -0.074),
+      new THREE.Vector3(0, 0.122, -0.022),
+      new THREE.Vector3(0, 0.116, 0.042),
+      new THREE.Vector3(0, 0.100, 0.086),
+    ]);
+    const topRedCap = new THREE.Mesh(new THREE.TubeGeometry(crestCurve, 20, 0.014, 12, false), cherryRed);
+    topRedCap.scale.set(1.22, 0.65, 1.0);
+    addBalancedInkOutline(topRedCap, 0.0012);
+    bodyGroup.add(topRedCap);
 
-    // Cooling Louver Slots on Sides
-    for (const sx of [-0.047, 0.047]) {
+    // Curved Cooling Louver Slots on Front Nose & Rear Vent Grille
+    for (const sx of [-0.042, 0.042]) {
       for (let i = 0; i < 4; i++) {
-        const slot = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.005, 0.034), darkPlastic);
-        slot.position.set(sx, 0.024 + i * 0.008, -0.06);
-        g.add(slot);
+        const slot = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.0045, 0.032), darkPlastic);
+        slot.position.set(sx, 0.018 + i * 0.009, -0.068);
+        bodyGroup.add(slot);
       }
     }
+    for (let i = 0; i < 3; i++) {
+      const rearSlot = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.0045, 0.006), darkPlastic);
+      rearSlot.position.set(0, 0.014 + i * 0.009, 0.112);
+      bodyGroup.add(rearSlot);
+    }
 
-    // Tactile 5-Speed Thumb Slider (parts.bolt) + Eject Button
+    // Tactile 5-Speed Thumb Slider (parts.bolt) + Round Eject Button
     const bolt = new THREE.Group();
-    bolt.position.set(0, 0.114, -0.02);
-    const sliderKnob = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.014, 0.024), darkPlastic);
+    bolt.position.set(0, 0.104, -0.016);
+    const sliderKnob = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.012, 0.022), darkPlastic);
     addBalancedInkOutline(sliderKnob, 0.0012);
     bolt.add(sliderKnob);
     g.add(bolt);
 
-    const ejectBtn = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.01, 0.018), darkPlastic);
-    ejectBtn.position.set(0, 0.111, -0.052);
+    const ejectBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0105, 0.011, 16), darkPlastic);
+    ejectBtn.position.set(0, 0.098, -0.048);
+    addBalancedInkOutline(ejectBtn, 0.0011);
     g.add(ejectBtn);
 
-    // 2. Twin Counter-Rotating Chrome Wire Beaters (parts.agitator & parts.spinCore)
+    // 2. Heroic 1.7x Enlarged Twin Counter-Rotating Gleaming Chrome 4-Wire Egg Beaters (dominate front silhouette!)
     const buildBeater = (xPos: number) => {
       const beater = new THREE.Group();
-      beater.position.set(xPos, -0.025, -0.108);
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.145, 8), chromeMat);
+      beater.position.set(xPos, -0.022, -0.092);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.175, 10), chromeMat);
       shaft.rotation.x = Math.PI / 2;
-      shaft.position.z = -0.072;
+      shaft.position.z = -0.088;
       beater.add(shaft);
 
-      // Crossed stainless wire whisk paddles at front (-0.11 to -0.20)
       for (let w = 0; w < 2; w++) {
-        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0032, 6, 16), chromeMat);
-        hoop.scale.set(0.82, 1.5, 1.0);
+        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0042, 8, 22), chromeMat);
+        hoop.scale.set(0.84, 1.48, 1.0);
         hoop.rotation.x = Math.PI / 2;
         hoop.rotation.y = (w * Math.PI) / 2;
-        hoop.position.z = -0.155;
+        hoop.position.z = -0.188;
+        addBalancedInkOutline(hoop, 0.0011);
         beater.add(hoop);
       }
       return beater;
     };
 
-    const agitator = buildBeater(-0.025);
-    const spinCore = buildBeater(0.025);
+    const agitator = buildBeater(-0.032);
+    const spinCore = buildBeater(0.032);
     g.add(agitator, spinCore);
 
-    // High-RPM Cyan Plasma Arc Burst & Beater Spin-Blur Discs (additive, depthWrite:false, skipNormalOutline!)
+    // Jagged Cyan Electric Lightning Arcs Bridging BOTH Beaters + Plasma Spark Burst (retro_hand_mixer_fps_keyframe_v2!)
     const muzzleFx = new THREE.Group();
-    muzzleFx.position.set(0, -0.025, -0.265);
+    muzzleFx.position.set(0, -0.022, -0.285);
+    const arcMat = new THREE.MeshBasicMaterial({
+      color: 0x62f8ff,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const arcPaths = [
+      [[-0.058, 0.022, 0.02], [-0.024, 0.038, -0.01], [0.004, 0.012, 0.015], [0.032, 0.036, -0.012], [0.058, 0.018, 0.01]],
+      [[-0.054, -0.018, -0.01], [-0.018, -0.034, 0.02], [0.010, -0.008, -0.015], [0.042, -0.032, 0.015], [0.062, -0.012, -0.01]],
+      [[-0.032, 0.002, -0.045], [-0.010, 0.024, -0.058], [0.016, -0.018, -0.052], [0.038, 0.010, -0.042]],
+    ];
+    for (const pts of arcPaths) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(([ax, ay, az]) => new THREE.Vector3(ax, ay, az)));
+      const boltMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.0032, 6, false), arcMat);
+      boltMesh.userData.skipNormalOutline = true;
+      muzzleFx.add(boltMesh);
+    }
     const mixerSparks = createPainterlyPuffCloud([
-      [0.0, 0.0, -0.02, 0.13, 0x56f7ff],
-      [-0.025, 0.012, -0.03, 0.095, 0xd8feff],
-      [0.025, -0.012, -0.03, 0.095, 0x3ef3ff],
+      [0.0, 0.0, -0.02, 0.19, 0x56f7ff],
+      [-0.036, 0.016, -0.03, 0.14, 0xd8feff],
+      [0.036, -0.016, -0.03, 0.14, 0x3ef3ff],
     ]);
     const blurL = new THREE.Mesh(
-      new THREE.RingGeometry(0.01, 0.032, 16),
+      new THREE.RingGeometry(0.016, 0.046, 18),
       new THREE.MeshBasicMaterial({
         color: 0xdaf8ff,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.34,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
-    blurL.position.set(-0.025, 0, 0.01);
+    blurL.position.set(-0.032, 0, 0.01);
     blurL.userData.skipNormalOutline = true;
     const blurR = blurL.clone();
-    blurR.position.x = 0.025;
+    blurR.position.x = 0.032;
     blurR.userData.skipNormalOutline = true;
     muzzleFx.add(mixerSparks, blurL, blurR);
     muzzleFx.visible = false;
     g.add(muzzleFx);
 
-    // === SUBTLE ALIEN TECH (< 8%): Hose-clamped glowing cyan battery cell at rear cord port (magazine) ===
+    // === SUBTLE ALIEN TECH (< 8%): Hose-clamped glowing bubbling cyan cryo-battery cell on LEFT-REAR FLANK (retro_hand_mixer_fps_keyframe_v2!) ===
+    const hoseStrap = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.0038, 8, 22), chromeMat);
+    hoseStrap.scale.set(0.84, 0.92, 1.0);
+    hoseStrap.position.set(0, 0.004, 0.046);
+    g.add(hoseStrap);
+
     const magazine = new THREE.Group();
-    magazine.position.set(0, 0.015, 0.125);
-    magazine.rotation.x = -0.52;
-    const clampBand = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.016, 12), chromeMat);
+    magazine.position.set(-0.052, 0.008, 0.042);
+    magazine.rotation.set(-0.36, -0.35, 0.58);
+    const clampBand = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.014, 14), chromeMat);
     const cellShell = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.018, 0.018, 0.072, 12),
-      earthMat({ color: 0xaef9ff, transparent: true, opacity: 0.45, roughness: 0.14, depthWrite: false })
+      new THREE.CylinderGeometry(0.0145, 0.0145, 0.048, 16),
+      earthMat({ color: 0xb8fcff, transparent: true, opacity: 0.36, roughness: 0.12, depthWrite: false })
     );
-    cellShell.position.y = 0.032;
+    cellShell.position.y = 0.022;
     const gauge = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.014, 0.014, 0.062, 12),
-      new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
+      new THREE.CylinderGeometry(0.0115, 0.0115, 0.040, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, map: getCryoBubbleTex() })
     );
-    gauge.position.y = 0.032;
-    const cellCap = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.01, 12), darkPlastic);
-    cellCap.position.y = 0.068;
-    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.045, 6), copperMat);
-    wire.position.set(0.02, 0.01, -0.015);
-    magazine.add(clampBand, cellShell, gauge, cellCap, wire);
+    gauge.position.y = 0.022;
+    const cellCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.009, 14), chromeMat);
+    cellCap.position.y = 0.046;
+    addBalancedInkOutline(cellCap, 0.0012);
+    const coilWire = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.015, 0.008, -0.01),
+          new THREE.Vector3(0.024, 0.004, -0.028),
+          new THREE.Vector3(0.014, -0.006, -0.048),
+        ]),
+        10,
+        0.0028,
+        6,
+        false
+      ),
+      copperMat
+    );
+    magazine.add(clampBand, cellShell, gauge, cellCap, coilWire);
     g.add(magazine);
 
-    // Right hand cleanly above top cream arch handle (clearing red speed slider!); Left hand SUPINATED cradling underside of front housing!
+    // Right hand cleanly wrapped THROUGH the open arch handle cutout w/ thumb on speed switch; Left hand cradling underside!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.038, 0.084, 0.106],
-        rot: [0.12, -0.20, -1.42],
-        wristPitch: 0.05,
+        pos: [0.034, 0.072, 0.074],
+        rot: [0.12, -0.22, -1.46],
+        wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.96, 1.18, 0.76, -0.04],
-          [1.00, 1.22, 0.78, 0.0],
-          [1.02, 1.24, 0.80, 0.02],
-          [0.96, 1.16, 0.74, 0.05]
+          [1.12, 1.38, 0.92, -0.04],
+          [1.16, 1.42, 0.94, 0.0],
+          [1.18, 1.42, 0.94, 0.02],
+          [1.12, 1.34, 0.88, 0.05]
         ),
-        thumb: { cmcPitch: 0.38, cmcOppose: 0.40, mcpCurl: 0.40, ipCurl: 0.44 },
+        thumb: { cmcPitch: 0.24, cmcOppose: 0.32, mcpCurl: 0.26, ipCurl: 0.30 },
         visible: true,
       },
       left: {
-        pos: [-0.048, -0.072, -0.028],
+        pos: [-0.042, -0.058, -0.022],
         rot: [0.14, -0.26, 2.26],
         wristPitch: 0.05,
         wristYaw: 0.0,
@@ -1152,90 +1299,169 @@ export const WeaponModelsExtended = {
     const g = new THREE.Group();
 
     const brushedAlum = earthMat({
-      color: 0xd9e1ea,
-      metalness: 0.38,
-      roughness: 0.24,
-      envMapIntensity: 0.36,
+      color: 0xffffff,
+      map: getBrushedSteelTex(),
+      metalness: 0.40,
+      roughness: 0.22,
+      envMapIntensity: 0.38,
     });
-    const darkGrip = earthMat({ color: 0x252630, roughness: 0.56, metalness: 0.08 });
+    const darkGrip = earthMat({ color: 0x24262e, roughness: 0.50, metalness: 0.12 });
     const clearAcrylic = earthMat({
       color: 0xf4fbff,
       transparent: true,
-      opacity: 0.36,
-      roughness: 0.14,
-      metalness: 0.04,
+      opacity: 0.22,
+      roughness: 0.10,
+      metalness: 0.06,
       depthWrite: false,
     });
     const doughMat = earthMat({
       color: 0xffffff,
       map: getCookieDoughTex(),
-      roughness: 0.62,
+      roughness: 0.58,
       metalness: 0.0,
     });
-    const slateTech = earthMat({ color: 0x262d47, metalness: 0.34, roughness: 0.34 });
 
-    // 1. Pistol Grip & Ratchet Housing (centered around z = +0.02)
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.11, 0.042), darkGrip);
-    grip.position.set(0, -0.068, 0.035);
-    grip.rotation.x = 0.26;
+    // 1. Sculpted Ergonomic Pistol Grip & Open Mechanical Cast-Aluminum Ratchet Frame (ZERO black boxes! cookie_press_fps_keyframe_v3!)
+    const gripShape = new THREE.Shape();
+    gripShape.moveTo(-0.016, 0.055);
+    gripShape.lineTo(0.022, 0.055);
+    gripShape.quadraticCurveTo(0.032, 0.012, 0.026, -0.056);
+    gripShape.quadraticCurveTo(0.012, -0.064, -0.012, -0.058);
+    gripShape.quadraticCurveTo(-0.022, -0.005, -0.016, 0.055);
+    const gripGeo = new THREE.ExtrudeGeometry(gripShape, {
+      depth: 0.024,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.003,
+      bevelSegments: 3,
+    });
+    gripGeo.center();
+    const grip = new THREE.Mesh(gripGeo, darkGrip);
+    grip.rotation.y = Math.PI / 2;
+    grip.position.set(0, -0.068, 0.036);
+    grip.rotation.x = 0.24;
     addBalancedInkOutline(grip, 0.0015);
     g.add(grip);
 
-    const frameRear = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.065, 0.085), darkGrip);
-    frameRear.position.set(0, 0.005, 0.012);
-    addBalancedInkOutline(frameRear, 0.0015);
+    // Open-Frame Arched Ratchet Housing Cheek Plates w/ Visible Window & Silver Pivot Rivets
+    const frameShape = new THREE.Shape();
+    frameShape.moveTo(-0.042, -0.024);
+    frameShape.lineTo(0.038, -0.024);
+    frameShape.quadraticCurveTo(0.048, 0.018, 0.026, 0.042);
+    frameShape.lineTo(-0.034, 0.046);
+    frameShape.quadraticCurveTo(-0.048, 0.018, -0.042, -0.024);
+    const frameHole = new THREE.Path();
+    frameHole.absellipse(0.0, 0.012, 0.020, 0.016, 0, Math.PI * 2, false, 0);
+    frameShape.holes.push(frameHole);
+    const frameGeo = new THREE.ExtrudeGeometry(frameShape, {
+      depth: 0.022,
+      bevelEnabled: true,
+      bevelThickness: 0.003,
+      bevelSize: 0.0025,
+      bevelSegments: 2,
+    });
+    frameGeo.center();
+    const frameRear = new THREE.Mesh(frameGeo, darkGrip);
+    frameRear.rotation.y = Math.PI / 2;
+    frameRear.position.set(0, 0.012, 0.014);
+    addBalancedInkOutline(frameRear, 0.0014);
     g.add(frameRear);
 
-    // Ratchet Squeeze Trigger (parts.trigger)
+    // Silver Mechanical Pivot Bolts & Return Coil Spring inside open frame
+    for (const [py, pz] of [[-0.008, 0.002], [0.038, 0.028], [-0.016, 0.030]] as const) {
+      const boltPin = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.032, 10), brushedAlum);
+      boltPin.rotation.z = Math.PI / 2;
+      boltPin.position.set(0, py, pz);
+      g.add(boltPin);
+    }
+
+    // Curved Hinged Squeeze Trigger Lever (parts.trigger, cookie_press_fps_keyframe_v3!)
     const trigger = new THREE.Group();
-    trigger.position.set(0, -0.015, -0.005);
-    const trigBar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.068, 0.018), darkGrip);
-    trigBar.position.set(0, -0.032, -0.012);
-    trigBar.rotation.x = -0.32;
+    trigger.position.set(0, -0.012, -0.004);
+    const trigCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.004, 0),
+      new THREE.Vector3(0, -0.026, -0.016),
+      new THREE.Vector3(0, -0.062, -0.026),
+      new THREE.Vector3(0, -0.080, -0.036),
+    ]);
+    const trigBar = new THREE.Mesh(new THREE.TubeGeometry(trigCurve, 10, 0.0065, 8, false), darkGrip);
     addBalancedInkOutline(trigBar, 0.0012);
     trigger.add(trigBar);
     g.add(trigger);
 
-    // Exposed Ratchet Pinion Gear (parts.spinCore)
+    // Exposed Toothed Steel Ratchet Pinion Gear (parts.spinCore)
     const spinCore = new THREE.Group();
-    spinCore.position.set(0, 0.012, 0.015);
-    const pinion = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.044, 12), brushedAlum);
+    spinCore.position.set(0, 0.016, 0.014);
+    const pinion = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.036, 16), brushedAlum);
     pinion.rotation.z = Math.PI / 2;
     spinCore.add(pinion);
+    for (let t = 0; t < 10; t++) {
+      const ang = (t / 10) * Math.PI * 2;
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.0045, 0.0055), brushedAlum);
+      tooth.position.set(0, Math.cos(ang) * 0.0175, Math.sin(ang) * 0.0175);
+      tooth.rotation.x = ang;
+      spinCore.add(tooth);
+    }
     g.add(spinCore);
 
-    // Advancing Notched Steel Plunger Rod (parts.bolt)
+    // Advancing Notched/Toothed Stainless Steel Ratchet Plunger Rod + Turned Rear Disc Knob (parts.bolt)
     const bolt = new THREE.Group();
-    bolt.position.set(0, 0.025, 0.09);
-    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.012, 0.16), brushedAlum);
-    const thumbPad = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.018, 0.014, 14), brushedAlum);
+    bolt.position.set(0, 0.025, 0.095);
+    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.010, 0.175), brushedAlum);
+    addBalancedInkOutline(rod, 0.0011);
+    for (let n = 0; n < 12; n++) {
+      const notch = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.0045, 0.004), brushedAlum);
+      notch.position.set(0, -0.0065, -0.068 + n * 0.0115);
+      bolt.add(notch);
+    }
+    const { geo: knobGeo } = makeCenteredLathe(
+      [
+        [0.008, 0.0],
+        [0.014, 0.014],
+        [0.025, 0.022],
+        [0.026, 0.030],
+        [0.001, 0.031],
+      ],
+      18
+    );
+    const thumbPad = new THREE.Mesh(knobGeo, brushedAlum);
     thumbPad.rotation.x = Math.PI / 2;
-    thumbPad.position.z = 0.082;
-    addBalancedInkOutline(thumbPad, 0.0012);
+    thumbPad.position.z = 0.088;
+    addBalancedInkOutline(thumbPad, 0.0013);
     bolt.add(rod, thumbPad);
     g.add(bolt);
 
-    // 2. Clear Acrylic Tubular Cookie Press Barrel (z = -0.035 to -0.285)
-    const rearCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.039, 0.034, 18), brushedAlum);
+    // 2. Crystal-Clear Acrylic Tubular Cookie Press Barrel w/ Knurled Stainless Rear Collar
+    const rearCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.032, 24), brushedAlum);
     rearCollar.rotation.x = Math.PI / 2;
     rearCollar.position.set(0, 0.025, -0.042);
     addBalancedInkOutline(rearCollar, 0.0015);
     g.add(rearCollar);
 
-    const acrylicTube = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.23, 20), clearAcrylic);
+    const acrylicTube = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.23, 24), clearAcrylic);
     acrylicTube.rotation.x = Math.PI / 2;
     acrylicTube.position.set(0, 0.025, -0.17);
     acrylicTube.renderOrder = 2;
     addBalancedInkOutline(acrylicTube, 0.0015);
     g.add(acrylicTube);
 
-    // Visible Stacked Cookie Dough Discs inside clear barrel (magazine + gauge!)
+    // Visible Stack of Sculpted Golden Butter-Cookie Dough Discs + Internal Plunger Shaft inside Clear Barrel!
     const magazine = new THREE.Group();
     magazine.position.set(0, 0.025, -0.28);
-    const gaugeGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.205, 16);
-    gaugeGeo.rotateX(-Math.PI / 2);
-    gaugeGeo.translate(0, 0, 0.1025); // anchored at front die cap end, scales Z 1.0 -> 0.05!
-    const gauge = new THREE.Mesh(gaugeGeo, doughMat);
+    const shaftGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.21, 10);
+    shaftGeo.rotateX(Math.PI / 2);
+    shaftGeo.translate(0, 0, 0.105);
+    const gauge = new THREE.Mesh(shaftGeo, brushedAlum);
+    for (let d = 0; d < 8; d++) {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.0305, 0.0305, 0.017, 18), doughMat);
+      disc.rotation.x = Math.PI / 2;
+      disc.position.z = 0.014 + d * 0.021;
+      gauge.add(disc);
+    }
+    const pusherPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.008, 18), brushedAlum);
+    pusherPlate.rotation.x = Math.PI / 2;
+    pusherPlate.position.z = 0.184;
+    gauge.add(pusherPlate);
     gauge.renderOrder = 1;
     magazine.add(gauge);
     g.add(magazine);
@@ -1243,31 +1469,55 @@ export const WeaponModelsExtended = {
     // Knurled Star-Cut Stainless Front Die Cap (parts.hopperLid)
     const hopperLid = new THREE.Group();
     hopperLid.position.set(0, 0.025, -0.295);
-    const capRing = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.032, 20), brushedAlum);
+    const { geo: dieCapGeo } = makeCenteredLathe(
+      [
+        [0.037, 0.0],
+        [0.042, 0.005],
+        [0.042, 0.028],
+        [0.037, 0.033],
+      ],
+      28
+    );
+    const dcPos = dieCapGeo.attributes.position;
+    for (let i = 0; i < dcPos.count; i++) {
+      const dx = dcPos.getX(i);
+      const dz = dcPos.getZ(i);
+      const th = Math.atan2(dz, dx);
+      const knurl = 1 + Math.cos(th * 24) * 0.032;
+      dcPos.setX(i, dx * knurl);
+      dcPos.setZ(i, dz * knurl);
+    }
+    dieCapGeo.computeVertexNormals();
+    const capRing = new THREE.Mesh(dieCapGeo, brushedAlum);
     capRing.rotation.x = Math.PI / 2;
     addBalancedInkOutline(capRing, 0.0015);
     const starBore = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.018, 0.018, 0.034, 8),
+      new THREE.CylinderGeometry(0.018, 0.018, 0.035, 8),
       new THREE.MeshBasicMaterial({ color: 0x161421 })
     );
     starBore.rotation.x = Math.PI / 2;
     hopperLid.add(capRing, starBore);
     g.add(hopperLid);
 
-    // === SUBTLE ALIEN TECH (< 8%): Top magnetic rail-stabilizer bar + twin magenta/cyan coils ===
-    const railBar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.012, 0.295), slateTech);
-    railBar.position.set(0, 0.072, -0.155);
+    // === SUBTLE ALIEN TECH (< 8%): Sleek Brushed-Steel Arched Top Rail Bridge + Violet-Cyan Accelerator Sight Node ===
+    const bridgeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.056, 0.016),
+      new THREE.Vector3(0, 0.076, -0.036),
+      new THREE.Vector3(0, 0.075, -0.255),
+      new THREE.Vector3(0, 0.068, -0.292),
+    ]);
+    const railBar = new THREE.Mesh(new THREE.TubeGeometry(bridgeCurve, 16, 0.0072, 8, false), brushedAlum);
     addBalancedInkOutline(railBar, 0.0012);
     const coilMagenta = new THREE.Mesh(
-      new THREE.TorusGeometry(0.015, 0.004, 8, 16),
-      new THREE.MeshBasicMaterial({ color: 0xff5da2 })
+      new THREE.TorusGeometry(0.011, 0.0036, 8, 16),
+      new THREE.MeshBasicMaterial({ color: 0xb068ff })
     );
-    coilMagenta.position.set(0, 0.072, -0.275);
+    coilMagenta.position.set(0, 0.074, -0.268);
     const coilCyan = new THREE.Mesh(
-      new THREE.TorusGeometry(0.015, 0.004, 8, 16),
+      new THREE.TorusGeometry(0.011, 0.0036, 8, 16),
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
     );
-    coilCyan.position.set(0, 0.072, -0.295);
+    coilCyan.position.set(0, 0.072, -0.284);
     g.add(railBar, coilMagenta, coilCyan);
 
     // Railgun Magenta-Cyan Star Muzzle Flash VFX (soft painterly flash + golden crumb sparks — ZERO black outlines!)
@@ -1351,15 +1601,22 @@ export const WeaponModelsExtended = {
     const g = new THREE.Group();
 
     const cherryAluminum = earthMat({
-      color: 0xc9262c,
-      metalness: 0.34,
-      roughness: 0.26,
-      envMapIntensity: 0.34,
+      color: 0xffffff,
+      map: getCrimsonAnodizedTex(),
+      metalness: 0.36,
+      roughness: 0.24,
+      envMapIntensity: 0.38,
     });
-    const chromeMat = earthMat({ color: 0xeef3f8, metalness: 0.38, roughness: 0.16, envMapIntensity: 0.38 });
+    const chromeMat = earthMat({
+      color: 0xffffff,
+      map: getBrushedSteelTex(),
+      metalness: 0.40,
+      roughness: 0.16,
+      envMapIntensity: 0.40,
+    });
     const dialFaceMat = earthMat({ color: 0xffffff, map: getPressureDialTex(), roughness: 0.35, metalness: 0.05 });
 
-    // 1. Anodized Brushed Cherry-Red Café Siphon Canister Body
+    // 1. Anodized Brushed Crimson Café Siphon Canister Body (siphon_keyframe_v3!)
     const { geo: bodyGeo } = makeCenteredLathe(
       [
         [0.001, 0.0],
@@ -1369,21 +1626,43 @@ export const WeaponModelsExtended = {
         [0.046, 0.175],
         [0.042, 0.19],
       ],
-      22
+      28
     );
     const bodyMesh = new THREE.Mesh(bodyGeo, cherryAluminum);
     bodyMesh.position.set(0, -0.095, 0);
     addBalancedInkOutline(bodyMesh, 0.0018);
     g.add(bodyMesh);
 
-    // Knurled Chrome Screw Head Collar + Dome Cap
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.028, 20), chromeMat);
+    // Real 32-Rib Knurled Chrome Screw Head Collar + Sculpted Dome Cap + Top Valve Piston
+    const { geo: collarGeo } = makeCenteredLathe(
+      [
+        [0.047, 0.0],
+        [0.051, 0.004],
+        [0.051, 0.024],
+        [0.047, 0.028],
+      ],
+      32
+    );
+    const colPos = collarGeo.attributes.position;
+    for (let i = 0; i < colPos.count; i++) {
+      const cx = colPos.getX(i);
+      const cz = colPos.getZ(i);
+      const th = Math.atan2(cz, cx);
+      const rib = 1 + Math.cos(th * 32) * 0.028;
+      colPos.setX(i, cx * rib);
+      colPos.setZ(i, cz * rib);
+    }
+    collarGeo.computeVertexNormals();
+    const collar = new THREE.Mesh(collarGeo, chromeMat);
     collar.position.set(0, 0.015, 0);
     addBalancedInkOutline(collar, 0.0016);
-    const headDome = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.044, 0.048, 18), chromeMat);
+    const headDome = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.044, 0.048, 22), chromeMat);
     headDome.position.set(0, 0.052, 0);
     addBalancedInkOutline(headDome, 0.0016);
-    g.add(collar, headDome);
+    const valvePiston = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.024, 14), chromeMat);
+    valvePiston.position.set(0, 0.084, 0.008);
+    addBalancedInkOutline(valvePiston, 0.0012);
+    g.add(collar, headDome, valvePiston);
 
     // Fluted Stainless Tulip Dispensing Nozzle (angled forward toward -Z)
     const { geo: nozzleGeo } = makeCenteredLathe(
@@ -1428,8 +1707,8 @@ export const WeaponModelsExtended = {
     const cryoCap = new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 8), chromeMat);
     cryoCap.position.y = 0.078;
     const gauge = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.013, 0.013, 0.064, 12),
-      new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
+      new THREE.CylinderGeometry(0.013, 0.013, 0.064, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, map: getCryoBubbleTex() })
     );
     gauge.position.y = 0.042;
     magazine.add(holderNut, cryoTube, cryoCap, gauge);
@@ -1486,7 +1765,7 @@ export const WeaponModelsExtended = {
           [0.98, 1.20, 0.80, 0.02],
           [0.92, 1.14, 0.74, 0.05]
         ),
-        thumb: { cmcPitch: 0.26, cmcOppose: 0.32, mcpCurl: 0.28, ipCurl: 0.32 },
+        thumb: { cmcPitch: 0.40, cmcOppose: 0.38, mcpCurl: 0.40, ipCurl: 0.44 },
         visible: true,
       },
       left: {
@@ -1541,15 +1820,27 @@ export const WeaponModelsExtended = {
 
     const mapleMat = earthMat({
       color: 0xffffff,
-      map: getMapleWoodTex(),
-      roughness: 0.52,
-      metalness: 0.02,
-      envMapIntensity: 0.18,
+      map: getFlourMapleTex(),
+      roughness: 0.56,
+      metalness: 0.0,
+      envMapIntensity: 0.16,
     });
-    const brassMat = earthMat({ color: 0xc99c42, metalness: 0.38, roughness: 0.3, envMapIntensity: 0.34 });
-    const redHandleMat = earthMat({ color: 0xc92c2c, roughness: 0.44, metalness: 0.06, envMapIntensity: 0.22 });
-    const steelAxle = earthMat({ color: 0xdce4ee, metalness: 0.38, roughness: 0.22 });
-    const slateTech = earthMat({ color: 0x24293d, metalness: 0.36, roughness: 0.34 });
+    const brassMat = earthMat({
+      color: 0xffffff,
+      map: getWeatheredBrassTex(),
+      metalness: 0.38,
+      roughness: 0.26,
+      envMapIntensity: 0.36,
+    });
+    const redHandleMat = earthMat({
+      color: 0xffffff,
+      map: getCrimsonAnodizedTex(),
+      roughness: 0.42,
+      metalness: 0.06,
+      envMapIntensity: 0.22,
+    });
+    const steelAxle = earthMat({ color: 0xffffff, map: getBrushedSteelTex(), metalness: 0.40, roughness: 0.20 });
+    const slateTech = earthMat({ color: 0x262c3f, metalness: 0.38, roughness: 0.32 });
 
     // Central Steel Axle (aligned along X axis, width 0.56m)
     const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.56, 12), steelAxle);

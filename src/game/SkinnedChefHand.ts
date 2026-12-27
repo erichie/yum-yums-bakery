@@ -68,7 +68,7 @@ const THUMB_BASE_ROT_RIGHT: [number, number, number] = [0.09, 0.34, 0.56];
 const THUMB_PROX_LEN = 0.039;
 const THUMB_MID_LEN = 0.032;
 const THUMB_DIST_LEN = 0.026;
-const THUMB_RADII: [number, number, number, number] = [0.0122, 0.0102, 0.0086, 0.0068];
+const THUMB_RADII: [number, number, number, number] = [0.0106, 0.0092, 0.0079, 0.0064];
 
 // Compute exact bind-pose world/hand-local coordinates of the 4 right-thumb joints
 function computeRightThumbBindPoints(): [number, number, number][] {
@@ -1573,27 +1573,27 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
   frontInkLip.position.set(0, -0.004, 0.039);
   forearmBone.add(frontInkLip);
 
-  // Flush ~2.8mm crimson piping tucked cleanly into the rear turn-back cuff fold seam (ZERO bulky O-ring overhang!)
-  const backFoldPiping = new THREE.Mesh(new THREE.TorusGeometry(0.0414, 0.0014, 8, 24), cuffTrimMat);
+  // Flush ~3.2mm crimson piping tucked cleanly right behind the folded cuff lip (always visible in FPS shots!)
+  const backFoldPiping = new THREE.Mesh(new THREE.TorusGeometry(0.0418, 0.0017, 8, 24), cuffTrimMat);
   backFoldPiping.scale.set(1.14, 0.85, 1.0);
-  backFoldPiping.position.set(0, -0.004, 0.098);
+  backFoldPiping.position.set(0, -0.004, 0.056);
   forearmBone.add(backFoldPiping);
 
   // Outer-side cuff placket slit + slim crimson piping welt running back along the split
   const placketSlit = new THREE.Mesh(
-    new THREE.BoxGeometry(0.0032, 0.0042, 0.060),
+    new THREE.BoxGeometry(0.0032, 0.0042, 0.052),
     new THREE.MeshBasicMaterial({ color: 0x1e1615 })
   );
-  placketSlit.position.set(s * 0.0435, 0.008, 0.068);
+  placketSlit.position.set(s * 0.0435, 0.008, 0.062);
   forearmBone.add(placketSlit);
 
-  const placketPiping = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.0032, 0.062), cuffTrimMat);
-  placketPiping.position.set(s * 0.0448, 0.010, 0.068);
+  const placketPiping = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.0032, 0.054), cuffTrimMat);
+  placketPiping.position.set(s * 0.0448, 0.010, 0.062);
   forearmBone.add(placketPiping);
 
   // Prominent 3D beveled pearl/silver chef cuff button with dark comic ink bezel right beside the placket (Refs A & C!)
   const btnGroup = new THREE.Group();
-  btnGroup.position.set(s * 0.041, 0.020, 0.064);
+  btnGroup.position.set(s * 0.041, 0.020, 0.054);
   btnGroup.rotation.set(0, 0, -s * 0.52);
   const btnBezel = new THREE.Mesh(
     new THREE.CylinderGeometry(0.0084, 0.0084, 0.0034, 14),
