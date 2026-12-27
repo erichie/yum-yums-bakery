@@ -216,113 +216,140 @@ function lerpHandPose(out: HandPose, a: HandPose, b: HandPose, t: number): void 
 
 interface WeaponAnimConfig {
   weight: number;
+  scale: number;
   maxSleeveZ: number;
   hipPos: [number, number, number];
   adsPos: [number, number, number];
   hipRot: [number, number, number];
   adsRot: [number, number, number];
+  /** Center-lower staging offset [x, y, z] applied during reload so weapon stays chunky & sleeves enter steeply from bottom (zero long horizontal arms!) */
+  reloadStage: [number, number, number];
   maxAdsRecoilZ: number;
 }
 
+// Destiny 2 heroic shoulder-stock framing: chunky weapon anchored tight at bottom-right,
+// barrel aimed nearly straight forward toward crosshair, minimal cuffs/arms, clean reload staging!
 const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
   knife: {
     weight: 0.72,
+    scale: 1.14,
     maxSleeveZ: 0.289,
-    hipPos: [0.27, -0.21, -0.52],
-    adsPos: [0.0, -0.17, -0.43],
-    hipRot: [-0.44, 0.52, 0.34],
-    adsRot: [0, 0, 0],
-    maxAdsRecoilZ: 0.05,
+    hipPos: [0.23, -0.225, -0.335],
+    adsPos: [0.02, -0.175, -0.345],
+    hipRot: [-0.48, 0.26, 0.34],
+    adsRot: [-0.14, 0.06, 0.08],
+    reloadStage: [-0.04, 0.02, -0.05],
+    maxAdsRecoilZ: 0.045,
   },
   frosting: {
     weight: 1.0,
+    scale: 1.16,
     maxSleeveZ: 0.292,
-    hipPos: [0.25, -0.21, -0.52],
-    adsPos: [0.085, -0.175, -0.47],
-    hipRot: [0, 0.56, 0],
-    adsRot: [0.02, 0.18, 0.06],
-    maxAdsRecoilZ: 0.055,
+    hipPos: [0.2, -0.19, -0.295],
+    adsPos: [0.032, -0.148, -0.325],
+    hipRot: [0.02, 0.14, 0.03],
+    adsRot: [0.05, 0.04, 0.02],
+    reloadStage: [-0.06, -0.025, -0.035],
+    maxAdsRecoilZ: 0.045,
   },
   torch: {
     weight: 1.15,
+    scale: 1.22,
     maxSleeveZ: 0.253,
-    hipPos: [0.25, -0.21, -0.52],
-    adsPos: [0.0, -0.172, -0.47],
-    hipRot: [0, 0.42, 0],
-    adsRot: [0, 0, 0],
-    maxAdsRecoilZ: 0.075,
+    hipPos: [0.215, -0.195, -0.305],
+    adsPos: [0.0, -0.155, -0.335],
+    hipRot: [0.04, 0.16, 0.03],
+    adsRot: [0, 0.02, 0],
+    reloadStage: [-0.03, -0.02, -0.045],
+    maxAdsRecoilZ: 0.05,
   },
   shotgun: {
     weight: 1.45,
+    scale: 1.16,
     maxSleeveZ: 0.267,
-    hipPos: [0.26, -0.2, -0.49],
-    adsPos: [0.04, -0.172, -0.48],
-    hipRot: [0, 0.36, 0],
-    adsRot: [0, 0, 0],
-    maxAdsRecoilZ: 0.055,
+    hipPos: [0.24, -0.19, -0.325],
+    adsPos: [0.035, -0.155, -0.355],
+    hipRot: [0.02, 0.18, 0.02],
+    adsRot: [0, 0.02, 0],
+    reloadStage: [-0.05, -0.055, -0.045],
+    maxAdsRecoilZ: 0.045,
   },
   waffle: {
     weight: 1.35,
+    scale: 0.98,
     maxSleeveZ: 0.26,
-    hipPos: [-0.22, -0.15, -0.44],
-    adsPos: [-0.02, -0.155, -0.4],
-    hipRot: [0.06, -0.68, 0.08],
-    adsRot: [0.06, -0.18, 0.04],
-    maxAdsRecoilZ: 0.05,
+    hipPos: [-0.24, -0.195, -0.35],
+    adsPos: [-0.015, -0.225, -0.34],
+    hipRot: [0.05, -0.52, 0.06],
+    adsRot: [0.05, -0.14, 0.03],
+    reloadStage: [0.04, -0.02, -0.04],
+    maxAdsRecoilZ: 0.045,
   },
   steam: {
     weight: 1.05,
+    scale: 1.16,
     maxSleeveZ: 0.26,
-    hipPos: [0.24, -0.19, -0.48],
-    adsPos: [0.065, -0.168, -0.46],
-    hipRot: [0.02, 0.36, 0],
-    adsRot: [0, 0.12, 0],
-    maxAdsRecoilZ: 0.055,
+    hipPos: [0.205, -0.195, -0.275],
+    adsPos: [0.045, -0.155, -0.315],
+    hipRot: [0.03, 0.13, 0.02],
+    adsRot: [0, 0.03, 0],
+    reloadStage: [-0.08, -0.015, -0.045],
+    maxAdsRecoilZ: 0.045,
   },
   boomerang: {
     weight: 0.78,
+    scale: 1.32,
     maxSleeveZ: 0.26,
-    hipPos: [0.25, -0.17, -0.47],
-    adsPos: [0.12, -0.155, -0.45],
-    hipRot: [0.12, -0.22, -0.58],
-    adsRot: [0.05, -0.12, -0.38],
-    maxAdsRecoilZ: 0.05,
+    hipPos: [0.21, -0.135, -0.3],
+    adsPos: [0.1, -0.132, -0.32],
+    hipRot: [0.24, 0.12, -0.68],
+    adsRot: [0.14, 0.04, -0.44],
+    reloadStage: [-0.03, -0.01, -0.03],
+    maxAdsRecoilZ: 0.045,
   },
   mixer: {
     weight: 0.95,
+    scale: 1.12,
     maxSleeveZ: 0.26,
-    hipPos: [0.24, -0.2, -0.48],
-    adsPos: [0.0, -0.178, -0.47],
-    hipRot: [0.02, 0.36, 0],
+    hipPos: [0.185, -0.175, -0.345],
+    adsPos: [0.0, -0.155, -0.355],
+    hipRot: [0.03, 0.24, 0.02],
     adsRot: [0, 0, 0],
-    maxAdsRecoilZ: 0.05,
+    reloadStage: [-0.11, -0.03, -0.05],
+    maxAdsRecoilZ: 0.045,
   },
   cookie: {
     weight: 1.12,
+    scale: 1.16,
     maxSleeveZ: 0.26,
-    hipPos: [0.24, -0.19, -0.48],
-    adsPos: [0.0, -0.172, -0.48],
-    hipRot: [0.02, 0.32, 0],
-    adsRot: [0, 0, 0],
-    maxAdsRecoilZ: 0.06,
+    hipPos: [0.205, -0.195, -0.295],
+    adsPos: [0.0, -0.152, -0.33],
+    hipRot: [0.03, 0.14, 0.02],
+    adsRot: [0, 0.01, 0],
+    reloadStage: [-0.07, -0.02, -0.05],
+    maxAdsRecoilZ: 0.048,
   },
   siphon: {
     weight: 1.18,
+    scale: 1.14,
     maxSleeveZ: 0.26,
-    hipPos: [0.25, -0.18, -0.46],
-    adsPos: [0.05, -0.168, -0.46],
-    hipRot: [0.04, 0.34, 0],
-    adsRot: [0, 0.08, 0],
-    maxAdsRecoilZ: 0.065,
+    hipPos: [0.205, -0.145, -0.335],
+    adsPos: [0.045, -0.142, -0.35],
+    hipRot: [0.0, 0.04, 0.02],
+    adsRot: [0, 0.02, 0],
+    reloadStage: [-0.08, -0.025, -0.035],
+    maxAdsRecoilZ: 0.05,
   },
   rollingpin: {
     weight: 1.42,
+    scale: 1.16,
     maxSleeveZ: 0.26,
-    hipPos: [0.06, -0.21, -0.48],
-    adsPos: [0.0, -0.17, -0.42],
-    hipRot: [-0.18, 0.14, 0.16],
+    hipPos: [0.16, -0.195, -0.32],
+    adsPos: [0.0, -0.165, -0.33],
+    hipRot: [-0.18, 0.26, 0.42],
     adsRot: [0, 0, 0],
-    maxAdsRecoilZ: 0.05,
+    reloadStage: [-0.06, -0.01, -0.04],
+    maxAdsRecoilZ: 0.045,
   },
 };
 
@@ -1673,7 +1700,7 @@ export class WeaponSystem {
     const rDamp = 18;
     this.recoilVelZ += (-rStiff * this.recoilPosZ - rDamp * this.recoilVelZ) * dt;
     this.recoilPosZ += this.recoilVelZ * dt;
-    const maxAllowedRecoilZ = THREE.MathUtils.lerp(0.075, cfg.maxAdsRecoilZ, this.adsBlend);
+    const maxAllowedRecoilZ = THREE.MathUtils.lerp(0.055, cfg.maxAdsRecoilZ, this.adsBlend);
     this.recoilPosZ = THREE.MathUtils.clamp(this.recoilPosZ, -0.04, maxAllowedRecoilZ);
 
     this.recoilPitchVel += (-rStiff * this.recoilPitch - rDamp * this.recoilPitchVel) * dt;
@@ -1684,9 +1711,12 @@ export class WeaponSystem {
     this.recoilRoll += this.recoilRollVel * dt;
     this.recoilRoll = THREE.MathUtils.clamp(this.recoilRoll, -0.35, 0.35);
 
-    const baseX = THREE.MathUtils.lerp(cfg.hipPos[0], cfg.adsPos[0], this.adsBlend);
-    const baseY = THREE.MathUtils.lerp(cfg.hipPos[1], cfg.adsPos[1], this.adsBlend);
-    const baseZ = THREE.MathUtils.lerp(cfg.hipPos[2], cfg.adsPos[2], this.adsBlend);
+    // Subtle mobile ultrawide lift so weapons clear the bottom subtitle bar & tuck neatly beside touch controls
+    const wideT = clamp01((this.camera.aspect - 1.86) / 0.35);
+    const baseX = THREE.MathUtils.lerp(cfg.hipPos[0], cfg.adsPos[0], this.adsBlend) + (cfg.hipPos[0] > 0 ? 0.012 : -0.012) * wideT;
+    const baseY = THREE.MathUtils.lerp(cfg.hipPos[1], cfg.adsPos[1], this.adsBlend) + 0.024 * wideT;
+    const baseZ = THREE.MathUtils.lerp(cfg.hipPos[2], cfg.adsPos[2], this.adsBlend) - 0.018 * wideT;
+    vm.scale.setScalar(cfg.scale * (1 - 0.04 * wideT));
 
     const bobAmp = (1 - this.adsBlend * 0.82) * (1 + this.sprintBlend * 0.55);
     const bobX = Math.cos(this.bobTimer * 0.5) * 0.02 * bobAmp;
@@ -1719,6 +1749,7 @@ export class WeaponSystem {
       }
     }
 
+    let reloadOffX = 0;
     let reloadOffY = 0;
     let reloadOffZ = 0;
     let reloadTiltX = 0;
@@ -1768,6 +1799,12 @@ export class WeaponSystem {
       const prevP = this.prevReloadP;
       const p = THREE.MathUtils.clamp(1 - this.reloadTimer / Math.max(0.1, this.reloadDuration), 0, 1);
       this.prevReloadP = p;
+      // Destiny-style reload staging: slide weapon gently inward-lower while keeping heroic scale (zero stretched horizontal sleeves!)
+      const reloadStageEnv =
+        p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.86 ? 1.0 : 1.0 - applyEase((p - 0.86) / 0.14, 'inOutQuart');
+      reloadOffX = cfg.reloadStage[0] * reloadStageEnv;
+      reloadOffY = cfg.reloadStage[1] * reloadStageEnv;
+      reloadOffZ = cfg.reloadStage[2] * reloadStageEnv;
 
       if (this.currentId === 'knife') {
         // Bold horizontal cant + left-hand blade wipe (0..44%) -> dramatic high-arc 360° end-over-end toss & flip (44..84%) -> crisp palm catch!
@@ -1786,7 +1823,7 @@ export class WeaponSystem {
         reloadTiltZ = (0.54 * wipePhase + 0.22 * (1 - wipePhase)) * cantEnv;
         reloadTiltY = -0.24 * wipePhase * cantEnv;
         reloadTiltX = 0.16 * cantEnv;
-        reloadOffY = 0.032 * cantEnv;
+        reloadOffY += 0.024 * cantEnv;
 
         if (parts.bladePivot) {
           if (p >= 0.44 && p <= 0.84) {
@@ -1839,7 +1876,7 @@ export class WeaponSystem {
         reloadTiltZ = -0.22 * cantEnv;
         reloadTiltX = 0.16 * cantEnv;
         reloadTiltY = -0.18 * cantEnv;
-        reloadOffY = 0.058 * cantEnv;
+        reloadOffY += 0.028 * cantEnv;
 
         if (crossedBeat(prevP, p, 0.34)) {
           this.recoilRollVel -= 0.75;
@@ -1930,7 +1967,7 @@ export class WeaponSystem {
         reloadTiltZ = -0.24 * cantEnv;
         reloadTiltX = 0.18 * cantEnv;
         reloadTiltY = -0.22 * wheelStageEnv;
-        reloadOffY = 0.085 * cantEnv;
+        reloadOffY += 0.042 * cantEnv;
 
         if (crossedBeat(prevP, p, 0.3)) {
           this.recoilPitchVel -= 0.75;
@@ -2003,7 +2040,7 @@ export class WeaponSystem {
           p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.9 ? 1.0 : 1.0 - applyEase((p - 0.9) / 0.1, 'inOutQuart');
         reloadTiltX = 0.22 * cantEnv;
         reloadTiltZ = -0.14 * cantEnv;
-        reloadOffY = 0.025 * cantEnv;
+        reloadOffY += 0.008 * cantEnv;
 
         if (crossedBeat(prevP, p, 0.12)) {
           this.recoilPitchVel += 0.95;
@@ -2315,13 +2352,13 @@ export class WeaponSystem {
           this.poseRightOut.wristPitch = (defRight.wristPitch ?? 0) - 0.16 * open;
         }
       } else if (this.currentId === 'mixer') {
-        // Retro Electric Hand Mixer — clean balanced cant showcasing rear cyan battery while left sleeve stays anchored bottom-LEFT!
+        // Retro Electric Hand Mixer — tilt battery bay toward left hand so left arm enters steeply from bottom-left (zero horizontal sleeve beam!)
         const cantEnv =
           p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
-        reloadTiltY = 0.26 * cantEnv;
-        reloadTiltX = 0.2 * cantEnv;
-        reloadTiltZ = -0.18 * cantEnv;
-        reloadOffY = 0.045 * cantEnv;
+        reloadTiltY = 0.08 * cantEnv;
+        reloadTiltX = 0.16 * cantEnv;
+        reloadTiltZ = 0.24 * cantEnv;
+        reloadOffY += 0.025 * cantEnv;
 
         if (crossedBeat(prevP, p, 0.32)) {
           this.recoilVelZ -= 0.45;
@@ -2349,7 +2386,7 @@ export class WeaponSystem {
             this.trackPosScratch
           );
           this.poseLeftOut.pos = [this.trackPosScratch[0], this.trackPosScratch[1], this.trackPosScratch[2]];
-          this.poseLeftOut.rot = [0.16, -0.34, 1.18];
+          this.poseLeftOut.rot = [0.34, -0.06, 1.32];
           if (p > 0.1 && p < 0.86) {
             setPrecisionPinch(this.poseLeftOut, 0.96);
           }
@@ -2451,7 +2488,7 @@ export class WeaponSystem {
           p < 0.14 ? applyEase(p / 0.14, 'outCubic') : p < 0.88 ? 1.0 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
         reloadTiltZ = -0.14 * cantEnv;
         reloadTiltY = -0.3 * cantEnv;
-        reloadOffY = 0.03 * cantEnv;
+        reloadOffY += 0.012 * cantEnv;
 
         if (crossedBeat(prevP, p, 0.34)) {
           this.recoilRollVel -= 0.8;
@@ -2482,8 +2519,8 @@ export class WeaponSystem {
           evalVec3Track(
             [
               { t: 0.0, v: [defLeft.rot[0], defLeft.rot[1], defLeft.rot[2]] },
-              { t: 0.14, v: [0.14, -0.26, 1.12], ease: 'outCubic' },
-              { t: 0.84, v: [0.14, -0.26, 1.12], ease: 'linear' },
+              { t: 0.14, v: [0.3, -0.06, 1.18], ease: 'outCubic' },
+              { t: 0.84, v: [0.3, -0.06, 1.18], ease: 'linear' },
               { t: 1.0, v: [defLeft.rot[0], defLeft.rot[1], defLeft.rot[2]], ease: 'inOutQuart' },
             ],
             p,
@@ -2496,11 +2533,11 @@ export class WeaponSystem {
 
           if (parts.magazine) {
             if (p >= 0.14 && p <= 0.78) {
-              // Seated dead-center inside curled index/middle + thumb pinch (+0.080, +0.024, -0.098)!
+              // Seated dead-center inside curled index/middle + thumb pinch (+0.072, +0.012, -0.094)!
               parts.magazine.position.set(
-                this.poseLeftOut.pos[0] + 0.08,
-                this.poseLeftOut.pos[1] + 0.024,
-                this.poseLeftOut.pos[2] - 0.098
+                this.poseLeftOut.pos[0] + 0.072,
+                this.poseLeftOut.pos[1] + 0.012,
+                this.poseLeftOut.pos[2] - 0.094
               );
               const spin = p < 0.44 ? ((p - 0.14) / 0.3) * Math.PI * 2 : ((0.78 - p) / 0.34) * Math.PI * 2;
               parts.magazine.rotation.set(0, spin, 0.34);
@@ -2842,7 +2879,7 @@ export class WeaponSystem {
     const sprintRotX = -0.22 * this.sprintBlend;
     const sprintRotZ = 0.14 * this.sprintBlend;
 
-    vm.position.x = baseX + bobX + this.swayX + slashX + slideOffsetX;
+    vm.position.x = baseX + bobX + this.swayX + slashX + slideOffsetX + reloadOffX;
     vm.position.y = baseY - bobY + this.swayY + this.airDropPos + breathY + equipDropY + reloadOffY + slashY;
     vm.position.z = baseZ + this.recoilPosZ + reloadOffZ;
 

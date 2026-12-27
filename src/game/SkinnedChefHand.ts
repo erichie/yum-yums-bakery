@@ -1486,8 +1486,8 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
   sleeveInk.raycast = () => {};
   forearmBone.add(sleeveMesh, sleeveInk);
 
-  // Gently angle forearmBone outward toward left/right shoulder AFTER bind pose so wrist curves naturally!
-  forearmBone.rotation.set(-0.18, s * 0.44, 0);
+  // Tuck forearmBone steeper downward toward bent elbow/ribs (Destiny cheek-weld anchor — eliminates long noodle arms!)
+  forearmBone.rotation.set(-0.34, s * 0.22, 0);
 
   return {
     side,

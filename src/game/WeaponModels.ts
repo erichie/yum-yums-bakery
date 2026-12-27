@@ -894,12 +894,12 @@ export const WeaponModels = {
 
     const { geo: tailGeo } = makeCenteredLathe(
       [
-        [0.018, 0.0],
-        [0.022, 0.014],
-        [0.034, 0.036],
-        [0.042, 0.058],
-        [0.038, 0.068],
-        [0.001, 0.062],
+        [0.016, 0.0],
+        [0.019, 0.012],
+        [0.026, 0.028],
+        [0.031, 0.044],
+        [0.027, 0.052],
+        [0.001, 0.047],
       ],
       22
     );
@@ -908,7 +908,7 @@ export const WeaponModels = {
       const tx = tailPos.getX(i);
       const tz = tailPos.getZ(i);
       const theta = Math.atan2(tz, tx);
-      const pleat = 1 + Math.sin(theta * 8) * 0.16;
+      const pleat = 1 + Math.sin(theta * 8) * 0.14;
       tailPos.setX(i, tx * pleat);
       tailPos.setZ(i, tz * pleat);
     }
@@ -917,7 +917,7 @@ export const WeaponModels = {
 
     const gatheredTail = new THREE.Mesh(tailGeo, whiteCuffMat);
     gatheredTail.rotation.x = Math.PI / 2;
-    gatheredTail.position.set(0, 0, 0.042); // compact flared ruffled canvas tail behind right fist!
+    gatheredTail.position.set(0, 0, 0.034); // compact pleated canvas tail tucked cleanly behind right fist!
     addBalancedInkOutline(gatheredTail, 0.0014);
     bagBody.add(gatheredTail);
 

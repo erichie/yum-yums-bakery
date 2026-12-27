@@ -164,7 +164,7 @@ export class Game {
     // Depth-driven volumetric fog runs in PostProcessing.ts in linear HDR!
     this.scene.fog = null;
 
-    this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.08, 460);
+    this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.045, 460);
     this.scene.add(this.camera);
 
     const params = new URLSearchParams(window.location.search);
