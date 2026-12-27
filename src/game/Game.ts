@@ -7,6 +7,7 @@ import { createStylizedEnvMap } from '../engine/SpiderVerseShader';
 import { PlayerController } from './PlayerController';
 import { WeaponSystem, WeaponSpec, WeaponId, WEAPON_ORDER } from './WeaponSystem';
 import { prewarmSculptedHandTextures } from './SculptedChefHand';
+import { prewarmSkinnedChefHandTextures } from './SkinnedChefHand';
 import { BakeryPrologue, Interactable } from './BakeryPrologue';
 import { AlienShipBuilder } from './AlienShipBuilder';
 import { GrayboxWorld, GrayboxWing } from './GrayboxWorld';
@@ -244,6 +245,7 @@ export class Game {
       onComicPopup: (text, pos, color) => this.hud.spawnComicPopup(text, pos, this.camera, color),
     });
     prewarmSculptedHandTextures(this.renderer);
+    prewarmSkinnedChefHandTextures(this.renderer);
 
     this.bakery = new BakeryPrologue({
       onSubtitle: (s, t, d) => this.hud.showSubtitle(s, t, d),

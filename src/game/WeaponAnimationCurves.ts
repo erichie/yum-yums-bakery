@@ -167,20 +167,25 @@ export function setHandGrip(
  */
 export function setPrecisionPinch(pose: HandPose, strength = 1.0): void {
   const s = clamp01(strength);
-  pose.fingers[0].mcpCurl = THREE.MathUtils.lerp(0.35, 0.78, s);
-  pose.fingers[0].pipCurl = THREE.MathUtils.lerp(0.45, 0.92, s);
-  pose.fingers[0].dipCurl = THREE.MathUtils.lerp(0.25, 0.52, s);
-  pose.fingers[0].splay = -0.06;
-  for (let i = 1; i < 4; i++) {
-    pose.fingers[i].mcpCurl = THREE.MathUtils.lerp(0.42, 0.98 + i * 0.05, s);
-    pose.fingers[i].pipCurl = THREE.MathUtils.lerp(0.5, 1.15, s);
-    pose.fingers[i].dipCurl = THREE.MathUtils.lerp(0.3, 0.74, s);
-    pose.fingers[i].splay = 0.02 * i;
+  // Tight index + middle precision pinch meeting strongly opposed thumb (zero floating index finger!)
+  pose.fingers[0].mcpCurl = THREE.MathUtils.lerp(0.35, 0.92, s);
+  pose.fingers[0].pipCurl = THREE.MathUtils.lerp(0.45, 1.16, s);
+  pose.fingers[0].dipCurl = THREE.MathUtils.lerp(0.25, 0.72, s);
+  pose.fingers[0].splay = -0.05;
+  pose.fingers[1].mcpCurl = THREE.MathUtils.lerp(0.40, 0.96, s);
+  pose.fingers[1].pipCurl = THREE.MathUtils.lerp(0.48, 1.18, s);
+  pose.fingers[1].dipCurl = THREE.MathUtils.lerp(0.28, 0.74, s);
+  pose.fingers[1].splay = 0.01;
+  for (let i = 2; i < 4; i++) {
+    pose.fingers[i].mcpCurl = THREE.MathUtils.lerp(0.44, 1.04 + (i - 1) * 0.06, s);
+    pose.fingers[i].pipCurl = THREE.MathUtils.lerp(0.52, 1.24, s);
+    pose.fingers[i].dipCurl = THREE.MathUtils.lerp(0.32, 0.78, s);
+    pose.fingers[i].splay = 0.03 * i;
   }
-  pose.thumb.cmcPitch = THREE.MathUtils.lerp(0.24, 0.44, s);
-  pose.thumb.cmcOppose = THREE.MathUtils.lerp(0.24, 0.42, s);
-  pose.thumb.mcpCurl = THREE.MathUtils.lerp(0.22, 0.46, s);
-  pose.thumb.ipCurl = THREE.MathUtils.lerp(0.24, 0.5, s);
+  pose.thumb.cmcPitch = THREE.MathUtils.lerp(0.24, 0.42, s);
+  pose.thumb.cmcOppose = THREE.MathUtils.lerp(0.26, 0.56, s);
+  pose.thumb.mcpCurl = THREE.MathUtils.lerp(0.22, 0.48, s);
+  pose.thumb.ipCurl = THREE.MathUtils.lerp(0.24, 0.54, s);
 }
 
 /**

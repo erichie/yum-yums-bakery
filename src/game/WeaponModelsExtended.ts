@@ -429,31 +429,31 @@ export const WeaponModelsExtended = {
 
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.198, -0.008, 0.034],
+        pos: [0.228, -0.008, 0.044],
         rot: [0.12, -0.22, -1.48],
         wristPitch: 0.05,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [1.04, 1.26, 0.82, -0.04],
-          [1.1, 1.32, 0.86, 0.0],
-          [1.12, 1.32, 0.86, 0.02],
-          [1.06, 1.24, 0.8, 0.05]
+          [1.08, 1.3, 0.86, -0.04],
+          [1.14, 1.36, 0.9, 0.0],
+          [1.16, 1.36, 0.9, 0.02],
+          [1.1, 1.28, 0.84, 0.05]
         ),
-        thumb: { cmcPitch: 0.4, cmcOppose: 0.4, mcpCurl: 0.46, ipCurl: 0.48 },
+        thumb: { cmcPitch: 0.42, cmcOppose: 0.42, mcpCurl: 0.48, ipCurl: 0.5 },
         visible: true,
       },
       left: {
-        pos: [-0.205, -0.008, 0.034],
+        pos: [-0.228, -0.008, 0.044],
         rot: [0.12, 0.22, 1.48],
         wristPitch: 0.05,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [1.0, 1.22, 0.8, -0.04],
-          [1.06, 1.28, 0.84, 0.0],
-          [1.08, 1.28, 0.84, 0.02],
-          [1.02, 1.22, 0.78, 0.05]
+          [1.06, 1.28, 0.84, -0.04],
+          [1.12, 1.34, 0.88, 0.0],
+          [1.14, 1.34, 0.88, 0.02],
+          [1.08, 1.26, 0.82, 0.05]
         ),
-        thumb: { cmcPitch: 0.38, cmcOppose: 0.38, mcpCurl: 0.44, ipCurl: 0.46 },
+        thumb: { cmcPitch: 0.4, cmcOppose: 0.4, mcpCurl: 0.46, ipCurl: 0.48 },
         visible: false,
       },
     };
@@ -699,33 +699,34 @@ export const WeaponModelsExtended = {
     needle.add(needleBar);
     g.add(dialCase, dialFace, needle);
 
+    // Matches Ref C (06_fp_espresso_steam_wand.jpg): Left hand SUPINATED (palm-up, rot.z=2.22) cradling black rubber foregrip from underneath; Right hand raised squarely on walnut pistol grip!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.022, -0.095, 0.088],
-        rot: [0.22, -0.14, -1.46],
+        pos: [0.036, -0.042, 0.056],
+        rot: [0.16, 0.14, -1.42],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.98, 1.24, 0.78, -0.04],
-          [1.04, 1.28, 0.82, 0.0],
-          [1.06, 1.28, 0.82, 0.02],
-          [1.0, 1.2, 0.76, 0.05]
+          [0.48, 0.72, 0.44, 0.08], // index extended forward onto brass manifold trigger zone
+          [1.14, 1.36, 0.9, 0.0],
+          [1.16, 1.36, 0.9, 0.02],
+          [1.1, 1.28, 0.84, 0.05]
         ),
-        thumb: { cmcPitch: 0.36, cmcOppose: 0.38, mcpCurl: 0.44, ipCurl: 0.46 },
+        thumb: { cmcPitch: 0.36, cmcOppose: 0.46, mcpCurl: 0.48, ipCurl: 0.5 },
         visible: true,
       },
       left: {
-        pos: [-0.028, -0.012, -0.178],
-        rot: [0.16, 0.28, 1.14],
+        pos: [-0.042, -0.016, -0.148],
+        rot: [0.16, -0.32, 2.22],
         wristPitch: 0.05,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.94, 1.18, 0.78, -0.04],
-          [1.0, 1.22, 0.82, 0.0],
-          [1.02, 1.24, 0.82, 0.02],
-          [0.96, 1.16, 0.76, 0.05]
+          [1.04, 1.28, 0.86, -0.04],
+          [1.1, 1.32, 0.9, 0.0],
+          [1.12, 1.34, 0.9, 0.02],
+          [1.06, 1.26, 0.84, 0.05]
         ),
-        thumb: { cmcPitch: 0.38, cmcOppose: 0.36, mcpCurl: 0.42, ipCurl: 0.46 },
+        thumb: { cmcPitch: 0.32, cmcOppose: 0.42, mcpCurl: 0.44, ipCurl: 0.48 },
         visible: true,
       },
     };
@@ -874,17 +875,17 @@ export const WeaponModelsExtended = {
 
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.018, -0.01, 0.098],
+        pos: [0.022, -0.014, 0.118],
         rot: [0.08, -0.14, -1.42],
         wristPitch: 0.04,
         wristYaw: -0.04,
         fingers: makeFingers(
-          [0.98, 1.22, 0.78, -0.04],
-          [1.04, 1.26, 0.82, 0.0],
-          [1.06, 1.26, 0.82, 0.02],
-          [1.0, 1.2, 0.76, 0.05]
+          [1.02, 1.26, 0.82, -0.04],
+          [1.08, 1.3, 0.86, 0.0],
+          [1.1, 1.3, 0.86, 0.02],
+          [1.04, 1.24, 0.8, 0.05]
         ),
-        thumb: { cmcPitch: 0.4, cmcOppose: 0.42, mcpCurl: 0.46, ipCurl: 0.5 },
+        thumb: { cmcPitch: 0.36, cmcOppose: 0.4, mcpCurl: 0.42, ipCurl: 0.46 },
         visible: true,
       },
       left: {
@@ -1084,33 +1085,34 @@ export const WeaponModelsExtended = {
     magazine.add(clampBand, cellShell, gauge, cellCap, wire);
     g.add(magazine);
 
+    // Right hand cleanly back & above rear cyan battery (zero cuff impaling chassis!); Left hand palm-up cradling lower red belly clear of beaters!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.028, 0.068, 0.075],
-        rot: [0.16, -0.14, -1.52],
+        pos: [0.044, 0.086, 0.106],
+        rot: [0.14, -0.2, -1.36],
         wristPitch: 0.06,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.95, 1.18, 0.76, -0.04],
-          [1.04, 1.24, 0.82, 0.0],
-          [1.06, 1.24, 0.82, 0.02],
-          [0.98, 1.18, 0.76, 0.05]
+          [1.04, 1.28, 0.84, -0.04],
+          [1.1, 1.32, 0.88, 0.0],
+          [1.12, 1.32, 0.88, 0.02],
+          [1.06, 1.26, 0.82, 0.05]
         ),
-        thumb: { cmcPitch: 0.34, cmcOppose: 0.28, mcpCurl: 0.36, ipCurl: 0.38 },
+        thumb: { cmcPitch: 0.36, cmcOppose: 0.34, mcpCurl: 0.38, ipCurl: 0.42 },
         visible: true,
       },
       left: {
-        pos: [-0.056, -0.034, -0.015],
-        rot: [0.12, 0.24, 1.44],
+        pos: [-0.046, -0.062, -0.018],
+        rot: [0.16, 0.28, 0.56],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.82, 1.0, 0.66, -0.04],
-          [0.88, 1.06, 0.7, 0.0],
-          [0.9, 1.08, 0.72, 0.02],
-          [0.86, 1.02, 0.68, 0.05]
+          [0.72, 0.9, 0.58, -0.04],
+          [0.78, 0.96, 0.62, 0.0],
+          [0.82, 0.98, 0.64, 0.02],
+          [0.78, 0.92, 0.6, 0.05]
         ),
-        thumb: { cmcPitch: 0.34, cmcOppose: 0.32, mcpCurl: 0.36, ipCurl: 0.4 },
+        thumb: { cmcPitch: 0.3, cmcOppose: 0.3, mcpCurl: 0.32, ipCurl: 0.36 },
         visible: true,
       },
     };
@@ -1281,33 +1283,34 @@ export const WeaponModelsExtended = {
     muzzleFx.visible = false;
     g.add(muzzleFx);
 
+    // Right palm seated cleanly behind pistol backstrap w/ fingers wrapping front grip; Left hand SUPINATED palm-up (rot.z=2.24) cradling clear acrylic barrel!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.02, -0.082, 0.078],
-        rot: [0.2, -0.14, -1.48],
+        pos: [0.036, -0.068, 0.072],
+        rot: [0.16, 0.14, -1.46],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.52, 0.72, 0.44, 0.08], // index poised on ratchet squeeze bar
-          [1.04, 1.28, 0.82, 0.0],
-          [1.06, 1.28, 0.82, 0.02],
-          [1.0, 1.2, 0.76, 0.05]
+          [0.64, 0.88, 0.56, 0.04], // index tip seated squarely on ratchet squeeze bar
+          [1.1, 1.34, 0.88, 0.0],
+          [1.12, 1.34, 0.88, 0.02],
+          [1.06, 1.26, 0.82, 0.05]
         ),
-        thumb: { cmcPitch: 0.34, cmcOppose: 0.36, mcpCurl: 0.4, ipCurl: 0.44 },
+        thumb: { cmcPitch: 0.38, cmcOppose: 0.44, mcpCurl: 0.44, ipCurl: 0.48 },
         visible: true,
       },
       left: {
-        pos: [-0.046, -0.046, -0.155],
-        rot: [0.2, 0.34, 0.96],
-        wristPitch: 0.06,
+        pos: [-0.044, -0.034, -0.125],
+        rot: [0.16, -0.34, 2.24],
+        wristPitch: 0.05,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.64, 0.82, 0.52, -0.04],
-          [0.7, 0.88, 0.56, 0.0],
-          [0.74, 0.9, 0.58, 0.02],
-          [0.7, 0.84, 0.54, 0.05]
+          [0.74, 0.92, 0.6, -0.04],
+          [0.8, 0.98, 0.64, 0.0],
+          [0.84, 1.0, 0.66, 0.02],
+          [0.8, 0.94, 0.62, 0.05]
         ),
-        thumb: { cmcPitch: 0.28, cmcOppose: 0.24, mcpCurl: 0.3, ipCurl: 0.34 },
+        thumb: { cmcPitch: 0.32, cmcOppose: 0.34, mcpCurl: 0.34, ipCurl: 0.38 },
         visible: true,
       },
     };
@@ -1470,33 +1473,34 @@ export const WeaponModelsExtended = {
     steamVentFx.visible = false;
     g.add(steamVentFx);
 
+    // Right hand raised cleanly onto chrome neck & curved trigger lever; Left palm pressed flush against lower-left red bottle curve!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.054, -0.018, 0.055],
-        rot: [0.08, -0.18, -1.46],
+        pos: [0.056, 0.016, 0.084],
+        rot: [0.14, -0.22, -1.36],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.74, 0.96, 0.62, 0.08],
-          [0.86, 1.08, 0.72, 0.0],
-          [0.9, 1.12, 0.74, 0.02],
-          [0.84, 1.04, 0.68, 0.05]
+          [0.86, 1.12, 0.74, 0.04], // gripping curved silver trigger lever
+          [0.98, 1.22, 0.82, 0.0],
+          [1.02, 1.24, 0.84, 0.02],
+          [0.96, 1.18, 0.78, 0.05]
         ),
-        thumb: { cmcPitch: 0.28, cmcOppose: 0.26, mcpCurl: 0.3, ipCurl: 0.34 },
+        thumb: { cmcPitch: 0.34, cmcOppose: 0.38, mcpCurl: 0.38, ipCurl: 0.42 },
         visible: true,
       },
       left: {
-        pos: [-0.052, -0.104, 0.022],
-        rot: [0.1, 0.24, 1.54],
+        pos: [-0.056, -0.094, 0.044],
+        rot: [0.12, 0.26, 1.16],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.86, 1.04, 0.7, -0.04],
-          [0.92, 1.1, 0.74, 0.0],
-          [0.94, 1.12, 0.76, 0.02],
-          [0.9, 1.06, 0.72, 0.05]
+          [0.88, 1.08, 0.72, -0.04],
+          [0.94, 1.14, 0.76, 0.0],
+          [0.96, 1.16, 0.78, 0.02],
+          [0.92, 1.1, 0.74, 0.05]
         ),
-        thumb: { cmcPitch: 0.36, cmcOppose: 0.34, mcpCurl: 0.38, ipCurl: 0.42 },
+        thumb: { cmcPitch: 0.38, cmcOppose: 0.38, mcpCurl: 0.4, ipCurl: 0.44 },
         visible: true,
       },
     };
@@ -1624,31 +1628,31 @@ export const WeaponModelsExtended = {
 
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.214, -0.004, 0.044],
+        pos: [0.23, -0.004, 0.034],
         rot: [0.06, -0.06, -1.52],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [1.06, 1.32, 0.88, -0.04],
-          [1.12, 1.36, 0.9, 0.0],
-          [1.14, 1.36, 0.9, 0.02],
-          [1.08, 1.28, 0.84, 0.05]
+          [1.14, 1.38, 0.94, -0.04],
+          [1.18, 1.4, 0.96, 0.0],
+          [1.2, 1.4, 0.96, 0.02],
+          [1.14, 1.34, 0.9, 0.05]
         ),
-        thumb: { cmcPitch: 0.42, cmcOppose: 0.44, mcpCurl: 0.5, ipCurl: 0.54 },
+        thumb: { cmcPitch: 0.48, cmcOppose: 0.5, mcpCurl: 0.56, ipCurl: 0.6 },
         visible: true,
       },
       left: {
-        pos: [-0.214, -0.004, 0.044],
+        pos: [-0.226, -0.004, 0.034],
         rot: [0.06, 0.06, 1.52],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [1.06, 1.32, 0.88, -0.04],
-          [1.12, 1.36, 0.9, 0.0],
-          [1.14, 1.36, 0.9, 0.02],
-          [1.08, 1.28, 0.84, 0.05]
+          [1.16, 1.4, 0.96, -0.04],
+          [1.2, 1.42, 0.98, 0.0],
+          [1.2, 1.42, 0.98, 0.02],
+          [1.16, 1.36, 0.92, 0.05]
         ),
-        thumb: { cmcPitch: 0.42, cmcOppose: 0.44, mcpCurl: 0.5, ipCurl: 0.54 },
+        thumb: { cmcPitch: 0.5, cmcOppose: 0.52, mcpCurl: 0.58, ipCurl: 0.62 },
         visible: true,
       },
     };
