@@ -167,25 +167,25 @@ export function setHandGrip(
  */
 export function setPrecisionPinch(pose: HandPose, strength = 1.0): void {
   const s = clamp01(strength);
-  // Tight index + middle precision pinch meeting strongly opposed thumb (zero floating index finger!)
-  pose.fingers[0].mcpCurl = THREE.MathUtils.lerp(0.35, 0.92, s);
-  pose.fingers[0].pipCurl = THREE.MathUtils.lerp(0.45, 1.16, s);
-  pose.fingers[0].dipCurl = THREE.MathUtils.lerp(0.25, 0.72, s);
-  pose.fingers[0].splay = -0.05;
-  pose.fingers[1].mcpCurl = THREE.MathUtils.lerp(0.40, 0.96, s);
-  pose.fingers[1].pipCurl = THREE.MathUtils.lerp(0.48, 1.18, s);
-  pose.fingers[1].dipCurl = THREE.MathUtils.lerp(0.28, 0.74, s);
-  pose.fingers[1].splay = 0.01;
+  // Crisp anatomical thumb-index pad pinch with middle bracing & ring/pinky curled neatly into palm (ZERO limp dangling noodles!)
+  pose.fingers[0].mcpCurl = THREE.MathUtils.lerp(0.42, 1.08, s);
+  pose.fingers[0].pipCurl = THREE.MathUtils.lerp(0.54, 1.32, s);
+  pose.fingers[0].dipCurl = THREE.MathUtils.lerp(0.32, 0.84, s);
+  pose.fingers[0].splay = -0.06;
+  pose.fingers[1].mcpCurl = THREE.MathUtils.lerp(0.46, 1.12, s);
+  pose.fingers[1].pipCurl = THREE.MathUtils.lerp(0.58, 1.36, s);
+  pose.fingers[1].dipCurl = THREE.MathUtils.lerp(0.36, 0.86, s);
+  pose.fingers[1].splay = 0.0;
   for (let i = 2; i < 4; i++) {
-    pose.fingers[i].mcpCurl = THREE.MathUtils.lerp(0.44, 1.04 + (i - 1) * 0.06, s);
-    pose.fingers[i].pipCurl = THREE.MathUtils.lerp(0.52, 1.24, s);
-    pose.fingers[i].dipCurl = THREE.MathUtils.lerp(0.32, 0.78, s);
-    pose.fingers[i].splay = 0.03 * i;
+    pose.fingers[i].mcpCurl = THREE.MathUtils.lerp(0.56, 1.18 + (i - 2) * 0.08, s);
+    pose.fingers[i].pipCurl = THREE.MathUtils.lerp(0.68, 1.40, s);
+    pose.fingers[i].dipCurl = THREE.MathUtils.lerp(0.42, 0.90, s);
+    pose.fingers[i].splay = 0.02 * i;
   }
-  pose.thumb.cmcPitch = THREE.MathUtils.lerp(0.24, 0.42, s);
-  pose.thumb.cmcOppose = THREE.MathUtils.lerp(0.26, 0.56, s);
-  pose.thumb.mcpCurl = THREE.MathUtils.lerp(0.22, 0.48, s);
-  pose.thumb.ipCurl = THREE.MathUtils.lerp(0.24, 0.54, s);
+  pose.thumb.cmcPitch = THREE.MathUtils.lerp(0.26, 0.46, s);
+  pose.thumb.cmcOppose = THREE.MathUtils.lerp(0.30, 0.62, s);
+  pose.thumb.mcpCurl = THREE.MathUtils.lerp(0.24, 0.52, s);
+  pose.thumb.ipCurl = THREE.MathUtils.lerp(0.28, 0.60, s);
 }
 
 /**

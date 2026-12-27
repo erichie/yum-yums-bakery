@@ -736,7 +736,7 @@ export const WeaponModels = {
           [1.14, 1.38, 0.88, 0.02],
           [1.12, 1.34, 0.84, 0.04]
         ),
-        thumb: { cmcPitch: 0.34, cmcOppose: 0.48, mcpCurl: 0.48, ipCurl: 0.52 },
+        thumb: { cmcPitch: 0.42, cmcOppose: 0.54, mcpCurl: 0.52, ipCurl: 0.56 },
         visible: true,
       },
       left: {
@@ -1016,20 +1016,20 @@ export const WeaponModels = {
     bolt.add(clipHousing, psiBead, regCollar, pressureHose);
     g.add(bolt);
 
-    // Authored Two-Hand Pastry Decorator Hold (Matches Ref A: left hand SUPINATED palm-up cradling pink belly, right hand visibly gripping gathered pink neck right at red elastic tie!)
+    // Authored Two-Hand Pastry Decorator Hold (Matches Ref A: left hand SUPINATED palm-up cradling pink belly, right hand cleanly OUTSIDE bag gripping cinched red tie collar!)
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.054, -0.012, 0.008],
-        rot: [0.16, 0.22, -1.28],
+        pos: [0.048, -0.004, 0.048],
+        rot: [0.14, 0.16, -1.34],
         wristPitch: 0.06,
         wristYaw: -0.04,
         fingers: makeFingers(
-          [0.98, 1.24, 0.84, -0.04],
-          [1.06, 1.3, 0.88, 0.0],
-          [1.08, 1.3, 0.88, 0.02],
-          [1.02, 1.22, 0.82, 0.05]
+          [1.08, 1.34, 0.90, -0.04],
+          [1.14, 1.38, 0.92, 0.0],
+          [1.16, 1.38, 0.92, 0.02],
+          [1.10, 1.30, 0.86, 0.05]
         ),
-        thumb: { cmcPitch: 0.34, cmcOppose: 0.42, mcpCurl: 0.38, ipCurl: 0.42 },
+        thumb: { cmcPitch: 0.38, cmcOppose: 0.46, mcpCurl: 0.44, ipCurl: 0.48 },
         visible: true,
       },
       left: {
@@ -1744,25 +1744,25 @@ export const WeaponModels = {
     flourPour.visible = false;
     g.add(flourPour);
 
-    // Authored 2-Hand Hero Hold (Matches Ref B!): Right hand inside D-handle w/ thumb on top corner; Left support hand cupping stainless sifter body!
+    // Authored 2-Hand Hero Hold (Matches Ref B!): Right hand cleanly rearward on D-handle w/ thumb tucked atop spine (clear of drum); Left support hand supinated under lower-left drum wall (clear of crank rod)!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.028, -0.078, 0.056],
-        rot: [0.22, -0.16, -1.48],
+        pos: [0.038, -0.066, 0.080],
+        rot: [0.20, -0.16, -1.46],
         wristPitch: 0.06,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [1.12, 1.34, 0.88, -0.04],
-          [1.16, 1.38, 0.92, 0.0],
-          [1.18, 1.38, 0.92, 0.02],
-          [1.14, 1.32, 0.86, 0.05]
+          [1.04, 1.26, 0.84, -0.04],
+          [1.08, 1.30, 0.88, 0.0],
+          [1.10, 1.30, 0.88, 0.02],
+          [1.06, 1.24, 0.82, 0.05]
         ),
-        thumb: { cmcPitch: 0.32, cmcOppose: 0.46, mcpCurl: 0.42, ipCurl: 0.44 },
+        thumb: { cmcPitch: 0.18, cmcOppose: 0.34, mcpCurl: 0.26, ipCurl: 0.28 },
         visible: true,
       },
       left: {
-        pos: [-0.118, -0.062, -0.088],
-        rot: [0.16, 0.28, 0.76],
+        pos: [-0.132, -0.082, -0.056],
+        rot: [0.16, -0.30, 2.18],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
@@ -1771,7 +1771,7 @@ export const WeaponModels = {
           [0.82, 0.98, 0.64, 0.02],
           [0.8, 0.94, 0.62, 0.05]
         ),
-        thumb: { cmcPitch: 0.3, cmcOppose: 0.32, mcpCurl: 0.32, ipCurl: 0.36 },
+        thumb: { cmcPitch: 0.26, cmcOppose: 0.32, mcpCurl: 0.30, ipCurl: 0.34 },
         visible: true,
       },
     };

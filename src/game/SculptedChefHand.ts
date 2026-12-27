@@ -28,21 +28,21 @@ export function createSeamlessBareChefHandsRig(): BareChefHandsRig {
 
   const leftHandRig = createSkinnedChefHand('left');
   const leftHand = leftHandRig.root;
-  leftHandRig.forearmPivot.rotation.set(-0.14, -0.14, 0);
-  const leftBasePos = new THREE.Vector3(-0.175, -0.142, -0.268);
-  const leftBaseRot = new THREE.Euler(0.28, -0.42, 0.22, 'XYZ');
+  leftHandRig.forearmPivot.rotation.set(-0.22, -0.14, 0);
+  const leftBasePos = new THREE.Vector3(-0.168, -0.146, -0.258);
+  const leftBaseRot = new THREE.Euler(0.04, -0.40, 0.28, 'XYZ');
   leftHand.position.copy(leftBasePos);
   leftHand.rotation.copy(leftBaseRot);
-  leftHand.scale.setScalar(1.06);
+  leftHand.scale.setScalar(1.08);
 
   const rightHandRig = createSkinnedChefHand('right');
   const rightHand = rightHandRig.root;
-  rightHandRig.forearmPivot.rotation.set(-0.14, 0.14, 0);
-  const rightBasePos = new THREE.Vector3(0.182, -0.146, -0.266);
-  const rightBaseRot = new THREE.Euler(0.26, 0.4, -0.24, 'XYZ');
+  rightHandRig.forearmPivot.rotation.set(-0.22, 0.14, 0);
+  const rightBasePos = new THREE.Vector3(0.170, -0.148, -0.258);
+  const rightBaseRot = new THREE.Euler(0.03, 0.40, -0.28, 'XYZ');
   rightHand.position.copy(rightBasePos);
   rightHand.rotation.copy(rightBaseRot);
-  rightHand.scale.setScalar(1.06);
+  rightHand.scale.setScalar(1.08);
 
   root.add(leftHand, rightHand);
   return {

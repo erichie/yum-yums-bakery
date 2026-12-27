@@ -62,13 +62,13 @@ const RIGHT_FINGER_SPECS: readonly FingerBindSpec[] = [
   },
 ];
 
-// Thumb static opposition mount (graceful natural adult proportions — 10% sleeker & longer, zero stubby pinch!)
+// Thumb static opposition mount (graceful natural adult proportions — sleek tapered tip, expressive C-curve!)
 const THUMB_BASE_POS_RIGHT: [number, number, number] = [-0.029, -0.008, -0.02];
-const THUMB_BASE_ROT_RIGHT: [number, number, number] = [0.11, 0.35, 0.54];
+const THUMB_BASE_ROT_RIGHT: [number, number, number] = [0.09, 0.34, 0.56];
 const THUMB_PROX_LEN = 0.039;
 const THUMB_MID_LEN = 0.032;
 const THUMB_DIST_LEN = 0.026;
-const THUMB_RADII: [number, number, number, number] = [0.0124, 0.0104, 0.009, 0.0072];
+const THUMB_RADII: [number, number, number, number] = [0.0122, 0.0102, 0.0086, 0.0068];
 
 // Compute exact bind-pose world/hand-local coordinates of the 4 right-thumb joints
 function computeRightThumbBindPoints(): [number, number, number][] {
@@ -146,7 +146,8 @@ function sdFlattenedFingerCapsule(
   by: number,
   bz: number,
   ra: number,
-  rb: number
+  rb: number,
+  isDistalTip = false
 ): number {
   const pax = px - ax;
   const pay = py - ay;
@@ -159,9 +160,11 @@ function sdFlattenedFingerCapsule(
   const dx = pax - bax * t;
   const dy = pay - bay * t;
   const dz = paz - baz * t;
-  // Slightly flatter dorsal top (+dy) and fuller fleshy palmar pad (-dy) for realistic finger cross-section!
-  const yScale = dy > 0 ? 1.15 : 1.02;
-  const r = ra + (rb - ra) * t;
+  // Subtle anatomical phalanx waisting in mid-shaft (-4.5%) + bony condyle fullness at ends (+3.5%)
+  const waist = 1.0 - 0.048 * Math.sin(t * Math.PI) + 0.03 * Math.cos(t * Math.PI * 2);
+  // Flatter dorsal nail bed on distal tip (+dy) & fuller fleshy palmar pad (-dy)
+  const yScale = dy > 0 ? (isDistalTip ? 1.28 : 1.18) : 0.98;
+  const r = (ra + (rb - ra) * t) * waist;
   return Math.sqrt(dx * dx + dy * yScale * (dy * yScale) + dz * dz) - r;
 }
 
@@ -212,52 +215,70 @@ function distToSegment(
 
 function evalRightHandBindSdf(x: number, y: number, z: number): number {
   // 1. Sculpted Muscular Lower Forearm & Anatomical Wrist (z = +0.072 -> +0.002)
-  let d = sdEllipsoid(x, y, z, 0.001, -0.004, 0.036, 0.031, 0.0225, 0.048);
-  // Subtle ulnar styloid bone bump on outer pinky wrist & flexor tendon fullness
-  const ulnarBump = sdEllipsoid(x, y, z, 0.024, 0.005, 0.005, 0.009, 0.008, 0.014);
-  d = smin(d, ulnarBump, 0.008);
+  let d = sdEllipsoid(x, y, z, 0.001, -0.004, 0.036, 0.0305, 0.0218, 0.048);
+  // Pronounced bony ulnar styloid bump on outer pinky wrist & radial wrist tendon fullness
+  const ulnarBump = sdEllipsoid(x, y, z, 0.0245, 0.0062, 0.005, 0.0095, 0.0082, 0.0145);
+  d = smin(d, ulnarBump, 0.0065);
 
-  // 2. Broad Muscular Baker's Palm (convex dorsal arch + cupped palmar hollow)
-  const archY = 0.0034 * (1 - Math.min(1, (x / 0.042) ** 2));
-  const palmCore = sdEllipsoid(x, y - archY, z, 0.0, -0.003, -0.038, 0.043, 0.0175, 0.047);
-  d = smin(d, palmCore, 0.016);
+  // 2. Broad Muscular Baker's Palm (stronger triangular dorsal arch + cupped palmar hollow)
+  const archY = 0.0042 * (1 - Math.min(1, (x / 0.042) ** 2));
+  const palmCore = sdEllipsoid(x, y - archY, z, 0.0, -0.0032, -0.038, 0.0425, 0.0168, 0.047);
+  d = smin(d, palmCore, 0.015);
 
-  // Sculpted dorsal metacarpal knuckle ridge + 4 subtle raised MCP knuckle mounds
-  const knuckBar = sdTaperedCapsule(x, y, z, -0.029, 0.002, -0.071, 0.03, -0.002, -0.066, 0.0124, 0.0104);
-  d = smin(d, knuckBar, 0.012);
+  // Sculpted dorsal metacarpal knuckle ridge + 4 crisp bony MCP knuckle domes & radiating extensor tendons!
+  const knuckBar = sdTaperedCapsule(x, y, z, -0.029, 0.0025, -0.071, 0.03, -0.002, -0.066, 0.012, 0.01);
+  d = smin(d, knuckBar, 0.011);
+  const knuckArchBoost = [0.0042, 0.0048, 0.0034, 0.0026];
   for (let f = 0; f < 4; f++) {
     const m = RIGHT_FINGER_SPECS[f].mcp;
-    const knuck = sdEllipsoid(x, y, z, m[0], m[1] + 0.0032, m[2] + 0.004, 0.009, 0.0075, 0.01);
-    d = smin(d, knuck, 0.006);
-    // Subtle dorsal extensor tendon ridge fanning from wrist to each knuckle
-    const tendon = sdTaperedCapsule(x, y, z, m[0] * 0.42, 0.0095, -0.01, m[0], m[1] + 0.0045, m[2] + 0.006, 0.0042, 0.0046);
-    d = smin(d, tendon, 0.0055);
+    const knuck = sdEllipsoid(x, y, z, m[0], m[1] + knuckArchBoost[f], m[2] + 0.004, 0.0086, 0.0074, 0.0098);
+    d = smin(d, knuck, 0.0048);
+    // Crisp sculpted dorsal extensor tendon cord fanning from wrist to each MCP knuckle
+    const tendon = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      m[0] * 0.36,
+      0.0102,
+      -0.008,
+      m[0],
+      m[1] + knuckArchBoost[f] + 0.0012,
+      m[2] + 0.005,
+      0.0046,
+      0.0052
+    );
+    d = smin(d, tendon, 0.0045);
   }
 
-  // Meaty radial Thenar Eminence (inflated muscular thumb-base pad) & Hypothenar Heel Pad for real cupped open palm!
-  const thenar = sdEllipsoid(x, y, z, -0.024, -0.0135, -0.028, 0.025, 0.0195, 0.033);
-  const hypo = sdEllipsoid(x, y, z, 0.026, -0.0115, -0.032, 0.0185, 0.016, 0.034);
-  d = smin(d, thenar, 0.015);
-  d = smin(d, hypo, 0.013);
+  // Meaty radial Thenar Eminence (pear-shaped muscular thumb-base pad) & Hypothenar Heel Pad for real cupped open palm!
+  const thenar = sdEllipsoid(x, y, z, -0.024, -0.014, -0.027, 0.0245, 0.0195, 0.033);
+  const hypo = sdEllipsoid(x, y, z, 0.026, -0.0118, -0.032, 0.0185, 0.016, 0.034);
+  d = smin(d, thenar, 0.014);
+  d = smin(d, hypo, 0.012);
 
   // Sculpted Fleshy First-Dorsal-Interosseous Thumb Web bridging index knuckle smoothly to thumb shaft!
   const t1 = RIGHT_THUMB_PTS[1];
-  const webMuscle = sdTaperedCapsule(x, y, z, -0.028, -0.002, -0.056, t1[0] + 0.004, t1[1] + 0.002, t1[2] + 0.004, 0.0118, 0.0095);
-  const webEdge = sdTaperedCapsule(x, y, z, -0.03, -0.001, -0.068, t1[0] + 0.002, t1[1], t1[2] - 0.006, 0.0082, 0.0082);
-  d = smin(d, webMuscle, 0.014);
-  d = smin(d, webEdge, 0.011);
+  const t2 = RIGHT_THUMB_PTS[2];
+  const webMuscle = sdTaperedCapsule(x, y, z, -0.028, -0.0015, -0.056, t1[0] + 0.004, t1[1] + 0.002, t1[2] + 0.004, 0.0114, 0.0092);
+  const webEdge = sdTaperedCapsule(x, y, z, -0.03, -0.001, -0.068, t1[0] + 0.002, t1[1], t1[2] - 0.006, 0.0078, 0.0078);
+  d = smin(d, webMuscle, 0.013);
+  d = smin(d, webEdge, 0.01);
 
-  // 3. Opposable Muscular Thumb (aligned 100% with RIGHT_THUMB_PTS!)
+  // 3. Opposable Muscular Thumb with sculpted MCP/IP bony knuckles (aligned 100% with RIGHT_THUMB_PTS!)
   let dThumb = 99;
   for (let i = 0; i < 3; i++) {
     const a = RIGHT_THUMB_PTS[i];
     const b = RIGHT_THUMB_PTS[i + 1];
-    const seg = sdTaperedCapsule(x, y, z, a[0], a[1], a[2], b[0], b[1], b[2], THUMB_RADII[i], THUMB_RADII[i + 1]);
+    const seg = sdFlattenedFingerCapsule(x, y, z, a[0], a[1], a[2], b[0], b[1], b[2], THUMB_RADII[i], THUMB_RADII[i + 1], i === 2);
     dThumb = Math.min(dThumb, seg);
   }
-  d = smin(d, dThumb, 0.011);
+  const thumbMcpNode = sdEllipsoid(x, y, z, t1[0], t1[1] + 0.0012, t1[2], 0.0108, 0.0094, 0.0092);
+  const thumbIpNode = sdEllipsoid(x, y, z, t2[0], t2[1] + 0.0008, t2[2], 0.0092, 0.0082, 0.0078);
+  dThumb = smin(dThumb, thumbMcpNode, 0.0038);
+  dThumb = smin(dThumb, thumbIpNode, 0.0032);
+  d = smin(d, dThumb, 0.01);
 
-  // 4. Four Strong Tapered Anatomical Fingers (HARD Math.min between adjacent fingers -> ZERO mitten merging!)
+  // 4. Four Strong Tapered Anatomical Fingers with bony PIP/DIP condyles & flattened distal nail beds!
   let dAllFingers = 99;
   for (let f = 0; f < 4; f++) {
     const sp = RIGHT_FINGER_SPECS[f];
@@ -265,17 +286,17 @@ function evalRightHandBindSdf(x: number, y: number, z: number): number {
     const z1 = mz - sp.proxLen;
     const z2 = z1 - sp.midLen;
     const z3 = z2 - sp.distLen;
-    let dF = sdFlattenedFingerCapsule(x, y, z, mx, my, mz, mx, my, z1, sp.radii[0], sp.radii[1]);
-    dF = Math.min(dF, sdFlattenedFingerCapsule(x, y, z, mx, my, z1, mx, my, z2, sp.radii[1], sp.radii[2]));
-    dF = Math.min(dF, sdFlattenedFingerCapsule(x, y, z, mx, my, z2, mx, my, z3, sp.radii[2], sp.radii[3]));
-    // Subtle anatomical fullness at PIP & DIP joints
-    const pipNode = sdEllipsoid(x, y, z, mx, my + 0.0008, z1, sp.radii[1] * 1.03, sp.radii[1] * 0.94, 0.007);
-    const dipNode = sdEllipsoid(x, y, z, mx, my + 0.0005, z2, sp.radii[2] * 1.02, sp.radii[2] * 0.92, 0.006);
-    dF = smin(dF, pipNode, 0.0032);
-    dF = smin(dF, dipNode, 0.0028);
+    let dF = sdFlattenedFingerCapsule(x, y, z, mx, my, mz, mx, my, z1, sp.radii[0], sp.radii[1], false);
+    dF = Math.min(dF, sdFlattenedFingerCapsule(x, y, z, mx, my, z1, mx, my, z2, sp.radii[1], sp.radii[2], false));
+    dF = Math.min(dF, sdFlattenedFingerCapsule(x, y, z, mx, my, z2, mx, my, z3, sp.radii[2], sp.radii[3], true));
+    // Crisp anatomical bony condyles at PIP & DIP joints
+    const pipNode = sdEllipsoid(x, y, z, mx, my + 0.0012, z1, sp.radii[1] * 1.07, sp.radii[1] * 0.96, 0.0068);
+    const dipNode = sdEllipsoid(x, y, z, mx, my + 0.0009, z2, sp.radii[2] * 1.06, sp.radii[2] * 0.94, 0.0058);
+    dF = smin(dF, pipNode, 0.0028);
+    dF = smin(dF, dipNode, 0.0024);
     dAllFingers = Math.min(dAllFingers, dF);
   }
-  d = smin(d, dAllFingers, 0.0046);
+  d = smin(d, dAllFingers, 0.0042);
 
   return d;
 }
@@ -398,9 +419,9 @@ interface SkinnedHandGeoBundle {
 }
 
 function buildSkinnedHandGeometry(mirrorX: boolean): SkinnedHandGeoBundle {
-  const nx = 60;
-  const ny = 34;
-  const nz = 88;
+  const nx = 64;
+  const ny = 38;
+  const nz = 92;
   const dx = (X_MAX - X_MIN) / (nx - 1);
   const dy = (Y_MAX - Y_MIN) / (ny - 1);
   const dz = (Z_MAX - Z_MIN) / (nz - 1);
@@ -746,6 +767,8 @@ let cachedDrapedCuffGeo: THREE.BufferGeometry | null = null;
 let cachedDrapedSleeveGeo: THREE.BufferGeometry | null = null;
 let cachedCuffInkGeo: THREE.BufferGeometry | null = null;
 let cachedSleeveInkGeo: THREE.BufferGeometry | null = null;
+let cachedNailGeo: THREE.BufferGeometry | null = null;
+let cachedNailRimGeo: THREE.BufferGeometry | null = null;
 const createdHandSkeletons: THREE.Skeleton[] = [];
 
 function mapAtlasXY(x: number, z: number, palmar: boolean, W: number, H: number): [number, number] {
@@ -764,101 +787,136 @@ function getSkinnedHandTex(): THREE.CanvasTexture {
   c.height = H;
   const ctx = c.getContext('2d')!;
 
-  // --- LEFT HALF (DORSAL BACK OF HAND): Rich Sunlit Comic-Realism Baker's Skin (Matches Refs A/B/C!) ---
+  // --- LEFT HALF (DORSAL BACK OF HAND): Crisp Pen-and-Ink Illustrated Baker's Skin (Matches Act 1 & Weapon Keyframes!) ---
   const dGrad = ctx.createLinearGradient(0, 0, W * 0.5, H);
-  dGrad.addColorStop(0.0, '#f0c4a3');
-  dGrad.addColorStop(0.38, '#df9f7c');
-  dGrad.addColorStop(0.76, '#bd7859');
-  dGrad.addColorStop(1.0, '#8d5039');
+  dGrad.addColorStop(0.0, '#f8d4b5');
+  dGrad.addColorStop(0.36, '#e8ac89');
+  dGrad.addColorStop(0.74, '#c77f5e');
+  dGrad.addColorStop(1.0, '#96543d');
   ctx.fillStyle = dGrad;
   ctx.fillRect(0, 0, W * 0.5, H);
 
   // Rosy coral-terracotta subsurface blush across MCP knuckles & fingertip pads
   const [kx, ky] = mapAtlasXY(-0.004, -0.075, false, W, H);
-  const rosy = ctx.createRadialGradient(kx, ky, 16, kx, ky, 185);
-  rosy.addColorStop(0, 'rgba(212, 84, 66, 0.28)');
-  rosy.addColorStop(1, 'rgba(212, 84, 66, 0)');
+  const rosy = ctx.createRadialGradient(kx, ky, 14, kx, ky, 195);
+  rosy.addColorStop(0, 'rgba(218, 86, 66, 0.34)');
+  rosy.addColorStop(1, 'rgba(218, 86, 66, 0)');
   ctx.fillStyle = rosy;
   ctx.fillRect(0, 0, W * 0.5, H);
 
-  // Warm sunlit highlight peak over radial thumb web & knuckle crown + warm sienna dorsal tendon shadow troughs (ZERO white scratch lines!)
-  for (const sp of RIGHT_FINGER_SPECS) {
-    const [x0, y0] = mapAtlasXY(sp.mcp[0] * 0.45, -0.015, false, W, H);
-    const [x1, y1] = mapAtlasXY(sp.mcp[0], sp.mcp[2] + 0.006, false, W, H);
-    const tg = ctx.createLinearGradient(x0 - 8, y0, x0 + 10, y0);
-    tg.addColorStop(0, 'rgba(116, 48, 30, 0.16)');
-    tg.addColorStop(0.45, 'rgba(255, 226, 202, 0.12)');
-    tg.addColorStop(1, 'rgba(116, 48, 30, 0.22)');
+  // Sculpted dorsal extensor tendon highlight + crisp dark-sepia pen-ink tendon contour lines!
+  for (let fi = 0; fi < RIGHT_FINGER_SPECS.length; fi++) {
+    const sp = RIGHT_FINGER_SPECS[fi];
+    const [x0, y0] = mapAtlasXY(sp.mcp[0] * 0.38, -0.01, false, W, H);
+    const [x1, y1] = mapAtlasXY(sp.mcp[0], sp.mcp[2] + 0.004, false, W, H);
+    const tg = ctx.createLinearGradient(x0 - 9, y0, x0 + 11, y0);
+    tg.addColorStop(0, 'rgba(110, 44, 26, 0.24)');
+    tg.addColorStop(0.45, 'rgba(255, 234, 214, 0.22)');
+    tg.addColorStop(1, 'rgba(110, 44, 26, 0.28)');
     ctx.strokeStyle = tg;
-    ctx.lineWidth = 12;
+    ctx.lineWidth = 13;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(x1, y1);
     ctx.stroke();
 
+    // Confident comic pen-ink tendon edge stroke (bold ink weight matching act1_concept_v2!)
+    ctx.strokeStyle = 'rgba(44, 18, 10, 0.62)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 5, y0 + 10);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5 + 4, (y0 + y1) * 0.5, x1 + 4, y1 - 8);
+    ctx.stroke();
+
+    // Crisp sunlit knuckle crown highlight crescent
+    const [mkx, mky] = mapAtlasXY(sp.mcp[0], sp.mcp[2] + 0.004, false, W, H);
+    const kh = ctx.createRadialGradient(mkx - 2, mky - 2, 2, mkx, mky, 18);
+    kh.addColorStop(0, 'rgba(255, 236, 218, 0.36)');
+    kh.addColorStop(1, 'rgba(255, 236, 218, 0)');
+    ctx.fillStyle = kh;
+    ctx.beginPath();
+    ctx.arc(mkx, mky, 18, 0, Math.PI * 2);
+    ctx.fill();
+
     // Rosy coral fingertip blush
     const zTip = sp.mcp[2] - (sp.proxLen + sp.midLen + sp.distLen * 0.55);
     const [fx, fy] = mapAtlasXY(sp.mcp[0], zTip, false, W, H);
     const fg = ctx.createRadialGradient(fx, fy, 4, fx, fy, 26);
-    fg.addColorStop(0, 'rgba(214, 88, 70, 0.24)');
-    fg.addColorStop(1, 'rgba(214, 88, 70, 0)');
+    fg.addColorStop(0, 'rgba(220, 88, 68, 0.28)');
+    fg.addColorStop(1, 'rgba(220, 88, 68, 0)');
     ctx.fillStyle = fg;
     ctx.fillRect(fx - 28, fy - 28, 56, 56);
   }
 
-  // Deep burnt-sienna AO shadow gutters along inter-finger crevices & webs (keeps curled fingers crisply separated!)
+  // Deep burnt-sienna AO shadow gutters + delicate comic cross-hatch ticks along inter-finger crevices & webs!
   for (let i = 0; i < 3; i++) {
     const midX = (RIGHT_FINGER_SPECS[i].mcp[0] + RIGHT_FINGER_SPECS[i + 1].mcp[0]) * 0.5;
     const zBase = (RIGHT_FINGER_SPECS[i].mcp[2] + RIGHT_FINGER_SPECS[i + 1].mcp[2]) * 0.5;
     const [wx, wy] = mapAtlasXY(midX, zBase - 0.004, false, W, H);
     const [ex, ey] = mapAtlasXY(midX, zBase - 0.088, false, W, H);
     const gutter = ctx.createLinearGradient(wx, wy, ex, ey);
-    gutter.addColorStop(0, 'rgba(84, 30, 18, 0.56)');
-    gutter.addColorStop(0.5, 'rgba(92, 36, 22, 0.42)');
-    gutter.addColorStop(1, 'rgba(92, 36, 22, 0.24)');
+    gutter.addColorStop(0, 'rgba(74, 26, 15, 0.66)');
+    gutter.addColorStop(0.5, 'rgba(86, 32, 18, 0.48)');
+    gutter.addColorStop(1, 'rgba(86, 32, 18, 0.28)');
     ctx.strokeStyle = gutter;
-    ctx.lineWidth = 10;
+    ctx.lineWidth = 11;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(wx, wy + 8);
     ctx.lineTo(ex, ey);
     ctx.stroke();
+
+    // Fine comic pen shadow ticks in knuckle valley
+    ctx.strokeStyle = 'rgba(46, 18, 10, 0.48)';
+    ctx.lineWidth = 1.4;
+    for (let k = 0; k < 4; k++) {
+      ctx.beginPath();
+      ctx.moveTo(wx - 5, wy + 12 - k * 7);
+      ctx.lineTo(wx + 5, wy + 8 - k * 7);
+      ctx.stroke();
+    }
   }
 
-  // Deep warm ulnar edge & cuff-entry wrist ambient occlusion shadow
+  // Deep warm ulnar edge & cuff-entry wrist ambient occlusion shadow + subtle pen hatching right at cuff entry!
   const [ux, uy] = mapAtlasXY(0.03, -0.032, false, W, H);
-  const ulnar = ctx.createRadialGradient(ux, uy, 12, ux, uy, 138);
-  ulnar.addColorStop(0, 'rgba(108, 44, 28, 0.34)');
-  ulnar.addColorStop(1, 'rgba(108, 44, 28, 0)');
+  const ulnar = ctx.createRadialGradient(ux, uy, 12, ux, uy, 142);
+  ulnar.addColorStop(0, 'rgba(102, 40, 24, 0.38)');
+  ulnar.addColorStop(1, 'rgba(102, 40, 24, 0)');
   ctx.fillStyle = ulnar;
   ctx.fillRect(0, 0, W * 0.5, H);
 
   const [, cuffY] = mapAtlasXY(0, 0.036, false, W, H);
-  const cuffAo = ctx.createLinearGradient(0, cuffY - 58, 0, cuffY + 20);
-  cuffAo.addColorStop(0, 'rgba(72, 28, 16, 0)');
-  cuffAo.addColorStop(1, 'rgba(62, 24, 14, 0.44)');
+  const cuffAo = ctx.createLinearGradient(0, cuffY - 62, 0, cuffY + 22);
+  cuffAo.addColorStop(0, 'rgba(64, 24, 14, 0)');
+  cuffAo.addColorStop(1, 'rgba(54, 20, 11, 0.52)');
   ctx.fillStyle = cuffAo;
-  ctx.fillRect(0, cuffY - 58, W * 0.5, 96);
+  ctx.fillRect(0, cuffY - 62, W * 0.5, 98);
 
-  // Crisp deep-sepia (#3b1e12) comic pen-ink anatomical joint creases (double tapered curves at PIP, DIP, MCP & thumb!)
-  const drawDorsalCrease = (x: number, z: number, widthPx: number, angle = 0, alpha = 0.72) => {
+  // Crisp deep-sepia (#2c130b) comic pen-ink anatomical joint creases (bold triple-curved PIP/DIP & thumb knuckles!)
+  const drawDorsalCrease = (x: number, z: number, widthPx: number, angle = 0, alpha = 0.84) => {
     const [px, py] = mapAtlasXY(x, z, false, W, H);
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(angle);
-    ctx.strokeStyle = `rgba(58, 24, 14, ${alpha})`;
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = `rgba(44, 18, 10, ${alpha})`;
+    ctx.lineWidth = 2.9;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-widthPx * 0.54, -2.5);
-    ctx.quadraticCurveTo(0, -6.5, widthPx * 0.54, -2.5);
+    ctx.moveTo(-widthPx * 0.56, -3.0);
+    ctx.quadraticCurveTo(0, -7.2, widthPx * 0.56, -3.0);
     ctx.stroke();
-    ctx.strokeStyle = `rgba(74, 32, 18, ${alpha * 0.68})`;
-    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = `rgba(58, 24, 14, ${alpha * 0.78})`;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.moveTo(-widthPx * 0.38, 3.5);
-    ctx.quadraticCurveTo(0, 6.5, widthPx * 0.38, 3.5);
+    ctx.moveTo(-widthPx * 0.44, 2.0);
+    ctx.quadraticCurveTo(0, 5.2, widthPx * 0.44, 2.0);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(74, 32, 18, ${alpha * 0.48})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-widthPx * 0.3, 6.2);
+    ctx.quadraticCurveTo(0, 8.6, widthPx * 0.3, 6.2);
     ctx.stroke();
     ctx.restore();
   };
@@ -866,99 +924,80 @@ function getSkinnedHandTex(): THREE.CanvasTexture {
   for (const sp of RIGHT_FINGER_SPECS) {
     const zPip = sp.mcp[2] - sp.proxLen;
     const zDip = zPip - sp.midLen;
-    drawDorsalCrease(sp.mcp[0], sp.mcp[2] + 0.002, 20, 0, 0.52);
-    drawDorsalCrease(sp.mcp[0], zPip, 19, 0, 0.76);
-    drawDorsalCrease(sp.mcp[0], zDip, 15, 0, 0.68);
+    drawDorsalCrease(sp.mcp[0], sp.mcp[2] + 0.002, 22, 0, 0.62);
+    drawDorsalCrease(sp.mcp[0], zPip, 21, 0, 0.88);
+    drawDorsalCrease(sp.mcp[0], zDip, 17, 0, 0.78);
   }
-  drawDorsalCrease(RIGHT_THUMB_PTS[1][0], RIGHT_THUMB_PTS[1][2], 20, -0.42, 0.62);
-  drawDorsalCrease(RIGHT_THUMB_PTS[2][0], RIGHT_THUMB_PTS[2][2], 18, -0.42, 0.76);
+  drawDorsalCrease(RIGHT_THUMB_PTS[1][0], RIGHT_THUMB_PTS[1][2], 22, -0.42, 0.72);
+  drawDorsalCrease(RIGHT_THUMB_PTS[2][0], RIGHT_THUMB_PTS[2][2], 20, -0.42, 0.86);
 
-  // Sculpted dorsal thumb-web fold line in deep sepia ink
-  const [tw0x, tw0y] = mapAtlasXY(-0.032, -0.066, false, W, H);
-  const [tw1x, tw1y] = mapAtlasXY(RIGHT_THUMB_PTS[1][0] + 0.005, RIGHT_THUMB_PTS[1][2] + 0.004, false, W, H);
-  ctx.strokeStyle = 'rgba(56, 22, 13, 0.66)';
-  ctx.lineWidth = 2.8;
+  // Sculpted dorsal thumb-web C-fold line + radial crease ticks in deep sepia ink (smooth graceful curve matching Act 1 concept!)
+  const [tw0x, tw0y] = mapAtlasXY(-0.036, -0.056, false, W, H);
+  const [tw1x, tw1y] = mapAtlasXY(RIGHT_THUMB_PTS[1][0] + 0.004, RIGHT_THUMB_PTS[1][2] + 0.008, false, W, H);
+  ctx.strokeStyle = 'rgba(54, 24, 14, 0.56)';
+  ctx.lineWidth = 2.4;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(tw0x, tw0y);
-  ctx.quadraticCurveTo((tw0x + tw1x) * 0.5 - 10, (tw0y + tw1y) * 0.5, tw1x, tw1y);
+  ctx.quadraticCurveTo((tw0x + tw1x) * 0.5 - 6, (tw0y + tw1y) * 0.5 + 4, tw1x, tw1y);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(64, 28, 16, 0.34)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(tw0x - 4, tw0y + 10);
+  ctx.quadraticCurveTo((tw0x + tw1x) * 0.5 - 10, (tw0y + tw1y) * 0.5 + 10, tw1x - 2, tw1y + 10);
   ctx.stroke();
 
-  // CRISP, UNMISTAKABLE HAND-INKED FINGERNAILS (Matches Refs B & C: square-oval ivory-rose nail plate + lunula + bold 2.8px sepia ink border!)
-  const drawNail = (x: number, z: number, w: number, h: number, angle = 0) => {
-    const [px, py] = mapAtlasXY(x, z, false, W, H);
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(angle);
-    // Warm terracotta cuticle shadow halo right behind nail base
-    ctx.fillStyle = 'rgba(138, 56, 38, 0.44)';
-    ctx.beginPath();
-    ctx.ellipse(0, 4, w * 1.22, h * 1.15, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Rounded-rectangle / square-oval anatomical nail bed
-    const ng = ctx.createLinearGradient(0, -h, 0, h);
-    ng.addColorStop(0.0, '#fff7f0');
-    ng.addColorStop(0.32, '#f9dfd0');
-    ng.addColorStop(0.82, '#e6b49c');
-    ng.addColorStop(1.0, '#cf9076');
-    ctx.fillStyle = ng;
-    ctx.beginPath();
-    ctx.roundRect(-w, -h, w * 2, h * 2, [w * 0.72, w * 0.72, w * 0.55, w * 0.55]);
-    ctx.fill();
-    // Bright crescent lunula at nail base + crisp specular highlight at tip
-    ctx.fillStyle = 'rgba(255, 250, 246, 0.78)';
-    ctx.beginPath();
-    ctx.ellipse(0, h * 0.48, w * 0.68, h * 0.32, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 252, 248, 0.84)';
-    ctx.beginPath();
-    ctx.ellipse(-w * 0.16, -h * 0.42, w * 0.38, h * 0.18, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-    // Crisp 2.8px dark-sepia comic pen-ink nail outline!
-    ctx.strokeStyle = 'rgba(48, 19, 11, 0.92)';
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.roundRect(-w, -h, w * 2, h * 2, [w * 0.72, w * 0.72, w * 0.55, w * 0.55]);
-    ctx.stroke();
-    ctx.restore();
-  };
-
+  // Warm terracotta cuticle bed shadow beneath the 3D sculpted fingernail plates (doubles crispness!)
   for (const sp of RIGHT_FINGER_SPECS) {
     const zTip = sp.mcp[2] - (sp.proxLen + sp.midLen + sp.distLen * 0.52);
-    drawNail(sp.mcp[0], zTip, 13.0, 19.5, 0);
+    const [nxp, nyp] = mapAtlasXY(sp.mcp[0], zTip, false, W, H);
+    ctx.fillStyle = 'rgba(132, 48, 32, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(nxp, nyp + 4, 15, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
   const tTip = RIGHT_THUMB_PTS[3];
   const tIp = RIGHT_THUMB_PTS[2];
-  drawNail(tTip[0] * 0.64 + tIp[0] * 0.36, tTip[2] * 0.64 + tIp[2] * 0.36, 15.2, 21.0, -0.45);
+  const [tnx, tny] = mapAtlasXY(tTip[0] * 0.64 + tIp[0] * 0.36, tTip[2] * 0.64 + tIp[2] * 0.36, false, W, H);
+  ctx.fillStyle = 'rgba(132, 48, 32, 0.44)';
+  ctx.beginPath();
+  ctx.ellipse(tnx, tny + 4, 17, 22, -0.45, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Soft Powdery Matte Baker's Flour Dusting (soft radial cloud blotches + fine chalk stipple — ZERO straight white scratch lines!)
+  // Painterly Dry-Brush Baker's Flour Dusting (broad soft flour sweeps along outer hand & thumb web, matching act1_concept_v2!)
   let seed = 4219;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  const flourClusters: [number, number, number, number][] = [
-    [-0.018, -0.056, 56, 0.14],
-    [0.008, -0.068, 46, 0.11],
-    [-0.04, -0.044, 42, 0.12],
-    [-0.004, -0.022, 52, 0.08],
+  const flourSweeps: [number, number, number, number, number, number][] = [
+    [-0.022, -0.052, 82, 42, -0.35, 0.50],
+    [-0.040, -0.044, 62, 32, -0.52, 0.42],
+    [0.012, -0.056, 68, 34, 0.22, 0.36],
+    [-0.006, -0.026, 74, 38, -0.18, 0.28],
   ];
-  for (const [fx, fy, fr, fa] of flourClusters) {
-    const [cx, cy] = mapAtlasXY(fx, fy, false, W, H);
-    const fg = ctx.createRadialGradient(cx, cy, 4, cx, cy, fr);
-    fg.addColorStop(0, `rgba(252, 246, 236, ${fa})`);
-    fg.addColorStop(0.6, `rgba(248, 240, 228, ${fa * 0.45})`);
-    fg.addColorStop(1, 'rgba(248, 240, 228, 0)');
+  for (const [fx, fz, rx, ry, rot, fa] of flourSweeps) {
+    const [cx, cy] = mapAtlasXY(fx, fz, false, W, H);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    const fg = ctx.createRadialGradient(0, 0, 4, 0, 0, rx);
+    fg.addColorStop(0, `rgba(255, 250, 242, ${fa})`);
+    fg.addColorStop(0.55, `rgba(250, 244, 234, ${fa * 0.52})`);
+    fg.addColorStop(1, 'rgba(250, 244, 234, 0)');
     ctx.fillStyle = fg;
+    ctx.scale(1, ry / rx);
     ctx.beginPath();
-    ctx.arc(cx, cy, fr, 0, Math.PI * 2);
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
-  for (let i = 0; i < 240; i++) {
-    const [cx, cy] = mapAtlasXY(-0.014 + (rand() - 0.5) * 0.078, -0.048 + (rand() - 0.5) * 0.085, false, W, H);
-    ctx.fillStyle = `rgba(252, 246, 238, ${0.08 + rand() * 0.16})`;
+  for (let i = 0; i < 190; i++) {
+    const [cx, cy] = mapAtlasXY(-0.016 + (rand() - 0.5) * 0.08, -0.048 + (rand() - 0.5) * 0.088, false, W, H);
+    ctx.fillStyle = `rgba(255, 250, 242, ${0.06 + rand() * 0.14})`;
     ctx.beginPath();
-    ctx.arc(cx, cy, 1.0 + rand() * 2.2, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 0.8 + rand() * 1.6, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1001,8 +1040,8 @@ function getSkinnedHandTex(): THREE.CanvasTexture {
   }
 
   // Clean anatomical comic-book palmar lines (Thenar life line, head line, heart line, double wrist flexion crease!)
-  ctx.strokeStyle = 'rgba(62, 24, 15, 0.62)';
-  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = 'rgba(52, 20, 12, 0.74)';
+  ctx.lineWidth = 2.8;
   ctx.lineCap = 'round';
   const [l0x, l0y] = mapAtlasXY(-0.025, -0.058, true, W, H);
   const [l1x, l1y] = mapAtlasXY(-0.004, -0.036, true, W, H);
@@ -1139,19 +1178,20 @@ function getDrapedSleeveTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  // Organic asymmetric linen bunching & diagonal comic pen-ink crease lines radiating from wrist cuff!
+  // Organic asymmetric linen bunching & crisp hand-inked comic fabric folds + cool blue-slate shadow wedges!
   const folds: [number, number, number, number, number, number][] = [
-    [22, 26, 195, 148, 84, 245],
-    [265, 58, 456, 196, 326, 294],
-    [94, 224, 292, 356, 162, 468],
-    [322, 286, 496, 408, 366, 498],
-    [155, 42, 295, 128, 210, 198],
+    [18, 20, 210, 152, 82, 255],
+    [255, 48, 465, 202, 322, 305],
+    [88, 218, 304, 364, 158, 476],
+    [315, 278, 502, 412, 362, 504],
+    [148, 36, 308, 134, 204, 212],
+    [40, 340, 210, 445, 92, 508],
   ];
   for (const [x0, y0, x1, y1, x2, y2] of folds) {
     const fg = ctx.createLinearGradient(x0, y0, x1, y1);
-    fg.addColorStop(0.0, 'rgba(114, 122, 138, 0.0)');
-    fg.addColorStop(0.42, 'rgba(104, 112, 130, 0.28)');
-    fg.addColorStop(1.0, 'rgba(114, 122, 138, 0.0)');
+    fg.addColorStop(0.0, 'rgba(98, 112, 134, 0.0)');
+    fg.addColorStop(0.45, 'rgba(92, 108, 132, 0.42)');
+    fg.addColorStop(1.0, 'rgba(98, 112, 134, 0.0)');
     ctx.fillStyle = fg;
     ctx.beginPath();
     ctx.moveTo(x0, y0);
@@ -1160,23 +1200,23 @@ function getDrapedSleeveTex(): THREE.CanvasTexture {
     ctx.closePath();
     ctx.fill();
 
-    // Tapered sepia-charcoal comic pen-ink crease lines + fine cross-hatch ticks along fold valleys (Refs A & C!)
-    ctx.strokeStyle = 'rgba(34, 24, 20, 0.52)';
-    ctx.lineWidth = 1.9;
+    // Bold tapered comic pen-ink cloth crease strokes + crisp fine cross-hatching (matches act1_concept_v2 & steam_wand!)
+    ctx.strokeStyle = 'rgba(26, 18, 16, 0.78)';
+    ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(x0 + 12, y0 + 8);
-    ctx.quadraticCurveTo((x0 + x1) * 0.5 + 8, (y0 + y1) * 0.5 - 4, x1 - 10, y1 - 6);
+    ctx.moveTo(x0 + 10, y0 + 6);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5 + 8, (y0 + y1) * 0.5 - 4, x1 - 8, y1 - 5);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(42, 30, 26, 0.28)';
-    ctx.lineWidth = 1.1;
-    for (let k = 0.2; k <= 0.8; k += 0.14) {
+    ctx.strokeStyle = 'rgba(36, 26, 24, 0.42)';
+    ctx.lineWidth = 1.3;
+    for (let k = 0.18; k <= 0.82; k += 0.11) {
       const px = x0 + (x1 - x0) * k;
       const py = y0 + (y1 - y0) * k;
       ctx.beginPath();
       ctx.moveTo(px, py + 2);
-      ctx.lineTo(px - 7, py + 16);
+      ctx.lineTo(px - 9, py + 19);
       ctx.stroke();
     }
   }
@@ -1207,13 +1247,13 @@ function makeNormalOffsetGeo(src: THREE.BufferGeometry, pad: number): THREE.Buff
 function ensureDrapedSleeveGeometries(): void {
   if (cachedDrapedCuffGeo && cachedDrapedSleeveGeo && cachedCuffInkGeo && cachedSleeveInkGeo) return;
 
-  // 1. Folded Turn-Back French Chef Cuff standing cleanly ~5mm off the wrist (z = 0 -> 0.070m)
+  // 1. Tailored Turn-Back French Chef Cuff hugging wrist cleanly (tightened ~13%, zero peg-in-bucket gap!)
   const cuffPts = [
-    new THREE.Vector2(0.036, 0.0),
-    new THREE.Vector2(0.0445, 0.005),
-    new THREE.Vector2(0.0475, 0.022),
-    new THREE.Vector2(0.048, 0.056),
-    new THREE.Vector2(0.043, 0.07),
+    new THREE.Vector2(0.032, 0.0),
+    new THREE.Vector2(0.0392, 0.005),
+    new THREE.Vector2(0.0418, 0.022),
+    new THREE.Vector2(0.0422, 0.056),
+    new THREE.Vector2(0.0385, 0.07),
   ];
   const cuffGeo = new THREE.LatheGeometry(cuffPts, 28);
   const cp = cuffGeo.attributes.position;
@@ -1238,7 +1278,7 @@ function ensureDrapedSleeveGeometries(): void {
     const t = k / segs;
     const y = t * 0.39;
     // Natural bunching wave near the cuff transitioning into loose draped linen toward elbow
-    const baseR = 0.043 + t * 0.025 + Math.sin(t * Math.PI * 3.2) * 0.0038 * (1 - t * 0.4);
+    const baseR = 0.0385 + t * 0.024 + Math.sin(t * Math.PI * 3.2) * 0.0036 * (1 - t * 0.4);
     sleevePts.push(new THREE.Vector2(baseR, y));
   }
   sleevePts.push(new THREE.Vector2(0.001, 0.4));
@@ -1263,6 +1303,47 @@ function ensureDrapedSleeveGeometries(): void {
   sleeveGeo.computeVertexNormals();
   cachedDrapedSleeveGeo = sleeveGeo;
   cachedSleeveInkGeo = makeNormalOffsetGeo(sleeveGeo, 0.0014);
+
+  // 3. Real 3D Arched Shield Fingernail Plate + Crisp Dark Cuticle Rim (shared singleton — zero GPU leak!)
+  const buildCurvedNailGeo = (scaleW: number, scaleL: number, yOff: number): THREE.BufferGeometry => {
+    const segU = 8;
+    const segV = 6;
+    const pos: number[] = [];
+    const idx: number[] = [];
+    for (let iv = 0; iv <= segV; iv++) {
+      const v = iv / segV; // 0 = cuticle base (+Z), 1 = free tip (-Z)
+      const zNorm = 0.5 - v; // +0.5 -> -0.5
+      // Rounded-square anatomical nail silhouette: slightly narrower at cuticle base, fuller near tip
+      const widthEnv = Math.sin(Math.pow(v, 0.72) * Math.PI * 0.86 + 0.22);
+      const halfW = 0.5 * scaleW * (0.68 + 0.34 * widthEnv);
+      for (let iu = 0; iu <= segU; iu++) {
+        const u = (iu / segU) * 2 - 1; // -1..+1
+        const x = u * halfW;
+        // Natural transverse arch across finger width + slight longitudinal dome
+        const y = yOff + 0.16 * (1 - u * u) - 0.06 * (zNorm * zNorm * 4);
+        const z = zNorm * scaleL;
+        pos.push(x, y, z);
+      }
+    }
+    const stride = segU + 1;
+    for (let iv = 0; iv < segV; iv++) {
+      for (let iu = 0; iu < segU; iu++) {
+        const a = iv * stride + iu;
+        const b = a + 1;
+        const c = a + stride;
+        const d = c + 1;
+        // Outward +Y dorsal winding: (b - a) x (c - a) = (+X) x (-Z) = +Y!
+        idx.push(a, b, c, b, d, c);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  cachedNailGeo = buildCurvedNailGeo(1.0, 1.0, 0.0);
+  cachedNailRimGeo = buildCurvedNailGeo(1.09, 1.07, -0.015);
 }
 
 /**
@@ -1351,6 +1432,20 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
   });
   buttonMat.envMapIntensity = 0.32;
 
+  // Natural warm peach-tan 3D fingernail plate (+10% over base skin, NEVER stark white acrylic!) + subtle dark-sepia cuticle rim
+  const nailMat = createStylizedMaterial({
+    color: 0xebbfa4,
+    roughness: 0.42,
+    metalness: 0.0,
+    rimColor: 0xffe8d8,
+    rimStrength: 0.14,
+    halftoneStrength: 0.05,
+    sssColor: 0xc9684e,
+    sssStrength: 0.08,
+  });
+  nailMat.envMapIntensity = 0.14;
+  const nailRimMat = new THREE.MeshBasicMaterial({ color: 0x5c3326 });
+
   const root = new THREE.Group();
 
   // --- 17-Bone Skeleton in Exact Identity Bind Pose ---
@@ -1385,6 +1480,18 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
     dip.position.set(0, 0, -sp.midLen);
     pip.add(dip);
 
+    // Real 3D curved shield fingernail plate + subtle sepia cuticle rim parented directly to distal bone!
+    const nailGroup = new THREE.Group();
+    nailGroup.position.set(0, sp.radii[3] * 0.76, -sp.distLen * 0.54);
+    nailGroup.rotation.x = 0.08;
+    nailGroup.scale.set(sp.radii[3] * 1.22, sp.radii[3] * 0.34, sp.distLen * 0.50);
+    const nailPlate = new THREE.Mesh(cachedNailGeo!, nailMat);
+    const nailRim = new THREE.Mesh(cachedNailRimGeo!, nailRimMat);
+    nailPlate.userData.skipNormalOutline = true;
+    nailRim.userData.skipNormalOutline = true;
+    nailGroup.add(nailRim, nailPlate);
+    dip.add(nailGroup);
+
     bones.push(mcp, pip, dip);
     fingersList.push({ mcp, pip, dip });
   }
@@ -1406,6 +1513,18 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
   const thumbIp = new THREE.Bone();
   thumbIp.position.set(0, 0, -THUMB_MID_LEN);
   thumbMcp.add(thumbIp);
+
+  // Real 3D curved thumbnail plate seated flush ABOVE circular distal thumb capsule (ZERO z-fighting specks!)
+  const thumbNailGroup = new THREE.Group();
+  thumbNailGroup.position.set(0, THUMB_RADII[3] * 0.98, -THUMB_DIST_LEN * 0.48);
+  thumbNailGroup.rotation.x = 0.12;
+  thumbNailGroup.scale.set(THUMB_RADII[3] * 1.32, THUMB_RADII[3] * 0.36, THUMB_DIST_LEN * 0.50);
+  const thumbNailPlate = new THREE.Mesh(cachedNailGeo!, nailMat);
+  const thumbNailRim = new THREE.Mesh(cachedNailRimGeo!, nailRimMat);
+  thumbNailPlate.userData.skipNormalOutline = true;
+  thumbNailRim.userData.skipNormalOutline = true;
+  thumbNailGroup.add(thumbNailRim, thumbNailPlate);
+  thumbIp.add(thumbNailGroup);
 
   bones.push(thumbCmc, thumbMcp, thumbIp);
 
@@ -1435,37 +1554,46 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
   cuffInk.raycast = () => {};
   forearmBone.add(cuffMesh, cuffInk);
 
-  // Dark recessed shadowed interior air-gap cavity inside rolled chef cuff around wrist (Refs A & C!)
+  // Dark recessed shadowed interior air-gap cavity inside tailored chef cuff around wrist (Refs A & C!)
   const cuffInner = new THREE.Mesh(
-    new THREE.RingGeometry(0.025, 0.046, 22),
+    new THREE.RingGeometry(0.023, 0.040, 22),
     new THREE.MeshBasicMaterial({ color: 0x1a1312, side: THREE.DoubleSide })
   );
   cuffInner.scale.set(1.14, 0.85, 1.0);
   cuffInner.position.set(0, -0.004, 0.039);
   forearmBone.add(cuffInner);
 
-  // Authentic French Chef Coat Cuff Detail (Refs A & C):
-  // ONE crisp crimson-piped rolled cuff edge + vertical outer placket split slit + visible 3D beveled pearl/silver button!
-  const frontPiping = new THREE.Mesh(new THREE.TorusGeometry(0.0445, 0.0031, 8, 24), cuffTrimMat);
-  frontPiping.scale.set(1.14, 0.85, 1.0);
-  frontPiping.position.set(0, -0.004, 0.041);
-  forearmBone.add(frontPiping);
+  // Authentic French Chef Coat Cuff Detail (Matches Concept Art Refs A, B, C & Siphon!):
+  // Crisp off-white folded wrist edge with dark comic ink lip + flush ~3mm crimson piping along the BACK fold seam & outer placket!
+  const frontInkLip = new THREE.Mesh(
+    new THREE.TorusGeometry(0.0392, 0.0014, 8, 24),
+    new THREE.MeshBasicMaterial({ color: 0x1a0e0a })
+  );
+  frontInkLip.scale.set(1.14, 0.85, 1.0);
+  frontInkLip.position.set(0, -0.004, 0.039);
+  forearmBone.add(frontInkLip);
 
-  // Outer-side cuff placket slit + crimson piping welt running back along the split (visible on camera-facing outer wrist!)
+  // Flush ~2.8mm crimson piping tucked cleanly into the rear turn-back cuff fold seam (ZERO bulky O-ring overhang!)
+  const backFoldPiping = new THREE.Mesh(new THREE.TorusGeometry(0.0414, 0.0014, 8, 24), cuffTrimMat);
+  backFoldPiping.scale.set(1.14, 0.85, 1.0);
+  backFoldPiping.position.set(0, -0.004, 0.098);
+  forearmBone.add(backFoldPiping);
+
+  // Outer-side cuff placket slit + slim crimson piping welt running back along the split
   const placketSlit = new THREE.Mesh(
-    new THREE.BoxGeometry(0.004, 0.005, 0.068),
+    new THREE.BoxGeometry(0.0032, 0.0042, 0.060),
     new THREE.MeshBasicMaterial({ color: 0x1e1615 })
   );
-  placketSlit.position.set(s * 0.049, 0.008, 0.074);
+  placketSlit.position.set(s * 0.0435, 0.008, 0.068);
   forearmBone.add(placketSlit);
 
-  const placketPiping = new THREE.Mesh(new THREE.BoxGeometry(0.0055, 0.0042, 0.07), cuffTrimMat);
-  placketPiping.position.set(s * 0.051, 0.012, 0.074);
+  const placketPiping = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.0032, 0.062), cuffTrimMat);
+  placketPiping.position.set(s * 0.0448, 0.010, 0.068);
   forearmBone.add(placketPiping);
 
   // Prominent 3D beveled pearl/silver chef cuff button with dark comic ink bezel right beside the placket (Refs A & C!)
   const btnGroup = new THREE.Group();
-  btnGroup.position.set(s * 0.046, 0.022, 0.066);
+  btnGroup.position.set(s * 0.041, 0.020, 0.064);
   btnGroup.rotation.set(0, 0, -s * 0.52);
   const btnBezel = new THREE.Mesh(
     new THREE.CylinderGeometry(0.0084, 0.0084, 0.0034, 14),
