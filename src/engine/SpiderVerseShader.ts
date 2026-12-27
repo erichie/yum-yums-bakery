@@ -409,38 +409,90 @@ export const ProceduralTextures = {
 
   bakeryChalkboard(): THREE.CanvasTexture {
     return makeCanvasTexture(
-      'bakeryChalkboard',
+      'bakeryChalkboard_v3',
       512,
       (ctx, s) => {
-        ctx.fillStyle = '#1d2b26';
+        // Rich textured dark green-charcoal slate with fine mineral grain, chalk-dust eraser smudges & grained walnut frame!
+        const bg = ctx.createLinearGradient(0, 0, s, s);
+        bg.addColorStop(0.0, '#16221e');
+        bg.addColorStop(0.5, '#1d2b26');
+        bg.addColorStop(1.0, '#141f1c');
+        ctx.fillStyle = bg;
         ctx.fillRect(0, 0, s, s);
-        ctx.strokeStyle = '#996030';
-        ctx.lineWidth = 22;
-        ctx.strokeRect(11, 11, s - 22, s - 22);
-        ctx.fillStyle = '#fff5d6';
-        ctx.font = 'bold 48px Georgia, serif';
+        // Subtle hand-wiped chalk-dust clouds across slate
+        for (let i = 0; i < 65; i++) {
+          const cx = (i * 83) % s;
+          const cy = (i * 61) % s;
+          const rad = 32 + (i % 4) * 18;
+          const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+          g.addColorStop(0, 'rgba(235, 234, 222, 0.055)');
+          g.addColorStop(1, 'rgba(235, 234, 222, 0.0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+        }
+        // Fine slate stone micro-speckles & faint horizontal wipe marks
+        for (let i = 0; i < 420; i++) {
+          const sx = (i * 97) % s;
+          const sy = (i * 53) % s;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(245, 240, 226, 0.04)' : 'rgba(8, 14, 12, 0.14)';
+          ctx.fillRect(sx, sy, 2 + (i % 4), 1);
+        }
+        // Wood-grained dark walnut frame border with inner bevel shadow
+        ctx.strokeStyle = '#5c361a';
+        ctx.lineWidth = 24;
+        ctx.strokeRect(12, 12, s - 24, s - 24);
+        ctx.strokeStyle = '#7e4e28';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(14, 14, s - 28, s - 28);
+        ctx.strokeStyle = '#2a160a';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(24, 24, s - 48, s - 48);
+        ctx.strokeStyle = 'rgba(220, 194, 148, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(32, 32, s - 64, s - 64);
+
+        ctx.fillStyle = '#fff3d2';
+        ctx.font = 'bold 46px Georgia, serif';
         ctx.textAlign = 'center';
         ctx.fillText("YUM YUM'S", s / 2, 92);
-        ctx.fillStyle = '#ff7db4';
-        ctx.font = 'bold 30px sans-serif';
-        ctx.fillText('★ ARTISAN BAKERY ★', s / 2, 138);
-        ctx.strokeStyle = '#fff5d6';
-        ctx.lineWidth = 3;
+        ctx.fillStyle = '#e890a8';
+        ctx.font = 'bold 26px Georgia, serif';
+        ctx.fillText('★ ARTISAN BAKERY ★', s / 2, 134);
+        ctx.strokeStyle = 'rgba(255, 240, 205, 0.72)';
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.moveTo(64, 162);
-        ctx.lineTo(s - 64, 162);
+        ctx.moveTo(64, 158);
+        ctx.lineTo(s - 64, 158);
         ctx.stroke();
-        ctx.fillStyle = '#f5e8c8';
-        ctx.font = '24px monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText('• Galaxy Choc Cookies .. $4', 56, 224);
-        ctx.fillText('• Velvet Star Cake ..... $28', 56, 276);
-        ctx.fillText('• Crème Brûlée ......... $9', 56, 328);
-        ctx.fillText('• Secret Sourdough ..... PRICELESS', 56, 380);
-        ctx.fillStyle = '#6cf7e8';
+
+        const items: [string, string][] = [
+          ['• Galaxy Choc Cookies', '$4'],
+          ['• Velvet Star Cake', '$28'],
+          ['• Crème Brûlée', '$9'],
+          ['• Secret Sourdough', 'PRICELESS'],
+        ];
+        ctx.font = '21px Georgia, serif';
+        items.forEach(([label, price], idx) => {
+          const y = 216 + idx * 52;
+          ctx.fillStyle = '#f4e7c6';
+          ctx.textAlign = 'left';
+          ctx.fillText(label, 52, y);
+          ctx.fillStyle = '#ffd584';
+          ctx.textAlign = 'right';
+          ctx.fillText(price, s - 52, y);
+          ctx.strokeStyle = 'rgba(244, 231, 198, 0.22)';
+          ctx.setLineDash([3, 6]);
+          ctx.beginPath();
+          ctx.moveTo(272, y - 4);
+          ctx.lineTo(idx === 3 ? 338 : 408, y - 4);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        });
+
+        ctx.fillStyle = '#e8c488';
         ctx.textAlign = 'center';
-        ctx.font = 'italic 22px Georgia, serif';
-        ctx.fillText('"Best in the Known Universe!"', s / 2, 448);
+        ctx.font = 'italic 21px Georgia, serif';
+        ctx.fillText('"Best in the Known Universe!"', s / 2, 444);
       },
       1,
       1

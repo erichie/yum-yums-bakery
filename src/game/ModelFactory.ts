@@ -1307,53 +1307,416 @@ export const ModelFactory = {
   // SCULPTED BAKERY & ALIEN SHIP HERO ENVIRONMENT PROPS
   // =========================================================================
   createPastryAssortment(): THREE.Group {
+    // Two-tier Parisian/Brooklyn artisan pâtisserie showcase assortment (zero neon primitives!):
+    // Lower deck (y = 0.0): Flaky segmented croissants, pain au chocolat, glazed brioche donuts with sprinkles,
+    // chocolate ganache éclairs, fresh berry custard tarts, scored sourdough boules, brass-rimmed porcelain trays & price cards!
+    // Upper glass shelf (y = 0.37, z = 0.14): Pastel macaron stacks, gourmet swirled cupcakes in kraft liners & mini cake under glass cloche!
     const g = new THREE.Group();
-    const goldCrust = createStylizedMaterial({ color: 0xd98a36, roughness: 0.45, rimColor: 0xffd27d });
-    const pinkGlaze = createStylizedMaterial({ color: 0xff5da2, roughness: 0.22, rimColor: 0xffffff });
-    const cyanGlaze = createStylizedMaterial({ color: 0x2cf4e6, roughness: 0.22, rimColor: 0xffffff });
-    const chocGlaze = createStylizedMaterial({ color: 0x452218, roughness: 0.28, rimColor: 0xffae2b });
-    const trayMat = createStylizedMaterial({ color: 0xdbe6f0, metalness: 0.85, roughness: 0.2 });
 
-    // Brass-Rimmed Pastry Trays
-    for (const tx of [-1.05, 0.0, 1.05]) {
-      const tray = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.03, 0.72), trayMat);
-      tray.position.set(tx, 0.015, 0);
-      g.add(tray);
+    const brassMat = createStylizedMaterial({ color: 0xc9963a, metalness: 0.82, roughness: 0.26, rimColor: 0xffe4a8, rimStrength: 0.22 });
+    const porcelainMat = createStylizedMaterial({ color: 0xf4eee2, roughness: 0.22, metalness: 0.05, rimColor: 0xffffff, rimStrength: 0.16 });
+    const parchmentMat = createStylizedMaterial({ color: 0xebdcc0, roughness: 0.82, rimColor: 0xfff4de, rimStrength: 0.08 });
+    const darkBoardMat = createStylizedMaterial({ color: 0x6b4122, roughness: 0.62, rimColor: 0xd8a872, rimStrength: 0.12 });
+
+    const goldCrust = createStylizedMaterial({ color: 0xc87d2e, roughness: 0.42, rimColor: 0xffd894, rimStrength: 0.22 });
+    const deepCrust = createStylizedMaterial({ color: 0xa45d20, roughness: 0.48, rimColor: 0xf5be72, rimStrength: 0.18 });
+    // Cached hand-painted artisan sourdough crust texture (caramelized amber blisters, snowy flour dusting & crispy score slashes — ZERO smooth brown eggs!)
+    let sourdoughTex = (ModelFactory as unknown as { _sourdoughTex?: THREE.CanvasTexture })._sourdoughTex;
+    if (!sourdoughTex) {
+      const sc = document.createElement('canvas');
+      sc.width = 256;
+      sc.height = 256;
+      const sctx = sc.getContext('2d')!;
+      const bg = sctx.createRadialGradient(128, 110, 18, 128, 128, 130);
+      bg.addColorStop(0.0, '#d89a4a');
+      bg.addColorStop(0.55, '#b66c28');
+      bg.addColorStop(1.0, '#784018');
+      sctx.fillStyle = bg;
+      sctx.fillRect(0, 0, 256, 256);
+      // Crispy golden blister speckles + flour dust patches
+      for (let i = 0; i < 220; i++) {
+        const bx = (i * 53) % 256;
+        const by = (i * 89) % 256;
+        sctx.fillStyle = i % 3 === 0 ? 'rgba(248, 238, 218, 0.36)' : 'rgba(84, 38, 14, 0.28)';
+        sctx.beginPath();
+        sctx.arc(bx, by, 2 + (i % 5) * 1.6, 0, Math.PI * 2);
+        sctx.fill();
+      }
+      // Signature artisan wheat-leaf scoring slashes across loaf crown!
+      sctx.strokeStyle = '#f5e4c2';
+      sctx.lineWidth = 10;
+      sctx.lineCap = 'round';
+      for (const [x1, y1, x2, y2] of [[68, 74, 188, 108], [62, 122, 192, 156], [76, 168, 178, 194]]) {
+        sctx.beginPath();
+        sctx.moveTo(x1, y1);
+        sctx.lineTo(x2, y2);
+        sctx.stroke();
+        sctx.strokeStyle = '#6c3412';
+        sctx.lineWidth = 4;
+        sctx.beginPath();
+        sctx.moveTo(x1, y1 - 6);
+        sctx.lineTo(x2, y2 - 6);
+        sctx.stroke();
+        sctx.strokeStyle = '#f5e4c2';
+        sctx.lineWidth = 10;
+      }
+      sourdoughTex = new THREE.CanvasTexture(sc);
+      sourdoughTex.colorSpace = THREE.SRGBColorSpace;
+      (ModelFactory as unknown as { _sourdoughTex?: THREE.CanvasTexture })._sourdoughTex = sourdoughTex;
+    }
+    let priceCardTex = (ModelFactory as unknown as { _priceCardTex?: THREE.CanvasTexture })._priceCardTex;
+    if (!priceCardTex) {
+      const pc = document.createElement('canvas');
+      pc.width = 128;
+      pc.height = 64;
+      const pctx = pc.getContext('2d')!;
+      pctx.fillStyle = '#182220';
+      pctx.fillRect(0, 0, 128, 64);
+      pctx.strokeStyle = '#cfa04c';
+      pctx.lineWidth = 4;
+      pctx.strokeRect(3, 3, 122, 58);
+      pctx.fillStyle = '#fff3d4';
+      pctx.font = 'bold 16px Georgia, serif';
+      pctx.textAlign = 'center';
+      pctx.fillText('FRESH DAILY', 64, 24);
+      pctx.fillStyle = '#ffd478';
+      pctx.font = 'bold 22px Georgia, serif';
+      pctx.fillText('$4.50', 64, 50);
+      priceCardTex = new THREE.CanvasTexture(pc);
+      priceCardTex.colorSpace = THREE.SRGBColorSpace;
+      (ModelFactory as unknown as { _priceCardTex?: THREE.CanvasTexture })._priceCardTex = priceCardTex;
+    }
+    const sourdoughMat = createStylizedMaterial({ map: sourdoughTex, roughness: 0.72, rimColor: 0xf6d8a6, rimStrength: 0.18 });
+    const flourScoreMat = createStylizedMaterial({ color: 0xf2e8d4, roughness: 0.94 });
+    const donutDough = createStylizedMaterial({ color: 0xc88a42, roughness: 0.62, rimColor: 0xfad294, rimStrength: 0.16 });
+
+    const strawberryGlaze = createStylizedMaterial({ color: 0xd96b88, roughness: 0.18, rimColor: 0xffdce6, rimStrength: 0.28 });
+    const chocGanache = createStylizedMaterial({ color: 0x3b1e14, roughness: 0.16, rimColor: 0xc48b60, rimStrength: 0.24 });
+    const vanillaGlaze = createStylizedMaterial({ color: 0xf5ead2, roughness: 0.2, rimColor: 0xffffff, rimStrength: 0.24 });
+    const caramelGlaze = createStylizedMaterial({ color: 0xb86d28, roughness: 0.2, rimColor: 0xffe0a8, rimStrength: 0.22 });
+    const pistachioMat = createStylizedMaterial({ color: 0x9ab07c, roughness: 0.42, rimColor: 0xe6f2d4, rimStrength: 0.16 });
+    const roseMacMat = createStylizedMaterial({ color: 0xdf8ea2, roughness: 0.38, rimColor: 0xffdfe8, rimStrength: 0.18 });
+    const berryRedMat = createStylizedMaterial({ color: 0xb21e2b, roughness: 0.18, rimColor: 0xff98a4, rimStrength: 0.26 });
+    const blueberryMat = createStylizedMaterial({ color: 0x262c4a, roughness: 0.24, rimColor: 0x8ea4d6, rimStrength: 0.24 });
+    const custardMat = createStylizedMaterial({ color: 0xf6df96, roughness: 0.28, rimColor: 0xfff8d8, rimStrength: 0.18 });
+    const kraftLinerMat = createStylizedMaterial({ color: 0x9b6e44, roughness: 0.85, rimColor: 0xdfb98e, rimStrength: 0.1 });
+    const chalkTagMat = createStylizedMaterial({ color: 0x1e2226, roughness: 0.88, rimColor: 0x7c8690, rimStrength: 0.12 });
+
+    const addBrassTray = (x: number, y: number, z: number, w: number, d: number, parchment = true, slimUpper = false) => {
+      const trayGrp = new THREE.Group();
+      trayGrp.position.set(x, y, z);
+      if (slimUpper) {
+        // Ultra-slim white porcelain doily platter flush on the continuous clear glass shelf (ZERO visual shelf-stepping!)
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(w, 0.008, d), porcelainMat);
+        plate.position.y = 0.004;
+        trayGrp.add(plate);
+        g.add(trayGrp);
+        return;
+      }
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.022, d), porcelainMat);
+      base.position.y = 0.011;
+      const rimF = new THREE.Mesh(new THREE.BoxGeometry(w + 0.024, 0.032, 0.016), brassMat);
+      rimF.position.set(0, 0.018, -d * 0.5);
+      const rimB = rimF.clone();
+      rimB.position.z = d * 0.5;
+      const rimL = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.032, d + 0.024), brassMat);
+      rimL.position.set(-w * 0.5, 0.018, 0);
+      const rimR = rimL.clone();
+      rimR.position.x = w * 0.5;
+      trayGrp.add(base, rimF, rimB, rimL, rimR);
+      if (parchment) {
+        const paper = new THREE.Mesh(new THREE.BoxGeometry(w - 0.05, 0.004, d - 0.05), parchmentMat);
+        paper.position.y = 0.024;
+        trayGrp.add(paper);
+      }
+      // Crisp readable mini chalkboard price card recessed cleanly inside front edge (NEVER clipped by front glass rail!)
+      const cardStand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.045), brassMat);
+      cardStand.position.set(w * 0.28, 0.028, -d * 0.28);
+      const card = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.072, 0.008), chalkTagMat);
+      card.position.set(w * 0.28, 0.064, -d * 0.27);
+      card.rotation.x = 0.34;
+      const cardFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.12, 0.068),
+        new THREE.MeshBasicMaterial({ map: priceCardTex })
+      );
+      cardFace.rotation.y = Math.PI;
+      cardFace.position.z = -0.005;
+      cardFace.userData.skipNormalOutline = true;
+      card.add(cardFace);
+      trayGrp.add(cardStand, card);
+      g.add(trayGrp);
+    };
+
+    // --- LOWER TIER (y = 0.0) ---
+    // 1. LEFT BAY (x = -1.24): Lush Flaky Segmented French Croissants (scaled up 1.22x for appetizing readability!) + Pain au Chocolat
+    addBrassTray(-1.24, 0, -0.04, 1.18, 0.78, true);
+    const buildCroissant = (x: number, y: number, z: number, rotY: number) => {
+      const cg = new THREE.Group();
+      cg.position.set(x, y, z);
+      cg.rotation.y = rotY;
+      cg.scale.setScalar(1.22);
+      // 5 overlapping curved flaky dough segments tapering from plump center to pointed horns!
+      const segs: [number, number, number, number, number][] = [
+        [-0.088, 0.032, 0.032, 0.026, -0.58],
+        [-0.046, 0.046, 0.012, 0.038, -0.28],
+        [0.0, 0.054, 0.0, 0.046, 0.0],
+        [0.046, 0.046, 0.012, 0.038, 0.28],
+        [0.088, 0.032, 0.032, 0.026, 0.58],
+      ];
+      for (let i = 0; i < segs.length; i++) {
+        const [sx, sy, sz, rad, rz] = segs[i];
+        const seg = new THREE.Mesh(
+          new THREE.SphereGeometry(rad, 10, 8),
+          i % 2 === 0 ? goldCrust : deepCrust
+        );
+        seg.scale.set(0.88, 0.78, 1.18);
+        seg.position.set(sx, sy, sz);
+        seg.rotation.y = rz;
+        addInkOutline(seg, 1.05);
+        cg.add(seg);
+      }
+      g.add(cg);
+    };
+    buildCroissant(-1.56, 0.026, -0.18, 0.25);
+    buildCroissant(-1.24, 0.026, -0.2, -0.18);
+    buildCroissant(-0.92, 0.026, -0.16, 0.32);
+    buildCroissant(-1.42, 0.026, 0.14, -0.22);
+    // Two glossy Pain au Chocolat beside croissants
+    for (const [px, pz] of [[-1.08, 0.14], [-0.84, 0.16]]) {
+      const pac = new THREE.Group();
+      pac.position.set(px, 0.052, pz);
+      pac.rotation.y = 0.15;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.056, 0.1), goldCrust);
+      const topRib = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.14, 10), deepCrust);
+      topRib.rotation.z = Math.PI / 2;
+      topRib.scale.set(1.0, 1.0, 0.52);
+      topRib.position.y = 0.018;
+      for (const cz of [-0.022, 0.022]) {
+        const chocEnd = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.146, 8), chocGanache);
+        chocEnd.rotation.z = Math.PI / 2;
+        chocEnd.position.set(0, -0.004, cz);
+        pac.add(chocEnd);
+      }
+      pac.add(body, topRib);
+      g.add(pac);
     }
 
-    // Flaky Croissants
-    for (let i = 0; i < 3; i++) {
-      const cr = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.065, 10, 16, Math.PI * 1.35), goldCrust);
-      cr.rotation.x = Math.PI / 2;
-      cr.position.set(-1.3 + i * 0.28, 0.08, (i % 2 === 0 ? -0.14 : 0.14));
-      addInkOutline(cr, 1.05);
-      g.add(cr);
-    }
-    // Glazed Sprinkled Donuts + Eclairs
-    const glazes = [pinkGlaze, cyanGlaze, chocGlaze];
-    for (let i = 0; i < 3; i++) {
-      const donut = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.052, 10, 16), glazes[i]);
-      donut.rotation.x = Math.PI / 2;
-      donut.position.set(0.75 + i * 0.28, 0.08, 0.12);
-      addInkOutline(donut, 1.05);
-      g.add(donut);
-    }
-    // Stacked Macaron Pyramid + Frosted Cupcakes!
+    // 2. CENTER BAY (x = 0.0): Artisan Brioche Donuts (separate dough + glossy glaze + sprinkles) & Chocolate Éclairs!
+    addBrassTray(0.0, 0, -0.04, 1.18, 0.78, true);
+    const donutGlazes = [strawberryGlaze, chocGanache, vanillaGlaze, caramelGlaze];
+    const sprinkleMats = [strawberryGlaze, custardMat, vanillaGlaze, pistachioMat];
     for (let i = 0; i < 4; i++) {
-      const mac = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.048, 14), glazes[i % 3]);
-      mac.position.set(-0.18, 0.05 + i * 0.052, 0.14);
-      addInkOutline(mac, 1.05);
-      g.add(mac);
+      const dg = new THREE.Group();
+      dg.position.set(-0.37 + i * 0.25, 0.062, -0.16 + (i % 2) * 0.05);
+      dg.scale.setScalar(1.18);
+      const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.036, 10, 18), donutDough);
+      baseRing.rotation.x = Math.PI / 2;
+      const glazeCap = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.033, 10, 18), donutGlazes[i]);
+      glazeCap.rotation.x = Math.PI / 2;
+      glazeCap.scale.set(1.02, 1.02, 0.58);
+      glazeCap.position.y = 0.018;
+      dg.add(baseRing, glazeCap);
+      // Tiny colorful nonpareil sprinkles on top of glaze
+      for (let s = 0; s < 7; s++) {
+        const a = (s / 7) * Math.PI * 2 + i * 0.5;
+        const sp = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.0045, 0.012, 3, 5),
+          sprinkleMats[(s + i) % sprinkleMats.length]
+        );
+        sp.position.set(Math.cos(a) * 0.072, 0.039, Math.sin(a) * 0.072);
+        sp.rotation.set(Math.PI / 2, 0, a + 0.6);
+        dg.add(sp);
+      }
+      g.add(dg);
     }
-    for (let i = 0; i < 2; i++) {
-      const cupBase = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.062, 0.1, 12), pinkGlaze);
-      cupBase.position.set(0.16 + i * 0.24, 0.08, -0.12);
-      const swirl = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.12, 12), i === 0 ? cyanGlaze : pinkGlaze);
-      swirl.position.y = 0.1;
-      cupBase.add(swirl);
-      addInkOutline(cupBase, 1.05);
-      g.add(cupBase);
+    // 3 Glossy Chocolate Ganache Éclairs in rear row of center tray
+    for (let i = 0; i < 3; i++) {
+      const eg = new THREE.Group();
+      eg.position.set(-0.28 + i * 0.28, 0.052, 0.16);
+      eg.rotation.y = 0.14 - i * 0.08;
+      const choux = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.13, 6, 10), goldCrust);
+      choux.rotation.z = Math.PI / 2;
+      choux.scale.set(1.0, 1.0, 0.82);
+      const icing = new THREE.Mesh(new THREE.CapsuleGeometry(0.031, 0.125, 6, 10), chocGanache);
+      icing.rotation.z = Math.PI / 2;
+      icing.scale.set(0.6, 1.0, 0.78);
+      icing.position.y = 0.018;
+      const drizzle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.006, 0.008), vanillaGlaze);
+      drizzle.position.y = 0.036;
+      eg.add(choux, icing, drizzle);
+      g.add(eg);
     }
+
+    // 3. RIGHT BAY (x = +1.24): Fresh Berry Custard Tarts + Rustic Scored Sourdough Boules!
+    addBrassTray(1.24, 0, -0.04, 1.18, 0.78, false);
+    for (let i = 0; i < 3; i++) {
+      const tg = new THREE.Group();
+      tg.position.set(0.86 + i * 0.26, 0.026, -0.15);
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.082, 0.042, 16), goldCrust);
+      shell.position.y = 0.021;
+      const cream = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.012, 14), custardMat);
+      cream.position.y = 0.042;
+      tg.add(shell, cream);
+      // Glazed fresh berries crowned in center
+      for (let b = 0; b < 5; b++) {
+        const a = (b / 5) * Math.PI * 2;
+        const berry = new THREE.Mesh(
+          new THREE.SphereGeometry(0.022, 8, 6),
+          (b + i) % 2 === 0 ? berryRedMat : blueberryMat
+        );
+        berry.position.set(Math.cos(a) * 0.038, 0.056, Math.sin(a) * 0.038);
+        tg.add(berry);
+      }
+      const centerBerry = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), berryRedMat);
+      centerBerry.position.y = 0.068;
+      tg.add(centerBerry);
+      g.add(tg);
+    }
+    // Two Rustic Scored Sourdough Boules on a dark walnut cutting board
+    const breadBoard = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.022, 0.34), darkBoardMat);
+    breadBoard.position.set(1.24, 0.032, 0.16);
+    g.add(breadBoard);
+    for (const [bx, sc] of [[1.06, 1.0], [1.4, 0.92]]) {
+      const boule = new THREE.Group();
+      boule.position.set(bx, 0.044, 0.16);
+      boule.scale.setScalar(sc);
+      const loaf = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 10), sourdoughMat);
+      loaf.scale.set(1.12, 0.64, 0.96);
+      loaf.position.y = 0.052;
+      const score1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.018), flourScoreMat);
+      score1.position.set(0, 0.132, -0.02);
+      score1.rotation.y = 0.35;
+      const score2 = score1.clone();
+      score2.position.z = 0.025;
+      boule.add(loaf, score1, score2);
+      g.add(boule);
+    }
+
+    // --- UPPER GLASS SHELF TIER (y = 0.31, z = 0.16) — Seated cleanly below eye level so EVERY pastry & cake stand foot sits unmistakably ON TOP of ONE continuous glass shelf! ---
+    const doilyMat = createStylizedMaterial({ color: 0xf4ede0, roughness: 0.78, rimStrength: 0.06 });
+    const addLaceDoily = (x: number, y: number, z: number, r: number) => {
+      const d = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.0025, 20), doilyMat);
+      d.position.set(x, y + 0.0015, z);
+      d.userData.skipNormalOutline = true;
+      g.add(d);
+    };
+
+    // 4. LEFT UPPER: Parisian Pastel Macarons on delicate circular lace doilies flush on the continuous glass shelf!
+    const macMats = [roseMacMat, pistachioMat, caramelGlaze, vanillaGlaze];
+    for (let col = 0; col < 4; col++) {
+      const mx = -1.5 + col * 0.2;
+      const mz = 0.15 + (col % 2) * 0.04;
+      addLaceDoily(mx, 0.31, mz, 0.072);
+      const stackH = col === 1 || col === 2 ? 3 : 2;
+      for (let row = 0; row < stackH; row++) {
+        const mg = new THREE.Group();
+        mg.position.set(mx, 0.319 + row * 0.044, mz);
+        const botShell = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.014, 14), macMats[col]);
+        const filling = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.012, 14), vanillaGlaze);
+        filling.position.y = 0.012;
+        const topShell = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), macMats[col]);
+        topShell.scale.set(1, 0.48, 1);
+        topShell.position.y = 0.018;
+        mg.add(botShell, filling, topShell);
+        g.add(mg);
+      }
+    }
+
+    // 5. CENTER UPPER: 4 Gourmet Frosted Cupcakes in Pleated Kraft Liners directly on lace doilies flush on the continuous glass shelf!
+    const swirlMats = [strawberryGlaze, vanillaGlaze, chocGanache, roseMacMat];
+    for (let i = 0; i < 4; i++) {
+      const cx = -0.3 + i * 0.2;
+      const cz = 0.16 + (i % 2 === 0 ? -0.04 : 0.04);
+      addLaceDoily(cx, 0.31, cz, 0.078);
+      const cg = new THREE.Group();
+      cg.position.set(cx, 0.313, cz);
+      const liner = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.042, 0.068, 12), kraftLinerMat);
+      liner.position.y = 0.034;
+      const cakeDome = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), i % 2 === 0 ? chocGanache : donutDough);
+      cakeDome.scale.set(1, 0.45, 1);
+      cakeDome.position.y = 0.068;
+      // 3-tier sculpted piped rosette swirl (NEVER a sharp primitive cone!)
+      const sw1 = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.018, 8, 14), swirlMats[i]);
+      sw1.rotation.x = Math.PI / 2;
+      sw1.position.y = 0.088;
+      const sw2 = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.015, 8, 12), swirlMats[i]);
+      sw2.rotation.x = Math.PI / 2;
+      sw2.position.y = 0.11;
+      const sw3 = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), swirlMats[i]);
+      sw3.position.y = 0.128;
+      const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), berryRedMat);
+      cherry.position.set(0.008, 0.144, 0);
+      cg.add(liner, cakeDome, sw1, sw2, sw3, cherry);
+      g.add(cg);
+    }
+
+    // 6. RIGHT UPPER: Signature Mini Velvet Cake on Low-Profile Shaded Stoneware Stand firmly seated ON TOP of glass shelf under Ultra-Clear Museum Crystal Cloche!
+    const cakeStand = new THREE.Group();
+    cakeStand.position.set(1.18, 0.312, 0.16);
+    const shadedStandMat = createStylizedMaterial({ color: 0xd2c7b8, roughness: 0.36, metalness: 0.04, rimColor: 0xefe6d6, rimStrength: 0.1 });
+    const pedFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.092, 0.026, 18), shadedStandMat);
+    pedFoot.position.y = 0.013;
+    const pedPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.185, 0.02, 20), shadedStandMat);
+    pedPlate.position.y = 0.036;
+    const miniCake = new THREE.Mesh(new THREE.CylinderGeometry(0.138, 0.14, 0.108, 20), roseMacMat);
+    miniCake.position.y = 0.098;
+    const dripTop = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.02, 20), chocGanache);
+    dripTop.position.y = 0.148;
+    for (let b = 0; b < 6; b++) {
+      const a = (b / 6) * Math.PI * 2;
+      const ros = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), vanillaGlaze);
+      ros.position.set(Math.cos(a) * 0.092, 0.166, Math.sin(a) * 0.092);
+      cakeStand.add(ros);
+    }
+    // Ultra-clear museum crystal glass bell-jar cloche (crystal transparent center, delicate Fresnel edge + single curved glint — generous headroom below top glass!)
+    const clochePts = [
+      new THREE.Vector2(0.194, 0.0),
+      new THREE.Vector2(0.192, 0.105),
+      new THREE.Vector2(0.182, 0.155),
+      new THREE.Vector2(0.148, 0.198),
+      new THREE.Vector2(0.094, 0.228),
+      new THREE.Vector2(0.032, 0.242),
+      new THREE.Vector2(0.001, 0.245),
+    ];
+    const clocheFresnelMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      uniforms: {},
+      vertexShader: /* glsl */ `
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+        void main() {
+          float ndv = clamp(abs(dot(normalize(vNormalW), normalize(vViewDir))), 0.0, 1.0);
+          float fresnel = pow(1.0 - ndv, 3.2);
+          float spec = pow(clamp(dot(normalize(vNormalW), normalize(vec3(0.45, 0.72, -0.52))), 0.0, 1.0), 28.0);
+          vec3 col = mix(vec3(0.88, 0.97, 0.96), vec3(1.0, 0.99, 0.96), spec);
+          float alpha = clamp(0.012 + fresnel * 0.22 + spec * 0.30, 0.0, 0.38);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+    const clocheDome = new THREE.Mesh(new THREE.LatheGeometry(clochePts, 36), clocheFresnelMat);
+    clocheDome.position.y = 0.046;
+    clocheDome.renderOrder = 9;
+    clocheDome.userData.skipNormalOutline = true;
+    const clocheKnobMat = createStylizedMaterial({ color: 0x343840, metalness: 0.65, roughness: 0.46, rimStrength: 0.08 });
+    const clocheKnob = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.0052, 8, 16), clocheKnobMat);
+    clocheKnob.position.y = 0.304;
+    clocheKnob.userData.skipNormalOutline = true;
+    cakeStand.add(pedFoot, pedPlate, miniCake, dripTop, clocheDome, clocheKnob);
+    g.add(cakeStand);
+
     return g;
   },
 
@@ -1420,7 +1783,7 @@ export const ModelFactory = {
       rimStrength: 0.24,
     });
     copper.envMapIntensity = 1.05;
-    const tinInner = createStylizedMaterial({ color: 0x5c534c, metalness: 0.65, roughness: 0.42, rimColor: 0xd6c7b4, rimStrength: 0.2 });
+    const tinInner = createStylizedMaterial({ color: 0x342f2c, metalness: 0.74, roughness: 0.34, rimColor: 0xc2b4a2, rimStrength: 0.24 });
     const brass = createStylizedMaterial({ color: 0xd4a448, metalness: 0.85, roughness: 0.22 });
 
     const rackW = 3.2;
@@ -1442,11 +1805,16 @@ export const ModelFactory = {
       slat.position.set(x, 0, 0);
       g.add(slat);
     }
-    // 4 Corner Hanging Chains rising cleanly to the ceiling rafters
+    // 4 Corner Heavy Forged Wrought-Iron Hanging Chains + Ceiling Anchor Brackets rising cleanly into rafters
     for (const [cx, cz] of [[-1.48, -0.38], [1.48, -0.38], [-1.48, 0.38], [1.48, 0.38]]) {
+      const eyelet = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.014, 6, 12), iron);
+      eyelet.position.set(cx, 0.03, cz);
+      const ceilPlate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.14), iron);
+      ceilPlate.position.set(cx, 1.08, cz);
+      g.add(eyelet, ceilPlate);
       for (let lk = 0; lk < 8; lk++) {
-        const link = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.008, 6, 10), iron);
-        link.position.set(cx, 0.06 + lk * 0.135, cz);
+        const link = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.013, 6, 12), iron);
+        link.position.set(cx, 0.08 + lk * 0.132, cz);
         link.rotation.y = lk % 2 === 0 ? 0 : Math.PI / 2;
         g.add(link);
       }
@@ -1454,7 +1822,7 @@ export const ModelFactory = {
 
     // 7 Varied Eclectic 3D LatheGeometry Hammered French Copper Saucepans & Open Skillets hung at natural staggered heights!
     const panSpecs: [number, number, number, number, number, number][] = [
-      [-1.34, 0.36, 0.22, 0.085, 0.72, 0.38], // Far-left shallow skillet showing hint of seasoned pewter interior
+      [-1.34, 0.36, 0.23, 0.085, 0.38, 0.38], // Far-left open frying skillet angled toward camera showing seasoned pewter interior (concept art!)
       [-0.78, 0.36, 0.24, 0.22, 1.12, 0.32], // Deep hammered copper saucepan
       [-0.14, 0.36, 0.25, 0.24, 1.04, 0.26], // Hero tall copper stockpot
       [0.44, 0.36, 0.2, 0.11, 0.82, 0.42], // Mid-right shallow skillet

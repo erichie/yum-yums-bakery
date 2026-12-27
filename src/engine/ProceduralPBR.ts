@@ -72,14 +72,12 @@ export function tileableVoronoi(u: number, v: number, cells = 6, seed = 7): numb
 /**
  * Bakes a true Tangent-Space Normal Map (RGB) + Roughness Map from a grayscale heightfield + roughness array.
  */
-function bakeNormalAndRoughness(
+function bakeNormalAndRoughnessCanvases(
   size: number,
   heightField: Float32Array,
   roughField: Float32Array,
-  strength: number,
-  repeatX: number,
-  repeatY: number
-): { normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  strength: number
+): { nCanvas: HTMLCanvasElement; rCanvas: HTMLCanvasElement } {
   const nCanvas = document.createElement('canvas');
   nCanvas.width = size;
   nCanvas.height = size;
@@ -92,42 +90,41 @@ function bakeNormalAndRoughness(
   const rCtx = rCanvas.getContext('2d')!;
   const rImg = rCtx.createImageData(size, size);
 
-  const sampleH = (x: number, y: number) => {
-    const wx = ((x % size) + size) % size;
-    const wy = ((y % size) + size) % size;
-    return heightField[wy * size + wx];
-  };
+  const mask = size - 1;
+  const isPow2 = (size & mask) === 0;
+  const wrap = (v: number) => (isPow2 ? v & mask : ((v % size) + size) % size);
 
   for (let y = 0; y < size; y++) {
+    const ym = wrap(y - 1) * size;
+    const y0 = y * size;
+    const yp = wrap(y + 1) * size;
     for (let x = 0; x < size; x++) {
-      // Sobel gradient for crisp tangent-space normal
-      const tl = sampleH(x - 1, y - 1);
-      const t = sampleH(x, y - 1);
-      const tr = sampleH(x + 1, y - 1);
-      const l = sampleH(x - 1, y);
-      const r = sampleH(x + 1, y);
-      const bl = sampleH(x - 1, y + 1);
-      const b = sampleH(x, y + 1);
-      const br = sampleH(x + 1, y + 1);
+      const xm = wrap(x - 1);
+      const xp = wrap(x + 1);
+      const tl = heightField[ym + xm];
+      const t = heightField[ym + x];
+      const tr = heightField[ym + xp];
+      const l = heightField[y0 + xm];
+      const r = heightField[y0 + xp];
+      const bl = heightField[yp + xm];
+      const b = heightField[yp + x];
+      const br = heightField[yp + xp];
 
       const dX = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
       const dY = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
 
-      let nx = -dX;
-      let ny = -dY;
-      let nz = 1.0;
-      const invLen = 1 / Math.hypot(nx, ny, nz);
-      nx *= invLen;
-      ny *= invLen;
-      nz *= invLen;
+      const invLen = 1 / Math.sqrt(dX * dX + dY * dY + 1.0);
+      const nx = -dX * invLen;
+      const ny = -dY * invLen;
+      const nz = invLen;
 
-      const idx = (y * size + x) * 4;
+      const idx = (y0 + x) * 4;
       nImg.data[idx] = Math.round((nx * 0.5 + 0.5) * 255);
       nImg.data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
       nImg.data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
       nImg.data[idx + 3] = 255;
 
-      const rv = Math.max(0, Math.min(255, Math.round(roughField[y * size + x] * 255)));
+      const rv = Math.max(0, Math.min(255, Math.round(roughField[y0 + x] * 255)));
       rImg.data[idx] = rv;
       rImg.data[idx + 1] = rv;
       rImg.data[idx + 2] = rv;
@@ -137,28 +134,18 @@ function bakeNormalAndRoughness(
 
   nCtx.putImageData(nImg, 0, 0);
   rCtx.putImageData(rImg, 0, 0);
-
-  const normalMap = new THREE.CanvasTexture(nCanvas);
-  normalMap.wrapS = THREE.RepeatWrapping;
-  normalMap.wrapT = THREE.RepeatWrapping;
-  normalMap.repeat.set(repeatX, repeatY);
-  normalMap.colorSpace = THREE.NoColorSpace;
-  normalMap.anisotropy = 8;
-
-  const roughnessMap = new THREE.CanvasTexture(rCanvas);
-  roughnessMap.wrapS = THREE.RepeatWrapping;
-  roughnessMap.wrapT = THREE.RepeatWrapping;
-  roughnessMap.repeat.set(repeatX, repeatY);
-  roughnessMap.colorSpace = THREE.NoColorSpace;
-  roughnessMap.anisotropy = 8;
-
-  return { normalMap, roughnessMap };
+  return { nCanvas, rCanvas };
 }
 
+const pbrBaseCache = new Map<
+  string,
+  { cCanvas: HTMLCanvasElement; nCanvas: HTMLCanvasElement; rCanvas: HTMLCanvasElement }
+>();
 const pbrCache = new Map<string, ProceduralPBRSet>();
 
 /**
- * Generates cached paired Albedo (with baked crevice AO + procedural noise) + Tangent-Space Normal Map + Roughness Map
+ * Generates cached paired Albedo (with baked crevice AO + procedural noise) + Tangent-Space Normal Map + Roughness Map.
+ * Shares baked canvases across repeatX/repeatY variants so brickWall(4,2) & brickWall(2.4,1.8) bake ONCE instead of twice!
  */
 function buildPBRSet(
   key: string,
@@ -177,48 +164,61 @@ function buildPBRSet(
   const cached = pbrCache.get(fullKey);
   if (cached) return cached;
 
-  const cCanvas = document.createElement('canvas');
-  cCanvas.width = size;
-  cCanvas.height = size;
-  const cCtx = cCanvas.getContext('2d')!;
-  const cImg = cCtx.createImageData(size, size);
+  let base = pbrBaseCache.get(key);
+  if (!base) {
+    const cCanvas = document.createElement('canvas');
+    cCanvas.width = size;
+    cCanvas.height = size;
+    const cCtx = cCanvas.getContext('2d')!;
+    const cImg = cCtx.createImageData(size, size);
 
-  const heightField = new Float32Array(size * size);
-  const roughField = new Float32Array(size * size);
+    const heightField = new Float32Array(size * size);
+    const roughField = new Float32Array(size * size);
 
-  for (let y = 0; y < size; y++) {
-    const v = y / size;
-    for (let x = 0; x < size; x++) {
-      const u = x / size;
-      const p = pixelFn(u, v, x, y);
-      const ao = p.ao ?? 1.0;
-      const idx = (y * size + x) * 4;
-      cImg.data[idx] = Math.max(0, Math.min(255, Math.round(p.r * ao)));
-      cImg.data[idx + 1] = Math.max(0, Math.min(255, Math.round(p.g * ao)));
-      cImg.data[idx + 2] = Math.max(0, Math.min(255, Math.round(p.b * ao)));
-      cImg.data[idx + 3] = 255;
+    for (let y = 0; y < size; y++) {
+      const v = y / size;
+      const yOff = y * size;
+      for (let x = 0; x < size; x++) {
+        const u = x / size;
+        const p = pixelFn(u, v, x, y);
+        const ao = p.ao ?? 1.0;
+        const idx = (yOff + x) * 4;
+        cImg.data[idx] = Math.max(0, Math.min(255, Math.round(p.r * ao)));
+        cImg.data[idx + 1] = Math.max(0, Math.min(255, Math.round(p.g * ao)));
+        cImg.data[idx + 2] = Math.max(0, Math.min(255, Math.round(p.b * ao)));
+        cImg.data[idx + 3] = 255;
 
-      heightField[y * size + x] = p.h;
-      roughField[y * size + x] = p.rough;
+        heightField[yOff + x] = p.h;
+        roughField[yOff + x] = p.rough;
+      }
     }
-  }
-  cCtx.putImageData(cImg, 0, 0);
+    cCtx.putImageData(cImg, 0, 0);
 
-  const map = new THREE.CanvasTexture(cCanvas);
+    const { nCanvas, rCanvas } = bakeNormalAndRoughnessCanvases(size, heightField, roughField, normalStrength);
+    base = { cCanvas, nCanvas, rCanvas };
+    pbrBaseCache.set(key, base);
+  }
+
+  const map = new THREE.CanvasTexture(base.cCanvas);
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(repeatX, repeatY);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
 
-  const { normalMap, roughnessMap } = bakeNormalAndRoughness(
-    size,
-    heightField,
-    roughField,
-    normalStrength,
-    repeatX,
-    repeatY
-  );
+  const normalMap = new THREE.CanvasTexture(base.nCanvas);
+  normalMap.wrapS = THREE.RepeatWrapping;
+  normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(repeatX, repeatY);
+  normalMap.colorSpace = THREE.NoColorSpace;
+  normalMap.anisotropy = 8;
+
+  const roughnessMap = new THREE.CanvasTexture(base.rCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(repeatX, repeatY);
+  roughnessMap.colorSpace = THREE.NoColorSpace;
+  roughnessMap.anisotropy = 8;
 
   const set: ProceduralPBRSet = { map, normalMap, roughnessMap };
   pbrCache.set(fullKey, set);
@@ -239,9 +239,9 @@ export const ProceduralPBR = {
       const grout = edgeDist < groutW;
       const bevel = Math.min(1, Math.max(0, (edgeDist - groutW) / 0.06));
 
-      const fbm = tileableFbm(u, v, 8, 4, 11);
-      const fine = tileableFbm(u, v, 24, 3, 23);
-      const flour = tileableFbm(u, v, 4, 3, 29);
+      const fbm = tileableFbm(u, v, 8, 3, 11);
+      const fine = tileableFbm(u, v, 24, 2, 23);
+      const flour = tileableFbm(u, v, 4, 2, 29);
       const flourMask = Math.max(0, (flour - 0.6) * 2.1);
 
       if (grout) {
@@ -249,20 +249,20 @@ export const ProceduralPBR = {
         return { r: 36, g: 26, b: 22, h: 0.06 + fine * 0.08, rough: 0.96, ao: 0.52 };
       }
 
-      // Weathered, dusty antique burgundy-terracotta & muted parchment-stone quarry tiles (earthy, ZERO neon red/orange!)
-      const tileVar = 0.9 + hash2(ti, tj, 19) * 0.16;
-      const baseR = check ? 114 : 186;
-      const baseG = check ? 56 : 168;
-      const baseB = check ? 48 : 142;
-      const brush = 0.84 + fbm * 0.24 + (fine - 0.5) * 0.1;
-      const cornerWear = edgeDist < 0.09 ? 0.88 : 1.0;
+      // Warm vintage antique terracotta-red & rich warm cream-parchment quarry tiles (earthy, authentic, zero muddy dark grey!)
+      const tileVar = 0.92 + hash2(ti, tj, 19) * 0.14;
+      const baseR = check ? 132 : 208;
+      const baseG = check ? 64 : 188;
+      const baseB = check ? 52 : 158;
+      const brush = 0.87 + fbm * 0.2 + (fine - 0.5) * 0.08;
+      const cornerWear = edgeDist < 0.08 ? 0.91 : 1.0;
 
-      const r = baseR * brush * tileVar * cornerWear * (1 - flourMask * 0.28) + 232 * flourMask * 0.28;
-      const g = baseG * brush * tileVar * cornerWear * (1 - flourMask * 0.28) + 220 * flourMask * 0.28;
-      const b = baseB * brush * tileVar * cornerWear * (1 - flourMask * 0.28) + 200 * flourMask * 0.28;
+      const r = baseR * brush * tileVar * cornerWear * (1 - flourMask * 0.24) + 236 * flourMask * 0.24;
+      const g = baseG * brush * tileVar * cornerWear * (1 - flourMask * 0.24) + 224 * flourMask * 0.24;
+      const b = baseB * brush * tileVar * cornerWear * (1 - flourMask * 0.24) + 204 * flourMask * 0.24;
 
-      // Glossy worn quarry stone centers (rough 0.14..0.28) catch warm fire & cool blue window sheen!
-      const rough = Math.min(0.92, 0.14 + (1 - bevel) * 0.34 + flourMask * 0.58 + fbm * 0.16);
+      // Realistic glossy worn quarry stone centers (rough 0.16..0.34) catch warm fire & cool blue window sheen!
+      const rough = Math.min(0.9, 0.16 + (1 - bevel) * 0.32 + flourMask * 0.52 + fbm * 0.16);
       const h = 0.72 + bevel * 0.22 + (fine - 0.5) * 0.05;
       const ao = 0.8 + bevel * 0.2;
       return { r, g, b, h, rough, ao };
@@ -270,8 +270,8 @@ export const ProceduralPBR = {
   },
 
   brickWall(rx = 4, ry = 2): ProceduralPBRSet {
-    // Concept-matched moody smoked mahogany/burnt-umber artisan brick (14x7 courses, matte rough clay, deep warm charcoal mortar!)
-    return buildPBRSet('pbr_brickWall_v3', 512, rx, ry, 2.4, (u, v) => {
+    // Concept-matched weathered Brooklyn artisan brickwork (varied terracotta, burnt sienna, ochre, smoky umber & dusty charcoal — FLAT hand-laid mortar, ZERO pillowy chocolate-bar bevels!)
+    return buildPBRSet('pbr_brickWall_v4', 512, rx, ry, 1.35, (u, v) => {
       const rows = 14;
       const cols = 7;
       const row = Math.floor(v * rows);
@@ -280,90 +280,120 @@ export const ProceduralPBR = {
       const bu = (u * cols + offset) % 1;
       const bv = (v * rows) % 1;
 
-      const n = tileableFbm(u, v, 16, 4, 41);
-      const grain = tileableFbm(u, v, 36, 3, 59);
-      const cell = tileableVoronoi(u, v, 18, 53);
+      const n = tileableFbm(u, v, 14, 3, 41);
+      const macroWear = tileableFbm(u, v, 3, 2, 109);
+      const grain = tileableFbm(u, v, 36, 2, 59);
 
-      // Slightly irregular hand-laid mortar width using noise wobble
-      const wobble = (n - 0.5) * 0.024;
-      const mortar = bu < 0.045 + wobble || bu > 0.955 + wobble || bv < 0.09 + wobble || bv > 0.91 + wobble;
+      const wobble = (n - 0.5) * 0.022;
+      const mortar = bu < 0.042 + wobble || bu > 0.958 + wobble || bv < 0.088 + wobble || bv > 0.912 + wobble;
 
       if (mortar) {
-        return { r: 52, g: 45, b: 42, h: 0.1 + grain * 0.14, rough: 0.97, ao: 0.62 };
+        const mVar = 0.85 + grain * 0.3;
+        return { r: 68 * mVar, g: 59 * mVar, b: 53 * mVar, h: 0.28 + grain * 0.12, rough: 0.96, ao: 0.72 };
       }
       const h1 = hash2(col % cols, row, 7);
       const h2 = hash2(col % cols, row, 29);
-      // Weathered smoky clay-umber, dusty brown-rose, and aged charcoal-taupe brickwork (earthy, ZERO neon orange-red!)
-      const baseR = 82 + h1 * 34;
-      const baseG = 56 + h1 * 20 + h2 * 10;
-      const baseB = 47 + h2 * 16;
-      const edge = Math.min((bu - 0.045) / 0.1, (0.955 - bu) / 0.1, (bv - 0.09) / 0.14, (0.91 - bv) / 0.14, 1);
-      const paint = 0.82 + n * 0.24 + (grain - 0.5) * 0.1;
-      const h = 0.52 + edge * 0.3 + n * 0.1 + cell * 0.08;
+      const h3 = hash2(col % cols, row, 71);
+      // Varied antique clay palette: terracotta, burnt sienna, warm ochre, smoky plum-brick, dark kiln-fired clinker!
+      let baseR = 96;
+      let baseG = 58;
+      let baseB = 45;
+      if (h3 < 0.22) {
+        // Warm aged terracotta
+        baseR = 118 + h1 * 24;
+        baseG = 66 + h2 * 16;
+        baseB = 49 + h2 * 12;
+      } else if (h3 < 0.48) {
+        // Dusty burnt sienna / ochre clay
+        baseR = 104 + h1 * 22;
+        baseG = 68 + h1 * 18;
+        baseB = 50 + h2 * 14;
+      } else if (h3 < 0.76) {
+        // Weathered smoky rose-umber
+        baseR = 88 + h1 * 18;
+        baseG = 56 + h2 * 14;
+        baseB = 48 + h2 * 14;
+      } else {
+        // Dark kiln-charred clinker brick accent
+        baseR = 66 + h1 * 16;
+        baseG = 46 + h2 * 12;
+        baseB = 42 + h2 * 12;
+      }
+      // Subtle plaster/soot age mottling across whole wall
+      const wear = 0.82 + macroWear * 0.28;
+      const edge = Math.min((bu - 0.042) / 0.045, (0.958 - bu) / 0.045, (bv - 0.088) / 0.065, (0.912 - bv) / 0.065, 1);
+      const paint = (0.86 + n * 0.2 + (grain - 0.5) * 0.12) * wear;
+      const h = 0.62 + edge * 0.14 + n * 0.1 + grain * 0.08; // Flat realistic clay faces, crisp subtle mortar step!
       return {
         r: baseR * paint,
         g: baseG * paint,
         b: baseB * paint,
         h,
-        rough: Math.min(0.97, 0.84 + grain * 0.13), // Matte weathered clay bricks
-        ao: 0.7 + edge * 0.3,
+        rough: Math.min(0.97, 0.85 + grain * 0.12),
+        ao: 0.82 + edge * 0.18,
       };
     });
   },
 
   woodCounter(rx = 3, ry = 1): ProceduralPBRSet {
-    // Concept-matched rich butcher-block oak staves with hand-painted wood fibers, bevel joints & satin oil finish!
-    return buildPBRSet('pbr_woodCounter_v2', 512, rx, ry, 2.2, (u, v) => {
+    // Concept-matched satin-oiled European oak butcher-block staves (warm honey-caramel grain, crisp tight joints, ZERO repeating dot seam artifacts!)
+    return buildPBRSet('pbr_woodCounter_v3', 512, rx, ry, 1.55, (u, v) => {
       const planks = 8;
       const pv = (v * planks) % 1;
       const plankIdx = Math.floor(v * planks);
-      const endJoint = Math.abs(((u * 2 + (plankIdx % 3) * 0.33) % 1) - 0.5) < 0.008;
-      const seam = pv < 0.036 || pv > 0.964 || endJoint;
+      const seam = pv < 0.022 || pv > 0.978;
 
-      const grain = tileableFbm(u * 0.35 + plankIdx * 0.41, v * 5.0, 10, 4, 67);
-      const fine = tileableFbm(u * 0.8, v * 14.0, 14, 3, 73);
-      const ring = Math.sin((v * 34 + grain * 6.4) * Math.PI) * 0.5 + 0.5;
-      const tone = 0.84 + hash2(plankIdx, 1, 9) * 0.26;
+      const grain = tileableFbm(u * 0.35 + plankIdx * 0.41, v * 5.0, 10, 3, 67);
+      const fine = tileableFbm(u * 0.8, v * 14.0, 14, 2, 73);
+      const ring = Math.sin((v * 32 + grain * 5.8) * Math.PI) * 0.5 + 0.5;
+      const tone = 0.88 + hash2(plankIdx, 1, 9) * 0.22;
 
       if (seam) {
-        return { r: 34, g: 18, b: 9, h: 0.12, rough: 0.94, ao: 0.5 };
+        return { r: 52, g: 30, b: 16, h: 0.34, rough: 0.9, ao: 0.68 };
       }
-      const edgeAO = Math.min(1, Math.min(pv, 1 - pv) / 0.09);
-      // Rich warm caramel-honey stained European butcher-block oak (makes snowy white flour clouds pop dramatically!)
+      const edgeAO = Math.min(1, Math.min(pv, 1 - pv) / 0.06);
       return {
-        r: (146 + ring * 26 + (fine - 0.5) * 16) * tone,
-        g: (96 + ring * 18 + (fine - 0.5) * 11) * tone,
-        b: (54 + ring * 11 + (fine - 0.5) * 7) * tone,
-        h: 0.62 + ring * 0.22 + grain * 0.12 + edgeAO * 0.06,
-        rough: 0.34 + (1 - ring) * 0.24 + fine * 0.14,
-        ao: 0.78 + edgeAO * 0.22,
+        r: (152 + ring * 24 + (fine - 0.5) * 14) * tone,
+        g: (100 + ring * 17 + (fine - 0.5) * 10) * tone,
+        b: (56 + ring * 10 + (fine - 0.5) * 6) * tone,
+        h: 0.66 + ring * 0.16 + grain * 0.1 + edgeAO * 0.05,
+        rough: 0.48 + (1 - ring) * 0.2 + fine * 0.12, // Rich satin-oiled matte-sheen oak (never glossy plastic!)
+        ao: 0.86 + edgeAO * 0.14,
       };
     });
   },
 
   bakeryCeiling(rx = 3, ry = 3): ProceduralPBRSet {
-    // Aged smoky warm-taupe artisan plaster ceiling with painterly trowel mottling (NEVER a flat solid CG ceiling!)
-    return buildPBRSet('pbr_bakeryCeiling_v1', 256, rx, ry, 1.4, (u, v) => {
-      const fbm = tileableFbm(u, v, 6, 4, 131);
-      const fine = tileableFbm(u, v, 18, 3, 149);
-      const mottle = 0.78 + fbm * 0.32 + (fine - 0.5) * 0.08;
+    // Warm dark-stained antique loft timber ceiling planks & subtle plaster age (256px for ultra-fast boot!)
+    return buildPBRSet('pbr_bakeryCeiling_v2', 256, rx, ry, 1.6, (u, v) => {
+      const planks = 10;
+      const pv = (v * planks) % 1;
+      const pIdx = Math.floor(v * planks);
+      const groove = pv < 0.032 || pv > 0.968;
+      const grain = tileableFbm(u * 0.5 + pIdx * 0.37, v * 6.0, 8, 3, 131);
+      const fine = tileableFbm(u, v, 18, 2, 149);
+      const tone = 0.84 + hash2(pIdx, 3, 157) * 0.28;
+      if (groove) {
+        return { r: 30, g: 20, b: 14, h: 0.18, rough: 0.95, ao: 0.52 };
+      }
+      const mottle = (0.82 + grain * 0.28 + (fine - 0.5) * 0.08) * tone;
       return {
-        r: 96 * mottle,
-        g: 76 * mottle,
-        b: 60 * mottle,
-        h: 0.5 + fbm * 0.24 + (fine - 0.5) * 0.12,
-        rough: 0.88 + fine * 0.1,
-        ao: 0.84 + fbm * 0.16,
+        r: 92 * mottle,
+        g: 68 * mottle,
+        b: 49 * mottle,
+        h: 0.62 + grain * 0.2 + (fine - 0.5) * 0.08,
+        rough: 0.84 + fine * 0.12,
+        ao: 0.84 + grain * 0.16,
       };
     });
   },
 
   walnutCabinet(rx = 2, ry = 1): ProceduralPBRSet {
     // Rich hand-inked raised-panel dark walnut cabinetry with recessed bevel frame & warm brass sheen!
-    return buildPBRSet('pbr_walnutCab_v1', 512, rx, ry, 2.6, (u, v) => {
+    return buildPBRSet('pbr_walnutCab_v1', 256, rx, ry, 2.6, (u, v) => {
       const pu = (u * 2) % 1;
       const pv = v;
-      const grain = tileableFbm(u * 2.5, v * 0.6, 8, 4, 91);
+      const grain = tileableFbm(u * 2.5, v * 0.6, 8, 3, 91);
       const ring = Math.sin((u * 28 + grain * 4.5) * Math.PI) * 0.5 + 0.5;
       // Outer rail/stile frame + recessed inner beveled door panel + upper drawer line
       const isDrawerGap = Math.abs(pv - 0.24) < 0.015;
