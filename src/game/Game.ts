@@ -1114,9 +1114,11 @@ export class Game {
       if (spec.id === 'frosting' && this.bakery.stage === 'cake_frost') {
         const cakeHits = this.raycaster.intersectObject(this.bakery.cakeMesh, true);
         if (cakeHits.length > 0) {
-          this.weapons.spawnTracer(origin.clone().add(new THREE.Vector3(0.12, -0.1, 0)), cakeHits[0].point, spec.color, 0.032);
+          const fColor = this.weapons.getFrostingColor();
+          const fHex = this.weapons.getFrostingFlavor() === 'blue' ? '#48e5ff' : '#ff5da2';
+          this.weapons.spawnTracer(origin.clone().add(new THREE.Vector3(0.12, -0.1, 0)), cakeHits[0].point, fColor, 0.032);
           this.bakery.onCakeHit(cakeHits[0].point);
-          this.hud.spawnComicPopup('SWIRL!', cakeHits[0].point, this.camera, '#ff5da2');
+          this.hud.spawnComicPopup('SWIRL!', cakeHits[0].point, this.camera, fHex);
           return;
         }
       }
@@ -1210,13 +1212,14 @@ export class Game {
               : spec.id === 'shotgun'
                 ? 0.014
                 : 0.02;
-      this.weapons.spawnTracer(muzzlePos, endPoint, spec.color, tracerRadius);
+      const tracerColor = spec.id === 'frosting' ? this.weapons.getFrostingColor() : spec.color;
+      this.weapons.spawnTracer(muzzlePos, endPoint, tracerColor, tracerRadius);
     }
 
     if (!hitEnemy && worldHit) {
       const decalMap: Record<WeaponId, { color: number; size: number }> = {
         knife: { color: 0x2cf4e6, size: 0.22 },
-        frosting: { color: Math.random() < 0.5 ? 0xff5da2 : 0x57f2e5, size: 0.35 },
+        frosting: { color: this.weapons.getFrostingColor(), size: 0.35 },
         torch: { color: 0x3b1808, size: 0.36 },
         shotgun: { color: 0xfff3d6, size: 0.24 },
         waffle: { color: 0xffae2b, size: 0.3 },

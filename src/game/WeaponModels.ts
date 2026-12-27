@@ -85,7 +85,11 @@ export interface WeaponRigParts {
   rightHandRig?: ChefHandRig;
   bladePivot?: THREE.Group;
   magazine?: THREE.Object3D;
+  spentMagazine?: THREE.Object3D;
   bagBody?: THREE.Object3D;
+  rosette?: THREE.Object3D;
+  frostingCoreMat?: THREE.MeshStandardMaterial;
+  spentFrostingMat?: THREE.MeshStandardMaterial;
   flourMound?: THREE.Object3D;
   flourPour?: THREE.Object3D;
   bolt?: THREE.Object3D;
@@ -848,6 +852,13 @@ export const WeaponModels = {
       sssColor: 0xff9ec7,
       sssStrength: 0.34,
     });
+    const spentFrostingMat = earthMat({
+      color: 0xff72b4,
+      emissive: 0x7c1646,
+      emissiveIntensity: 0.14,
+      roughness: 0.42,
+      metalness: 0.0,
+    });
     const brightSilver = earthMat({
       color: 0xffffff,
       map: getBrushedSteelTex(),
@@ -977,6 +988,45 @@ export const WeaponModels = {
     gatheredTail.position.set(-0.008, 0.003, 0.048);
     addBalancedInkOutline(gatheredTail, 0.0014);
     bagBody.add(gatheredTail);
+
+    // 3b. Dedicated Crumpled/Deflated Spent Piping Bag (detached & tossed away during reload!)
+    const spentMagazine = new THREE.Group();
+    spentMagazine.visible = false;
+    const spentOuterGeo = bagGeo.clone();
+    const sPos = spentOuterGeo.attributes.position;
+    for (let i = 0; i < sPos.count; i++) {
+      const sx = sPos.getX(i);
+      const sy = sPos.getY(i);
+      const sz = sPos.getZ(i);
+      const th = Math.atan2(sz, sx);
+      // Visibly squeezed-flat, twisted, wrinkled empty pastry bag silhouette!
+      const crinkle = 1 + Math.sin(th * 6 + sy * 34) * 0.24 + Math.cos(th * 3 - sy * 22) * 0.16;
+      sPos.setX(i, sx * 0.56 * crinkle);
+      sPos.setZ(i, sz * 0.34 * crinkle);
+    }
+    spentOuterGeo.computeVertexNormals();
+    spentOuterGeo.computeBoundingBox();
+    const spentOuter = new THREE.Mesh(spentOuterGeo, clearBagMat);
+    spentOuter.rotation.x = Math.PI / 2;
+    spentOuter.position.set(0, 0, -0.1435);
+    spentOuter.renderOrder = 2;
+    addBalancedInkOutline(spentOuter, 0.0016);
+
+    const spentSmear = new THREE.Mesh(gaugeGeo, spentFrostingMat);
+    spentSmear.scale.set(0.46, 0.28, 0.72);
+    spentSmear.position.set(0, 0, -0.295);
+    spentSmear.renderOrder = 1;
+
+    const spentTie = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0048, 8, 18), redElastic);
+    spentTie.position.set(0, 0, 0.008);
+    const spentTail = new THREE.Mesh(tailGeo, whiteCuffMat);
+    spentTail.rotation.set(Math.PI / 2, -0.28, 0.45);
+    spentTail.scale.set(0.76, 0.72, 0.76);
+    spentTail.position.set(-0.006, 0.002, 0.044);
+    addBalancedInkOutline(spentTail, 0.0014);
+
+    spentMagazine.add(spentSmear, spentOuter, spentTie, spentTail);
+    g.add(spentMagazine);
 
     // 4. Fluted Ribbed White Polymer Coupler + 12-Point Fluted Stainless Star Piping Tip + Swirl Rosette
     const { geo: couplerGeo } = makeCenteredLathe(
@@ -1135,7 +1185,11 @@ export const WeaponModels = {
         leftHandRig,
         rightHandRig,
         magazine,
+        spentMagazine,
         bagBody,
+        rosette,
+        frostingCoreMat: brightPinkFrosting,
+        spentFrostingMat,
         bolt,
         muzzleFx,
         defaultPoses,
@@ -1197,7 +1251,10 @@ export const WeaponModels = {
         [0.047, 0.0],
         [0.044, 0.014],
         [0.032, 0.032],
-        [0.03, 0.042],
+        [0.026, 0.040],
+        [0.011, 0.044],
+        [0.008, 0.052],
+        [0.0005, 0.053],
       ],
       18
     );
@@ -1250,6 +1307,28 @@ export const WeaponModels = {
 
     magazine.add(bottle, bottleShoulder, baseFoot, violetCell);
     g.add(magazine);
+
+    // Dedicated scorched/depleted spent butane canister (visibly unscrewed & tossed away during reload!)
+    const spentMagazine = new THREE.Group();
+    spentMagazine.visible = false;
+    const spentBottle = new THREE.Mesh(
+      bottleGeo,
+      earthMat({ color: 0x8a827a, map: getButaneTex(), roughness: 0.68, metalness: 0.08 })
+    );
+    spentBottle.rotation.y = -0.35;
+    addBalancedInkOutline(spentBottle, 0.0016);
+    const spentShoulder = new THREE.Mesh(shoulderGeo, brightSilver);
+    spentShoulder.position.y = 0.118;
+    const spentFoot = new THREE.Mesh(footGeo, matteBlack);
+    spentFoot.position.y = -0.106;
+    const spentCell = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.011, 0.011, 0.068, 8),
+      earthMat({ color: 0x463a5c, roughness: 0.65 })
+    );
+    spentCell.position.set(-0.052, 0.005, -0.012);
+    spentCell.rotation.z = 0.08;
+    spentMagazine.add(spentBottle, spentShoulder, spentFoot, spentCell);
+    g.add(spentMagazine);
 
     // 2. Slim Sleek Matte-Black Culinary Torch Head Shroud (0.72x slimmer so canister & purple vial stay heroically visible!)
     const headShape = new THREE.Shape();
@@ -1469,6 +1548,7 @@ export const WeaponModels = {
         leftHandRig,
         rightHandRig,
         magazine,
+        spentMagazine,
         trigger,
         safetyLatch,
         spinCore,

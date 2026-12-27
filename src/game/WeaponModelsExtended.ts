@@ -698,6 +698,20 @@ export const WeaponModelsExtended = {
     magazine.add(glassShell, capFront, capRear, gauge);
     g.add(magazine, tubeFront, tubeRear);
 
+    // Dedicated depleted/frosted spent cryo-boiler vial (popped out & flick-tossed away on reload!)
+    const spentMagazine = new THREE.Group();
+    spentMagazine.visible = false;
+    const spentGlass = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0205, 0.0205, 0.098, 16),
+      earthMat({ color: 0x5c6876, roughness: 0.45, metalness: 0.14 })
+    );
+    spentGlass.rotation.x = Math.PI / 2;
+    addBalancedInkOutline(spentGlass, 0.0014);
+    const spentCapF = capFront.clone();
+    const spentCapR = capRear.clone();
+    spentMagazine.add(spentGlass, spentCapF, spentCapR);
+    g.add(spentMagazine);
+
     // Soft painterly cryo-vapor hiss cloud when popping out depleted vial
     const steamVentFx = createPainterlyPuffCloud([
       [0.0, 0.015, 0.0, 0.14, 0xd8fcff],
@@ -790,6 +804,7 @@ export const WeaponModelsExtended = {
         leftHandRig,
         rightHandRig,
         magazine,
+        spentMagazine,
         valveKnob,
         wandBallJoint,
         needle,
@@ -893,14 +908,14 @@ export const WeaponModelsExtended = {
     addBalancedInkOutline(wedge, 0.0016);
     bladeFlex.add(wedge);
 
-    // Fine serrated pastry teeth along BOTH wedge edges (pie_server_boomerang_turnaround.png!)
-    for (let i = 0; i < 10; i++) {
-      const t = i / 9;
+    // Subtle flush beveled micro-serrations tucked cleanly along both wedge edges (ZERO protruding underside spurs!)
+    for (let i = 0; i < 8; i++) {
+      const t = i / 7;
       for (const sx of [-1, 1]) {
-        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.0032, 0.007, 4), brightSteel);
-        tooth.rotation.z = sx * (Math.PI / 2);
-        tooth.position.set(sx * THREE.MathUtils.lerp(0.068, 0.016, t), -0.022, THREE.MathUtils.lerp(-0.085, -0.295, t));
-        bladeFlex.add(tooth);
+        const notch = new THREE.Mesh(new THREE.BoxGeometry(0.0024, 0.0026, 0.0075), brightSteel);
+        notch.position.set(sx * THREE.MathUtils.lerp(0.060, 0.022, t), -0.022, THREE.MathUtils.lerp(-0.100, -0.252, t));
+        notch.rotation.y = sx * 0.24;
+        bladeFlex.add(notch);
       }
     }
 
@@ -1232,6 +1247,20 @@ export const WeaponModelsExtended = {
     magazine.add(clampBand, cellShell, gauge, cellCap, coilWire);
     g.add(magazine);
 
+    // Dedicated spent/drained dark cryo-battery cell (popped out & flicked away on reload!)
+    const spentMagazine = new THREE.Group();
+    spentMagazine.visible = false;
+    const spentCellBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0145, 0.0145, 0.048, 14),
+      earthMat({ color: 0x3b4150, roughness: 0.55, metalness: 0.18 })
+    );
+    spentCellBody.position.y = 0.022;
+    addBalancedInkOutline(spentCellBody, 0.0012);
+    const spentClamp = clampBand.clone();
+    const spentCellCap = cellCap.clone();
+    spentMagazine.add(spentClamp, spentCellBody, spentCellCap);
+    g.add(spentMagazine);
+
     // Right hand cleanly wrapped THROUGH the open arch handle cutout w/ thumb on speed switch; Left hand cradling underside!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
@@ -1283,6 +1312,7 @@ export const WeaponModelsExtended = {
         leftHandRig,
         rightHandRig,
         magazine,
+        spentMagazine,
         bolt,
         agitator,
         spinCore,
@@ -1714,6 +1744,20 @@ export const WeaponModelsExtended = {
     magazine.add(holderNut, cryoTube, cryoCap, gauge);
     g.add(magazine);
 
+    // Dedicated empty dull-steel spent N2O charger bulb (unscrewed & tossed out-left on reload!)
+    const spentMagazine = new THREE.Group();
+    spentMagazine.visible = false;
+    const spentBulb = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0165, 0.0165, 0.070, 14),
+      earthMat({ color: 0x626b78, roughness: 0.48, metalness: 0.32 })
+    );
+    spentBulb.position.y = 0.042;
+    addBalancedInkOutline(spentBulb, 0.0012);
+    const spentNut = holderNut.clone();
+    const spentBulbCap = cryoCap.clone();
+    spentMagazine.add(spentNut, spentBulb, spentBulbCap);
+    g.add(spentMagazine);
+
     // Side Micro-Pressure Dial + Needle (parts.needle)
     const dialCase = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.014, 16), chromeMat);
     dialCase.rotation.x = Math.PI / 2;
@@ -1803,6 +1847,7 @@ export const WeaponModelsExtended = {
         leftHandRig,
         rightHandRig,
         magazine,
+        spentMagazine,
         trigger,
         needle,
         muzzleFx,
