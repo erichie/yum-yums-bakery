@@ -677,10 +677,10 @@ export class TouchControls {
   }
 
   /**
-   * Two-stage outer rim turn curve:
-   * - dist <= innerR: 0 (pure 1:1 calm precision tracking)
-   * - innerR..rimR:   Tier 1 BIG slow/steady turn circle (0 -> 0.90)
-   * - rimR..turboR:   Tier 2 quick-turn turbo spin (0.90 -> 3.15) ONLY when pushing far past the slow-turn circle!
+   * Two-stage outer rim turn curve with ergonomic right-edge bezel compensation:
+   * - Pushing LEFT/UP/DOWN keeps the full roomy innerR / rimR / turboR thresholds
+   * - Pushing RIGHT (dx > 0, closer to the phone's right screen edge!) smoothly brings
+   *   fast-turn ~22px closer so rightward quick-turns trigger effortlessly before hitting the bezel.
    */
   private computeTwoStageRim(
     dx: number,
@@ -690,12 +690,21 @@ export class TouchControls {
     turboR: number
   ): { x: number; y: number; tier: 0 | 1 | 2 } {
     const dist = Math.hypot(dx, dy);
-    if (dist <= innerR) {
+    if (dist < 0.001) {
       return { x: 0, y: 0, tier: 0 };
     }
     const angle = Math.atan2(dy, dx);
-    if (dist <= rimR) {
-      const t1 = (dist - innerR) / Math.max(1, rimR - innerR);
+    // Smooth rightward bezel pull-in (0 when dragging left/up/down, 1 when dragging straight right)
+    const rightBias = Math.max(0, Math.cos(angle));
+    const effInnerR = innerR - 6 * rightBias;
+    const effRimR = rimR - 22 * rightBias;
+    const effTurboR = turboR - 34 * rightBias;
+
+    if (dist <= effInnerR) {
+      return { x: 0, y: 0, tier: 0 };
+    }
+    if (dist <= effRimR) {
+      const t1 = (dist - effInnerR) / Math.max(1, effRimR - effInnerR);
       const mag = Math.pow(t1, 1.3) * 0.9;
       return {
         x: Math.cos(angle) * mag,
@@ -703,7 +712,7 @@ export class TouchControls {
         tier: 1,
       };
     }
-    const t2 = Math.min(1, (dist - rimR) / Math.max(1, turboR - rimR));
+    const t2 = Math.min(1, (dist - effRimR) / Math.max(1, effTurboR - effRimR));
     const yawMag = 0.9 + Math.pow(t2, 1.35) * 2.25; // up to 3.15x fast quick-turn spin!
     return {
       x: Math.cos(angle) * yawMag,
