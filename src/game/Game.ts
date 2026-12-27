@@ -126,7 +126,7 @@ export class Game {
   private previousActiveMode: 'bakery' | 'ship' | 'graybox' = 'bakery';
   private grayboxWing: GrayboxWing = 'bakery';
   private grayboxCameraOverride = false;
-  private bootMode: 'normal' | 'graybox' = 'normal';
+  private bootMode: 'normal' | 'graybox' | 'dev' = 'normal';
   private bootWing: GrayboxWing = 'bakery';
   private collectedPages = new Set<number>();
   private kills = 0;
@@ -168,7 +168,8 @@ export class Game {
     this.scene.add(this.camera);
 
     const params = new URLSearchParams(window.location.search);
-    this.bootMode = params.get('mode') === 'graybox' ? 'graybox' : 'normal';
+    const modeParam = params.get('mode');
+    this.bootMode = modeParam === 'graybox' ? 'graybox' : modeParam === 'dev' ? 'dev' : 'normal';
     this.bootWing = params.get('wing') === 'ship' ? 'ship' : 'bakery';
     const urlTouch = params.get('touch') === '1';
 
@@ -218,7 +219,15 @@ export class Game {
       onWeaponFire: (spec, origin, dir, isHeavy) => this.handleWeaponFire(spec, origin, dir, isHeavy),
       onAreaAttack: (pos, radius, damage, source) => {
         const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
-        this.enemies.applyAreaDamage(pos, radius, damage * superMult, source);
+        if (this.mode === 'bakery' && this.bakery.stage === 'dev_range') {
+          const targetHits = this.bakery.queryDevTargetsInRadius(pos, radius);
+          for (const hitPos of targetHits) {
+            this.hud.showHitmarker(false, false);
+            this.hud.spawnDamageNumber(Math.round(damage * superMult), false, hitPos, this.camera);
+          }
+        } else {
+          this.enemies.applyAreaDamage(pos, radius, damage * superMult, source);
+        }
         const shake = source === 'grenade' ? 0.2 : source === 'rollingpin' ? 0.18 : source === 'siphon' ? 0.12 : 0.08;
         this.player.screenShake = Math.min(0.42, this.player.screenShake + shake);
         if (source === 'rollingpin') {
@@ -239,9 +248,25 @@ export class Game {
           this.boomerangPassHits.set(passId, hitSet);
         }
         const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
-        this.enemies.damageAlongSegment(prevPos, nextPos, damage * superMult, 'boomerang', hitSet);
+        if (this.mode === 'bakery' && this.bakery.stage === 'dev_range') {
+          const mid = prevPos.clone().add(nextPos).multiplyScalar(0.5);
+          const targetHits = this.bakery.queryDevTargetsInRadius(mid, 0.9);
+          targetHits.forEach((hp, i) => {
+            const key = `dev_${i}`;
+            if (!hitSet!.has(key)) {
+              hitSet!.add(key);
+              this.hud.showHitmarker(true, false);
+              this.hud.spawnDamageNumber(Math.round(damage * superMult), true, hp, this.camera);
+            }
+          });
+        } else {
+          this.enemies.damageAlongSegment(prevPos, nextPos, damage * superMult, 'boomerang', hitSet);
+        }
       },
-      queryEnemyHit: (pos, radius) => Boolean(this.enemies.findNearestEnemyHit(pos, radius)),
+      queryEnemyHit: (pos, radius) =>
+        this.mode === 'bakery' && this.bakery.stage === 'dev_range'
+          ? this.bakery.queryDevTargetsInRadius(pos, radius).length > 0
+          : Boolean(this.enemies.findNearestEnemyHit(pos, radius)),
       onComicPopup: (text, pos, color) => this.hud.spawnComicPopup(text, pos, this.camera, color),
     });
     prewarmSculptedHandTextures(this.renderer);
@@ -252,6 +277,25 @@ export class Game {
       onObjective: (o, wp, lbl) => this.hud.setObjective(o, wp, lbl),
       onToast: (m) => this.hud.showToast(m),
       onUnlockTool: (tool) => this.weapons.unlockWeapon(tool, true),
+      onDevPickupWeapon: (tool) => {
+        this.weapons.unlockWeapon(tool, true);
+        this.audio.playPickup(true);
+        const spec = this.weapons.getCurrentSpec();
+        this.hud.showToast(`EQUIPPED: ${spec ? spec.name.toUpperCase() : tool.toUpperCase()}`);
+      },
+      onDevUnlockAll: () => {
+        for (const id of WEAPON_ORDER) {
+          this.weapons.unlockWeapon(id, false);
+        }
+        this.weapons.equip('frosting');
+        this.audio.playPickup(true);
+        this.hud.showToast('ALL 11 WEAPONS UNLOCKED! USE 1-9 / 0 / - OR SWAP');
+      },
+      onDevEquipBareHands: () => {
+        this.weapons.clearAllUnlocked();
+        this.audio.playPickup(false);
+        this.hud.showToast('WEAPONS HOLSTERED — BARE CHEF HANDS');
+      },
       onBakingSuccess: () => this.audio.playBakingChime(),
       onAbductionStart: () => {
         this.audio.setMood('abduction');
@@ -637,6 +681,15 @@ export class Game {
       } else {
         this.touchControls.setVisible(false);
       }
+    } else if (this.bootMode === 'dev') {
+      this.hud.hideAllMenus();
+      this.loadBakeryWorld(true);
+      if (this.input.touchMode) {
+        this.input.requestLock();
+        this.touchControls.setVisible(true);
+      } else {
+        this.touchControls.setVisible(false);
+      }
     } else {
       // Build warm cozy Bakery as live-rendered Title Screen backdrop!
       this.bakery.build(this.scene, this.physics);
@@ -785,7 +838,9 @@ export class Game {
     this.player.resetVitals();
 
     if (chapter === 'bakery') {
-      this.loadBakeryWorld();
+      this.loadBakeryWorld(false);
+    } else if (chapter === 'dev_bakery') {
+      this.loadBakeryWorld(true);
     } else {
       this.loadShipWorld(chapter);
     }
@@ -794,10 +849,10 @@ export class Game {
     this.touchControls.setVisible(true);
   }
 
-  private loadBakeryWorld(): void {
+  private loadBakeryWorld(devRange = false): void {
     this.clearActiveWorlds();
     this.weapons.clearAllUnlocked();
-    this.bakery.build(this.scene, this.physics);
+    this.bakery.build(this.scene, this.physics, devRange);
     this.scene.environment = this.warmEnvMap;
     this.scene.background = new THREE.Color(0x182536);
     this.scene.fog = null;
@@ -805,12 +860,15 @@ export class Game {
     this.hud.setScreenFlash('#ffffff', 0);
 
     this.player.isInBakery = true;
+    if (devRange) {
+      this.player.superCharge = 100;
+    }
     // Exact concept-art framing: full left range + mixer, overhead copper pot rack, roaring brick oven, foreground butcher-block workspace + cookies + cake + bowls, and BOTH right-aisle barstools under the unobstructed rainy-window saucer!
     this.player.initPhysics(new THREE.Vector3(-2.62, 0.2, 1.94), -0.44, -0.11);
     this.mode = 'bakery';
     this.previousActiveMode = 'bakery';
     this.hud.setGrayboxMode(false);
-    this.hud.setZone("ACT 1 • YUM YUM'S BAKERY");
+    this.hud.setZone(devRange ? 'DEV MODE • BAKERY WEAPON ARMORY' : "ACT 1 • YUM YUM'S BAKERY");
     this.hud.setCollectedPages(this.collectedPages);
     this.audio.setMood('bakery');
   }
@@ -1023,6 +1081,36 @@ export class Game {
       this.raycaster.set(origin, dir);
       this.raycaster.far = spec.range;
 
+      if (this.bakery.stage === 'dev_range' && this.bakery.devTargetMeshes.length > 0) {
+        const targetHits = this.raycaster.intersectObjects(this.bakery.devTargetMeshes, false);
+        const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
+        const dmg = Math.round(spec.damage * (isHeavyAlt ? 1.75 : 1.0) * superMult);
+        if (targetHits.length > 0) {
+          const hit = targetHits[0];
+          const idx = hit.object.userData.devTargetIdx as number;
+          this.bakery.onDevTargetHit(idx);
+          const isCrit = hit.point.distanceTo(new THREE.Vector3(hit.object.parent!.position.x, 1.48, hit.object.parent!.position.z)) < 0.16;
+          if (!spec.isMelee && spec.id !== 'waffle') {
+            this.weapons.spawnTracer(this.weapons.getMuzzleWorldPosition(), hit.point, spec.color, 0.024);
+          }
+          this.hud.showHitmarker(isCrit, false);
+          this.hud.spawnDamageNumber(isCrit ? Math.round(dmg * 1.5) : dmg, isCrit, hit.point, this.camera);
+          if (isCrit) {
+            this.hud.spawnComicPopup('BULLSEYE!', hit.point, this.camera, '#2cf4e6');
+          }
+          return;
+        }
+        if (spec.isMelee || spec.id === 'waffle') {
+          const swingPos = origin.clone().addScaledVector(dir, spec.range * 0.65);
+          const meleeHits = this.bakery.queryDevTargetsInRadius(swingPos, 1.15);
+          for (const hp of meleeHits) {
+            this.hud.showHitmarker(true, false);
+            this.hud.spawnDamageNumber(dmg, true, hp, this.camera);
+            this.hud.spawnComicPopup('SMACK!', hp, this.camera, '#ffae2b');
+          }
+          if (meleeHits.length > 0) return;
+        }
+      }
       if (spec.id === 'frosting' && this.bakery.stage === 'cake_frost') {
         const cakeHits = this.raycaster.intersectObject(this.bakery.cakeMesh, true);
         if (cakeHits.length > 0) {

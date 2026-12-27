@@ -4,7 +4,7 @@ import { WEAPON_ORDER, WEAPON_SPECS, WeaponId, WeaponSpec } from './WeaponSystem
 import { WorldBubbleAnchor } from './AlienShipBuilder';
 import { GrayboxWing } from './GrayboxWorld';
 
-export type ChapterId = 'bakery' | 'detention' | 'messhall' | 'hydroponics' | 'bridge';
+export type ChapterId = 'bakery' | 'dev_bakery' | 'detention' | 'messhall' | 'hydroponics' | 'bridge';
 
 export interface HudCallbacks {
   onStartChapter: (chapter: ChapterId) => void;
@@ -207,6 +207,10 @@ export class HUD {
             <span>All weapons unlocked • Face Overlord Gordon-X9!</span>
           </button>
         </div>
+        <button type="button" class="dev-armory-btn" id="btn-dev-bakery">
+          <strong>DEV MODE: BAKERY WEAPON ARMORY</strong>
+          <span>Pick up &amp; test all 11 weapons + targets in the Bakery — zero aliens!</span>
+        </button>
         <div class="controls-strip">
           <span><span class="kbd">WASD</span>Move</span>
           <span><span class="kbd">SHIFT</span>Sprint</span>
@@ -331,6 +335,10 @@ export class HUD {
 
     this.root.querySelector('#btn-play-graybox')!.addEventListener('click', () => {
       this.callbacks.onStartGraybox('bakery');
+    });
+
+    this.root.querySelector('#btn-dev-bakery')!.addEventListener('click', () => {
+      this.callbacks.onStartChapter('dev_bakery');
     });
 
     this.grayboxWingPill.addEventListener('click', () => {

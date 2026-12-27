@@ -5,6 +5,7 @@ import { ProceduralPBR } from '../engine/ProceduralPBR';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { ModelFactory } from './ModelFactory';
 import { createStandMixer, createBrickHearthOven, createRecipePedestal } from './HeroProps';
+import { WEAPON_ORDER, WEAPON_SPECS, WeaponId } from './WeaponTypes';
 
 let cachedFlourDustTex: THREE.CanvasTexture | null = null;
 let cachedTownhouseTex: THREE.CanvasTexture | null = null;
@@ -366,6 +367,9 @@ export interface BakeryStageCallbacks {
   onObjective: (title: string, waypoint?: THREE.Vector3, waypointLabel?: string) => void;
   onToast: (msg: string) => void;
   onUnlockTool: (tool: 'frosting' | 'torch') => void;
+  onDevPickupWeapon?: (tool: WeaponId) => void;
+  onDevUnlockAll?: () => void;
+  onDevEquipBareHands?: () => void;
   onBakingSuccess: () => void;
   onAbductionStart: () => void;
   onAbductionComplete: () => void;
@@ -380,12 +384,16 @@ export interface BakeryStageCallbacks {
 export class BakeryPrologue {
   public group = new THREE.Group();
   public interactables: Interactable[] = [];
-  public stage: 'cookies_mix' | 'cookies_oven' | 'cake_frost' | 'brulee_torch' | 'abduction' | 'done' = 'cookies_mix';
+  public stage: 'cookies_mix' | 'cookies_oven' | 'cake_frost' | 'brulee_torch' | 'abduction' | 'done' | 'dev_range' =
+    'cookies_mix';
 
   public cakeMesh!: THREE.Group;
   public cakeDollops = 0;
   public bruleeMeshes: THREE.Mesh[] = [];
   public bruleeTorched = [false, false, false];
+  public devTargetMeshes: THREE.Mesh[] = [];
+  private devTargetRigs: { group: THREE.Group; hitWobble: number; pos: THREE.Vector3 }[] = [];
+  private devPedestalSpinners: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
 
   private ovenLight!: THREE.PointLight;
   private warmLights: THREE.PointLight[] = [];
@@ -467,6 +475,9 @@ export class BakeryPrologue {
     this.floatingProps = [];
     this.alienSilhouettes = [];
     this.bruleeMeshes = [];
+    this.devTargetMeshes = [];
+    this.devTargetRigs = [];
+    this.devPedestalSpinners = [];
     this.animatedShaderMats = [];
     this.standMixerProp = null;
     this.brickOvenProp = null;
@@ -475,14 +486,14 @@ export class BakeryPrologue {
     this.hasPrevPlayerPos = false;
   }
 
-  public build(scene: THREE.Scene, physics: PhysicsWorld): void {
+  public build(scene: THREE.Scene, physics: PhysicsWorld, devRange = false): void {
     this.dispose();
 
     this.bruleeTorched = [false, false, false];
     this.cakeDollops = 0;
-    this.stage = 'cookies_mix';
+    this.stage = devRange ? 'dev_range' : 'cookies_mix';
     this.abductionTimer = 0;
-    this.abductionTriggered = false;
+    this.abductionTriggered = devRange;
     this.ovenDoorTargetAngle = 2.48;
     this.animTime = 0;
     this.chefStridePhase = 0;
@@ -1129,6 +1140,7 @@ export class BakeryPrologue {
     streetSaucer.traverse((o) => {
       o.userData.skipNormalOutline = true;
     });
+    streetSaucer.visible = !devRange;
     this.group.add(streetSaucer);
 
     // Desaturated Rainy Storm-Slate Blue + Whisper of Twilight Lavender (keeps right checkerboard tiles cool rainy grey-blue, ZERO neon pink floor!)
@@ -1340,53 +1352,264 @@ export class BakeryPrologue {
     this.buildAbductionAssets();
 
     // Register Interactive Baking Stations
-    this.interactables.push(
-      {
-        id: 'bake_cookies_prep',
-        label: 'Scoop Galaxy Chocolate Chip Cookies',
-        position: new THREE.Vector3(-2.1, 1.15, -0.5),
-        radius: 2.5,
+    if (devRange) {
+      this.buildDevWeaponArmory();
+      scene.add(this.group);
+      this.callbacks.onSubtitle(
+        'DEV ARMORY',
+        'Peaceful Bakery Testing Range — zero aliens! Walk up to any glowing weapon stand [E] to pick up & test all 11 weapons, or hit the gold stand to unlock everything at once.',
+        6.5
+      );
+      this.callbacks.onObjective(
+        'DEV ARMORY: Walk up to any weapon stand [E] • Test Fire, ADS, Reload & Targets!',
+        new THREE.Vector3(-0.7, 1.45, 0.22),
+        'ALL 11 WEAPONS'
+      );
+    } else {
+      this.interactables.push(
+        {
+          id: 'bake_cookies_prep',
+          label: 'Scoop Galaxy Chocolate Chip Cookies',
+          position: new THREE.Vector3(-2.1, 1.15, -0.5),
+          radius: 2.5,
+          active: true,
+          onInteract: () => this.handleCookieMix(),
+        },
+        {
+          id: 'bake_cookies_oven',
+          label: 'Slide Cookies into Brick Oven',
+          position: new THREE.Vector3(0, 1.25, -4.8),
+          radius: 2.8,
+          active: false,
+          onInteract: () => this.handleCookieOven(),
+        },
+        {
+          id: 'bake_cake_start',
+          label: 'Grab Piping Bag & Frost Velvet Cake',
+          position: new THREE.Vector3(0, 1.35, -0.5),
+          radius: 2.6,
+          active: false,
+          onInteract: () => this.handleCakeStart(),
+        },
+        {
+          id: 'bake_brulee_start',
+          label: 'Grab Crème Brûlée Torch & Caramelize',
+          position: new THREE.Vector3(2.1, 1.2, -0.5),
+          radius: 2.6,
+          active: false,
+          onInteract: () => this.handleBruleeStart(),
+        }
+      );
+
+      scene.add(this.group);
+
+      this.callbacks.onSubtitle(
+        'CHEF',
+        'Morning rush at Yum Yum’s! Let’s knock out three quick batches before opening the doors.',
+        5.5
+      );
+      this.callbacks.onObjective(
+        'Batch 1/3: Scoop Galaxy Cookies at the prep island [E]',
+        new THREE.Vector3(-2.1, 1.5, -0.5),
+        'COOKIE DOUGH'
+      );
+    }
+  }
+
+  private buildDevWeaponArmory(): void {
+    const standMat = createStylizedMaterial({ color: 0x26293a, metalness: 0.45, roughness: 0.32, rimColor: 0x7a90a8 });
+    const brassRingMat = createStylizedMaterial({ color: 0xdca84e, metalness: 0.55, roughness: 0.25 });
+    const rackWoodMat = createStylizedMaterial({ color: 0x7c4e28, roughness: 0.58, rimColor: 0xe6b576, rimStrength: 0.14 });
+
+    // Dedicated East Armory Display Table so East-side weapon stands sit solidly grounded on wood!
+    const eastTableBase = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.96, 4.2), standMat);
+    eastTableBase.position.set(4.85, 0.48, -0.5);
+    const eastTableTop = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.1, 4.4), rackWoodMat);
+    eastTableTop.position.set(4.85, 1.01, -0.5);
+    addInkOutline(eastTableTop, 1.02);
+    this.group.add(eastTableBase, eastTableTop);
+
+    // Arrange all 11 weapons cleanly on grounded Prep Island, West Range & East Armory Table!
+    const weaponPlacements: [WeaponId, number, number, number][] = [
+      // Prep Island (5 primary classics right in front of you! z = -1.12 behind cake/cookies)
+      ['knife', -2.25, 1.06, -1.05],
+      ['frosting', -1.12, 1.06, -1.05],
+      ['torch', 0.0, 1.06, -1.05],
+      ['shotgun', 1.12, 1.06, -1.05],
+      ['waffle', 2.25, 1.06, -1.05],
+      // West Stainless Range Counter (x = -5.55, y = 1.02)
+      ['steam', -5.55, 1.02, -2.45],
+      ['boomerang', -5.55, 1.02, -1.7],
+      ['mixer', -5.55, 1.02, -0.95],
+      // East Armory Table (x = 4.85, y = 1.06)
+      ['cookie', 4.85, 1.06, -1.9],
+      ['siphon', 4.85, 1.06, -0.5],
+      ['rollingpin', 4.85, 1.06, 0.9],
+    ];
+
+    weaponPlacements.forEach(([weaponId, x, y, z], idx) => {
+      const spec = WEAPON_SPECS[weaponId];
+      const accent = spec.color;
+
+      const plinth = new THREE.Group();
+      plinth.position.set(x, y, z);
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.07, 14), standMat);
+      base.position.y = 0.035;
+      addInkOutline(base, 1.04);
+
+      const glowRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.21, 0.018, 8, 20),
+        new THREE.MeshBasicMaterial({ color: accent })
+      );
+      glowRing.rotation.x = Math.PI / 2;
+      glowRing.position.y = 0.075;
+
+      const spinner = new THREE.Group();
+      spinner.position.y = 0.32;
+      const crystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.14, 0),
+        createStylizedMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.62, rimColor: 0xffffff })
+      );
+      addInkOutline(crystal, 1.06);
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.19, 0.016, 8, 16),
+        new THREE.MeshBasicMaterial({ color: accent })
+      );
+      halo.rotation.x = Math.PI * 0.35;
+      spinner.add(crystal, halo);
+      plinth.add(base, glowRing, spinner);
+      this.group.add(plinth);
+      this.devPedestalSpinners.push({ obj: spinner, baseY: 0.32, phase: idx * 0.65 });
+
+      this.interactables.push({
+        id: `dev_weapon_${weaponId}`,
+        label: `Pick Up ${spec.name} [${spec.keyLabel}]`,
+        position: new THREE.Vector3(x, y + 0.28, z),
+        radius: 2.35,
         active: true,
-        onInteract: () => this.handleCookieMix(),
+        onInteract: () => {
+          this.callbacks.onDevPickupWeapon?.(weaponId);
+        },
+      });
+    });
+
+    // Utility Station 1: GRAB ALL 11 WEAPONS (front-left of prep island)
+    const allPlinth = new THREE.Group();
+    allPlinth.position.set(-0.7, 1.06, 0.22);
+    const allBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.08, 16), brassRingMat);
+    allBase.position.y = 0.04;
+    addInkOutline(allBase, 1.04);
+    const allSpinner = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.16, 0),
+      createStylizedMaterial({ color: 0xffae2b, emissive: 0xffae2b, emissiveIntensity: 0.72, rimColor: 0xffffff })
+    );
+    allSpinner.position.y = 0.36;
+    addInkOutline(allSpinner, 1.06);
+    allPlinth.add(allBase, allSpinner);
+    this.group.add(allPlinth);
+    this.devPedestalSpinners.push({ obj: allSpinner, baseY: 0.36, phase: 0 });
+    this.interactables.push({
+      id: 'dev_unlock_all',
+      label: 'Unlock ALL 11 Weapons (1-9/0/- or SWAP)',
+      position: new THREE.Vector3(-0.7, 1.36, 0.22),
+      radius: 2.5,
+      active: true,
+      onInteract: () => {
+        this.callbacks.onDevUnlockAll?.();
       },
-      {
-        id: 'bake_cookies_oven',
-        label: 'Slide Cookies into Brick Oven',
-        position: new THREE.Vector3(0, 1.25, -4.8),
-        radius: 2.8,
-        active: false,
-        onInteract: () => this.handleCookieOven(),
+    });
+
+    // Utility Station 2: BARE CHEF HANDS (front-right of prep island)
+    const barePlinth = new THREE.Group();
+    barePlinth.position.set(0.7, 1.06, 0.22);
+    const bareBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.07, 14), standMat);
+    bareBase.position.y = 0.035;
+    addInkOutline(bareBase, 1.04);
+    const bareSpinner = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.13, 0),
+      createStylizedMaterial({ color: 0xfff0dc, emissive: 0x2cf4e6, emissiveIntensity: 0.45, rimColor: 0xffffff })
+    );
+    bareSpinner.position.y = 0.32;
+    addInkOutline(bareSpinner, 1.06);
+    barePlinth.add(bareBase, bareSpinner);
+    this.group.add(barePlinth);
+    this.devPedestalSpinners.push({ obj: bareSpinner, baseY: 0.32, phase: 2.1 });
+    this.interactables.push({
+      id: 'dev_bare_hands',
+      label: 'Holster Weapons (Test Bare Chef Hands)',
+      position: new THREE.Vector3(0.7, 1.36, 0.22),
+      radius: 2.5,
+      active: true,
+      onInteract: () => {
+        this.callbacks.onDevEquipBareHands?.();
       },
-      {
-        id: 'bake_cake_start',
-        label: 'Grab Piping Bag & Frost Velvet Cake',
-        position: new THREE.Vector3(0, 1.35, -0.5),
-        radius: 2.6,
-        active: false,
-        onInteract: () => this.handleCakeStart(),
-      },
-      {
-        id: 'bake_brulee_start',
-        label: 'Grab Crème Brûlée Torch & Caramelize',
-        position: new THREE.Vector3(2.1, 1.2, -0.5),
-        radius: 2.6,
-        active: false,
-        onInteract: () => this.handleBruleeStart(),
+    });
+
+    // 3 Harmless Non-Hostile Cardboard Bullseye Practice Targets (never move or attack — pure shooting fun!)
+    const targetCoords: [number, number, number][] = [
+      [-3.3, 0, -4.35],
+      [2.6, 0, -4.35],
+      [4.9, 0, -4.15],
+    ];
+    const postMat = createStylizedMaterial({ color: 0x6b472b, roughness: 0.72 });
+    const outerTargetMat = createStylizedMaterial({ color: 0xfff3de, roughness: 0.55 });
+    const midTargetMat = createStylizedMaterial({ color: 0xff3b5c, roughness: 0.48 });
+    const bullTargetMat = createStylizedMaterial({
+      color: 0x2cf4e6,
+      emissive: 0x2cf4e6,
+      emissiveIntensity: 0.42,
+      roughness: 0.35,
+    });
+
+    targetCoords.forEach(([tx, ty, tz], idx) => {
+      const tg = new THREE.Group();
+      tg.position.set(tx, ty, tz);
+
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.08, 12), postMat);
+      foot.position.y = 0.04;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.35, 10), postMat);
+      post.position.y = 0.72;
+
+      const board = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.07, 20), outerTargetMat);
+      board.rotation.x = Math.PI / 2;
+      board.position.set(0, 1.48, 0);
+      addInkOutline(board, 1.04);
+      board.userData.devTargetIdx = idx;
+
+      const ringMid = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 18), midTargetMat);
+      ringMid.rotation.x = Math.PI / 2;
+      ringMid.position.set(0, 1.48, 0.005);
+      ringMid.userData.devTargetIdx = idx;
+
+      const bull = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.09, 14), bullTargetMat);
+      bull.rotation.x = Math.PI / 2;
+      bull.position.set(0, 1.48, 0.01);
+      bull.userData.devTargetIdx = idx;
+
+      tg.add(foot, post, board, ringMid, bull);
+      this.group.add(tg);
+      this.devTargetMeshes.push(board, ringMid, bull);
+      this.devTargetRigs.push({ group: tg, hitWobble: 0, pos: new THREE.Vector3(tx, 1.48, tz) });
+    });
+  }
+
+  public onDevTargetHit(idx: number): THREE.Vector3 | null {
+    const rig = this.devTargetRigs[idx];
+    if (!rig) return null;
+    rig.hitWobble = 1.0;
+    return rig.pos.clone();
+  }
+
+  public queryDevTargetsInRadius(center: THREE.Vector3, radius: number): THREE.Vector3[] {
+    const hits: THREE.Vector3[] = [];
+    for (const rig of this.devTargetRigs) {
+      if (rig.pos.distanceTo(center) <= radius + 0.55) {
+        rig.hitWobble = 1.0;
+        hits.push(rig.pos.clone());
       }
-    );
-
-    scene.add(this.group);
-
-    this.callbacks.onSubtitle(
-      'CHEF',
-      'Morning rush at Yum Yum’s! Let’s knock out three quick batches before opening the doors.',
-      5.5
-    );
-    this.callbacks.onObjective(
-      'Batch 1/3: Scoop Galaxy Cookies at the prep island [E]',
-      new THREE.Vector3(-2.1, 1.5, -0.5),
-      'COOKIE DOUGH'
-    );
+    }
+    return hits;
   }
 
   private createCookieTray(baked: boolean): THREE.Group {
@@ -1817,6 +2040,20 @@ export class BakeryPrologue {
     // Gently spin velvet cake turntable
     if (this.cakeMesh && this.stage !== 'abduction') {
       this.cakeMesh.rotation.y += dt * 0.55;
+    }
+
+    // Animate Dev Armory floating weapon plinths & target dummy spring wobble!
+    for (const sp of this.devPedestalSpinners) {
+      sp.obj.rotation.y += dt * 1.45;
+      sp.obj.position.y = sp.baseY + Math.sin(this.animTime * 2.6 + sp.phase) * 0.045;
+    }
+    for (const tr of this.devTargetRigs) {
+      if (tr.hitWobble > 0.001) {
+        tr.hitWobble = Math.max(0, tr.hitWobble - dt * 2.4);
+        tr.group.rotation.x = -Math.sin(tr.hitWobble * Math.PI * 3.5) * 0.34 * tr.hitWobble;
+      } else {
+        tr.group.rotation.x = 0;
+      }
     }
 
     // Position & animate Third-Person Human Chef Avatar (shadows + mirror reflection)

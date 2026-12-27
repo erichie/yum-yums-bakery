@@ -43,6 +43,41 @@ body,
   -webkit-user-drag: none;
 }
 
+.dev-armory-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  margin-top: 10px;
+  padding: 10px 18px;
+  width: min(820px, 92vw);
+  background: rgba(11, 16, 30, 0.9);
+  border: 2.5px solid var(--cyan);
+  box-shadow: 4px 4px 0 var(--ink), 0 0 14px rgba(44, 244, 230, 0.25);
+  color: var(--cream);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.dev-armory-btn:hover {
+  transform: translateY(-2px);
+  background: rgba(20, 32, 52, 0.96);
+}
+
+.dev-armory-btn strong {
+  font-family: 'Bangers', cursive;
+  font-size: 1.25rem;
+  letter-spacing: 0.06em;
+  color: var(--cyan);
+}
+
+.dev-armory-btn span {
+  font-size: 0.85rem;
+  opacity: 0.88;
+}
+
 #game-canvas {
   position: fixed;
   inset: 0;
