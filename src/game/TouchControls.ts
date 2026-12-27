@@ -66,7 +66,13 @@ export class TouchControls {
       z-index: 25;
       display: none;
       touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
     `;
+    this.root.addEventListener('selectstart', (e) => e.preventDefault());
+    this.root.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // =========================================================================
     // 1. LEFT FLOATING-ORIGIN MOVEMENT STICK
@@ -148,6 +154,8 @@ export class TouchControls {
       this.leftKnob.style.transform = 'translate(0px, 0px)';
       this.leftBase.style.left = `${this.leftRest.left}px`;
       this.leftBase.style.bottom = `${this.leftRest.bottom}px`;
+      this.leftBase.style.borderColor = 'rgba(44, 244, 230, 0.72)';
+      this.leftBase.style.boxShadow = '0 0 12px rgba(44, 244, 230, 0.16), 3px 3px 0 rgba(10, 9, 20, 0.78)';
     };
     this.leftZone.addEventListener('pointerup', endLeft);
     this.leftZone.addEventListener('pointercancel', endLeft);
@@ -155,7 +163,8 @@ export class TouchControls {
     // =========================================================================
     // 2. RIGHT TWIN-STICK AIM JOYSTICK + AUTO-HIDING RADIAL ACTION RING
     // =========================================================================
-    // Container centered on the right thumb arc (206x206 box enclosing stick + radial buttons)
+    // Container centered on the right thumb arc (204x204 circular aim zone enclosing stick + radial buttons)
+    // Pressing ANYWHERE inside this entire big circle (not just the inner 98px ring) engages aiming!
     this.rightCluster = document.createElement('div');
     this.rightCluster.style.cssText = `
       position: absolute;
@@ -163,7 +172,10 @@ export class TouchControls {
       bottom: 8px;
       width: 204px;
       height: 204px;
-      pointer-events: none;
+      border-radius: 50%;
+      background: rgba(11, 10, 24, 0.14);
+      border: 1.5px solid rgba(44, 244, 230, 0.22);
+      pointer-events: auto;
       touch-action: none;
     `;
     this.root.appendChild(this.rightCluster);
@@ -372,10 +384,10 @@ export class TouchControls {
         );
       }
 
-      // Two-stage outer rim: calm 1:1 inside 44px, steady turn 44..64px, FAST QUICK-TURN SPIN 64..112px!
+      // Two-stage outer rim: calm 1:1 inside 52px, BIG slow-turn circle 52..100px, FAST QUICK-TURN SPIN 100..152px!
       const dx = e.clientX - this.fireOrigin.x;
       const dy = e.clientY - this.fireOrigin.y;
-      const rim = this.computeTwoStageRim(dx, dy, 44, 64, 112);
+      const rim = this.computeTwoStageRim(dx, dy, 52, 100, 152);
       this.input.virtualLookX = rim.x;
       this.input.virtualLookY = rim.y;
       this.fireBtn.style.boxShadow =
@@ -402,21 +414,22 @@ export class TouchControls {
     window.addEventListener('pointerup', endFire);
     window.addEventListener('pointercancel', endFire);
 
-    // --- Direct Right Aim Stick Handler (Pure Aiming — NO auto-fire!) ---
-    this.rightBase.addEventListener('pointerdown', (e) => {
+    // --- Direct Right Aim Stick Handler: Press ANYWHERE inside the entire 204px big circle to aim! ---
+    // (Radial buttons stopPropagation on pointerdown so tapping FIRE/RLD/SLIDE/JUMP/CRCH still works cleanly.)
+    this.rightCluster.addEventListener('pointerdown', (e) => {
       if (this.rightPointerId !== null) return;
       e.stopPropagation();
       e.preventDefault();
       try {
-        this.rightBase.setPointerCapture(e.pointerId);
+        this.rightCluster.setPointerCapture(e.pointerId);
       } catch {
         // Synthetic or detached pointerId
       }
-      // Anchor origin where thumb lands so tapping never causes unwanted camera drift!
+      // Anchor origin where thumb lands so tapping anywhere in the big circle starts with zero camera jump!
       this.beginRightStickAim(e.pointerId, e.clientX, e.clientY, e.clientX, e.clientY, false);
     });
 
-    this.rightBase.addEventListener('pointermove', (e) => {
+    this.rightCluster.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.rightPointerId) return;
       e.preventDefault();
       this.updateRightStick(e.clientX, e.clientY);
@@ -426,8 +439,8 @@ export class TouchControls {
       if (e.pointerId !== this.rightPointerId) return;
       this.endRightStickAim();
     };
-    this.rightBase.addEventListener('pointerup', endRight);
-    this.rightBase.addEventListener('pointercancel', endRight);
+    this.rightCluster.addEventListener('pointerup', endRight);
+    this.rightCluster.addEventListener('pointercancel', endRight);
 
     // =========================================================================
     // 3. COMPACT OUT-OF-THE-WAY UTILITY BUTTONS (Clear of Both Thumb Zones!)
@@ -633,23 +646,41 @@ export class TouchControls {
       this.input.virtualMoveX = 0;
       this.input.virtualMoveY = 0;
       this.input.virtualSprint = false;
+      this.leftBase.style.borderColor = 'rgba(44, 244, 230, 0.72)';
+      this.leftBase.style.boxShadow = '0 0 12px rgba(44, 244, 230, 0.16), 3px 3px 0 rgba(10, 9, 20, 0.78)';
       return;
     }
-    // Crisp, direct analog movement response (zero sluggish deadzone or off-center lurch)
+    // Crisp, direct analog walk inside the circle; SPRINT only when intentionally pushing clearly PAST the outer rim!
     const rescaled = (rawMag - 0.06) / 0.94;
     const curved = Math.pow(rescaled, 1.05);
     const dirX = Math.cos(angle);
     const dirY = -Math.sin(angle); // up is forward (+1)
     this.input.virtualMoveX = dirX * curved;
     this.input.virtualMoveY = dirY * curved;
-    this.input.virtualSprint = dirY * rawMag > 0.86;
+
+    // Push past walk rim (68px+) & straight ahead (within ~30° of up) to sprint; hysteresis prevents flicker!
+    if (this.input.virtualSprint) {
+      if (dist < 56 || dirY < 0.72) {
+        this.input.virtualSprint = false;
+      }
+    } else if (dist >= 68 && dirY >= 0.86) {
+      this.input.virtualSprint = true;
+    }
+
+    if (this.input.virtualSprint) {
+      this.leftBase.style.borderColor = '#ffae2b';
+      this.leftBase.style.boxShadow = '0 0 18px rgba(255, 174, 43, 0.65), 3px 3px 0 rgba(10, 9, 20, 0.78)';
+    } else {
+      this.leftBase.style.borderColor = 'rgba(44, 244, 230, 0.72)';
+      this.leftBase.style.boxShadow = '0 0 12px rgba(44, 244, 230, 0.16), 3px 3px 0 rgba(10, 9, 20, 0.78)';
+    }
   }
 
   /**
    * Two-stage outer rim turn curve:
    * - dist <= innerR: 0 (pure 1:1 calm precision tracking)
-   * - innerR..rimR:   Tier 1 steady cruise turn (0 -> 1.0)
-   * - rimR..turboR:   Tier 2 quick-turn turbo spin (1.0 -> 3.15) when pushing farther past the rim!
+   * - innerR..rimR:   Tier 1 BIG slow/steady turn circle (0 -> 0.90)
+   * - rimR..turboR:   Tier 2 quick-turn turbo spin (0.90 -> 3.15) ONLY when pushing far past the slow-turn circle!
    */
   private computeTwoStageRim(
     dx: number,
@@ -665,15 +696,15 @@ export class TouchControls {
     const angle = Math.atan2(dy, dx);
     if (dist <= rimR) {
       const t1 = (dist - innerR) / Math.max(1, rimR - innerR);
-      const mag = t1 * t1;
+      const mag = Math.pow(t1, 1.3) * 0.9;
       return {
         x: Math.cos(angle) * mag,
-        y: Math.sin(angle) * mag * 0.42,
+        y: Math.sin(angle) * mag * 0.4,
         tier: 1,
       };
     }
     const t2 = Math.min(1, (dist - rimR) / Math.max(1, turboR - rimR));
-    const yawMag = 1.0 + Math.pow(t2, 1.35) * 2.15; // up to 3.15x fast quick-turn spin!
+    const yawMag = 0.9 + Math.pow(t2, 1.35) * 2.25; // up to 3.15x fast quick-turn spin!
     return {
       x: Math.cos(angle) * yawMag,
       y: Math.sin(angle) * 0.45, // keep vertical pitch steady during fast horizontal 180s
@@ -694,7 +725,7 @@ export class TouchControls {
       );
     }
 
-    // 2. Visual knob displacement + TWO-STAGE OUTER RIM (push past ring edge for FAST QUICK-TURN SPIN!)
+    // 2. Visual knob displacement + BIG SLOW-TURN CIRCLE (48..96px) before FAST QUICK-TURN SPIN (96..148px)!
     const maxR = 46;
     const dx = clientX - this.rightOrigin.x;
     const dy = clientY - this.rightOrigin.y;
@@ -705,7 +736,7 @@ export class TouchControls {
     const ky = Math.sin(angle) * clamped;
     this.rightKnob.style.transform = `translate(${kx}px, ${ky}px)`;
 
-    const rim = this.computeTwoStageRim(dx, dy, 36, 48, 86);
+    const rim = this.computeTwoStageRim(dx, dy, 48, 96, 148);
     this.input.virtualLookX = rim.x;
     this.input.virtualLookY = rim.y;
 
