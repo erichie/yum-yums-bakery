@@ -163,8 +163,8 @@ export class TouchControls {
     // =========================================================================
     // 2. RIGHT TWIN-STICK AIM JOYSTICK + AUTO-HIDING RADIAL ACTION RING
     // =========================================================================
-    // Container centered on the right thumb arc (204x204 circular aim zone enclosing stick + radial buttons)
-    // Pressing ANYWHERE inside this entire big circle (not just the inner 98px ring) engages aiming!
+    // Container centered on the right thumb arc (204x204 invisible circular aim zone enclosing stick + radial buttons)
+    // Pressing ANYWHERE inside this entire big circle engages aiming cleanly without visual clutter!
     this.rightCluster = document.createElement('div');
     this.rightCluster.style.cssText = `
       position: absolute;
@@ -173,8 +173,8 @@ export class TouchControls {
       width: 204px;
       height: 204px;
       border-radius: 50%;
-      background: rgba(11, 10, 24, 0.14);
-      border: 1.5px solid rgba(44, 244, 230, 0.22);
+      background: transparent;
+      border: none;
       pointer-events: auto;
       touch-action: none;
     `;
@@ -384,10 +384,10 @@ export class TouchControls {
         );
       }
 
-      // Two-stage outer rim: calm 1:1 inside 52px, BIG slow-turn circle 52..100px, FAST QUICK-TURN SPIN 100..152px!
+      // Two-stage outer rim: calm 1:1 inside 50px, smooth slow-turn circle 50..88px, FAST QUICK-TURN SPIN 88..138px!
       const dx = e.clientX - this.fireOrigin.x;
       const dy = e.clientY - this.fireOrigin.y;
-      const rim = this.computeTwoStageRim(dx, dy, 52, 100, 152);
+      const rim = this.computeTwoStageRim(dx, dy, 50, 88, 138);
       this.input.virtualLookX = rim.x;
       this.input.virtualLookY = rim.y;
       this.fireBtn.style.boxShadow =
@@ -725,7 +725,7 @@ export class TouchControls {
       );
     }
 
-    // 2. Visual knob displacement + BIG SLOW-TURN CIRCLE (48..96px) before FAST QUICK-TURN SPIN (96..148px)!
+    // 2. Visual knob displacement + smooth slow-turn circle (46..84px) before FAST QUICK-TURN SPIN (84..134px)!
     const maxR = 46;
     const dx = clientX - this.rightOrigin.x;
     const dy = clientY - this.rightOrigin.y;
@@ -736,7 +736,7 @@ export class TouchControls {
     const ky = Math.sin(angle) * clamped;
     this.rightKnob.style.transform = `translate(${kx}px, ${ky}px)`;
 
-    const rim = this.computeTwoStageRim(dx, dy, 48, 96, 148);
+    const rim = this.computeTwoStageRim(dx, dy, 46, 84, 134);
     this.input.virtualLookX = rim.x;
     this.input.virtualLookY = rim.y;
 
