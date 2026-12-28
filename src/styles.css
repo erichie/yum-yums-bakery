@@ -764,17 +764,41 @@ body,
 }
 
 .alien-bubble {
-  padding: 6px 10px;
+  position: relative;
+  padding: 7px 12px;
   background: #fff9eb;
   color: var(--ink);
   border: 2.5px solid var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
-  border-radius: 10px;
+  border-radius: 12px;
   font-family: 'Space Grotesk', sans-serif;
   font-weight: 700;
   font-size: 0.78rem;
-  max-width: 230px;
+  max-width: 245px;
   text-align: center;
+}
+
+.alien-bubble::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  width: 14px;
+  height: 14px;
+  background: var(--ink);
+  transform: translateX(-50%) rotate(45deg);
+  z-index: -1;
+}
+
+.alien-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: #fff9eb;
+  transform: translateX(-50%) rotate(45deg);
 }
 
 /* Damage / Super / Abduction Screen Flash */

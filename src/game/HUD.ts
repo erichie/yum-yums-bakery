@@ -192,7 +192,7 @@ export class HUD {
         <div class="chapter-grid">
           <button class="chapter-card" data-chapter="bakery">
             <strong>ACT 1: THE BAKERY</strong>
-            <span>Bake cookies, cake & brûlée before the saucer arrives</span>
+            <span>Bake at dawn, serve daytime customers &amp; survive night cleanup</span>
           </button>
           <button class="chapter-card" data-chapter="detention">
             <strong>ACT 2: HOLDING CELL</strong>

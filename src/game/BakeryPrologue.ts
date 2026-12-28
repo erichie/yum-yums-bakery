@@ -6,6 +6,354 @@ import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { ModelFactory } from './ModelFactory';
 import { createStandMixer, createBrickHearthOven, createRecipePedestal } from './HeroProps';
 import { WEAPON_ORDER, WEAPON_SPECS, WeaponId } from './WeaponTypes';
+import {
+  CustomerRig,
+  FrontCafeRig,
+  createCustomerCharacter,
+  updateCustomerRig,
+  buildFrontCafeAndHeroDetails,
+} from './BakeryCustomers';
+import type { WorldBubbleAnchor } from './AlienShipBuilder';
+
+let cachedMorningSkyTex: THREE.CanvasTexture | null = null;
+let cachedDaytimeSkyTex: THREE.CanvasTexture | null = null;
+let cachedDayTownhouseWarmTex: THREE.CanvasTexture | null = null;
+let cachedDayTownhouseCafeTex: THREE.CanvasTexture | null = null;
+let cachedDayTownhouseDistTex: THREE.CanvasTexture | null = null;
+let cachedDayStreetTex: THREE.CanvasTexture | null = null;
+let cachedVanLogoTex: THREE.CanvasTexture | null = null;
+
+function getVanLogoTex(): THREE.CanvasTexture {
+  if (cachedVanLogoTex) return cachedVanLogoTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 192;
+  const ctx = c.getContext('2d')!;
+  // High-contrast deep emerald banner with double gold border & bold cream lettering (razor-crisp in both Daytime & Rainy Night!)
+  ctx.fillStyle = '#14382c';
+  ctx.fillRect(0, 0, 512, 192);
+  ctx.strokeStyle = '#f0c05a';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, 496, 176);
+  ctx.strokeStyle = 'rgba(255, 232, 170, 0.55)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(20, 20, 472, 152);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#081812';
+  ctx.font = 'bold 78px Georgia, serif';
+  ctx.fillText("YUM YUM'S", 259, 80);
+  ctx.fillStyle = '#fff4d4';
+  ctx.fillText("YUM YUM'S", 256, 77);
+  ctx.fillStyle = '#ffd670';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillText('★ ARTISAN BAKERY ★', 256, 140);
+  cachedVanLogoTex = new THREE.CanvasTexture(c);
+  cachedVanLogoTex.colorSpace = THREE.SRGBColorSpace;
+  cachedVanLogoTex.anisotropy = 8;
+  return cachedVanLogoTex;
+}
+
+function drawDayTownhouseWindow(
+  ctx: CanvasRenderingContext2D,
+  wx: number,
+  wy: number,
+  ww: number,
+  wh: number,
+  arched = false,
+  lintelCol = '#c4b8aa'
+) {
+  ctx.fillStyle = lintelCol;
+  if (arched) {
+    ctx.beginPath();
+    ctx.arc(wx + ww * 0.5, wy + 18, ww * 0.56, Math.PI, 0);
+    ctx.fill();
+  } else {
+    ctx.fillRect(wx - 14, wy - 22, ww + 28, 20);
+    ctx.strokeStyle = '#3b332e';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(wx - 14, wy - 22, ww + 28, 20);
+  }
+  ctx.fillStyle = lintelCol;
+  ctx.fillRect(wx - 12, wy + wh, ww + 24, 18);
+  ctx.strokeStyle = '#3b332e';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(wx - 12, wy + wh, ww + 24, 18);
+
+  // Crisp sunlit recessed window frame & bright daytime sky-reflecting blue glass (ZERO glowing yellow night lamps!)
+  ctx.fillStyle = '#2c2826';
+  ctx.fillRect(wx, wy, ww, wh);
+  const g = ctx.createLinearGradient(wx, wy, wx + ww * 0.4, wy + wh);
+  g.addColorStop(0.0, '#7eb2de');
+  g.addColorStop(0.42, '#b8dbf2');
+  g.addColorStop(0.76, '#6e98be');
+  g.addColorStop(1.0, '#4a6884');
+  ctx.fillStyle = g;
+  ctx.fillRect(wx + 10, wy + 10, ww - 20, wh - 20);
+
+  // Diagonal sunlit white-sky specular reflection across daytime glass
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(wx + 16, wy + 10);
+  ctx.lineTo(wx + 62, wy + 10);
+  ctx.lineTo(wx + 28, wy + wh - 10);
+  ctx.lineTo(wx + 10, wy + wh - 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp ivory/espresso window sashes
+  ctx.fillStyle = '#ece6dc';
+  ctx.fillRect(wx + ww * 0.5 - 4, wy + 10, 8, wh - 20);
+  ctx.fillRect(wx + 10, wy + wh * 0.48, ww - 20, 8);
+  ctx.fillRect(wx + 10, wy + wh * 0.26, ww - 20, 4);
+  ctx.fillRect(wx + 10, wy + wh * 0.72, ww - 20, 4);
+}
+
+/** Sunlit Daytime/Morning Brooklyn Brownstone Townhouse Facade (warm terracotta brick + sky-reflecting daytime windows!) */
+function getDayTownhouseWarmTex(): THREE.CanvasTexture {
+  if (cachedDayTownhouseWarmTex) return cachedDayTownhouseWarmTex;
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext('2d')!;
+  drawBrickBackdrop(ctx, ['#b66b52', '#c4795d', '#a45d46', '#c98266', '#ae654d'], '#785a4c');
+
+  ctx.fillStyle = '#685950';
+  ctx.fillRect(0, 0, 1024, 54);
+  ctx.fillStyle = '#c8baa8';
+  ctx.fillRect(0, 54, 1024, 18);
+  for (let dx = 14; dx < 1024; dx += 36) {
+    ctx.fillStyle = '#8b7b6c';
+    ctx.fillRect(dx, 72, 16, 18);
+  }
+  ctx.fillStyle = '#c6b8a6';
+  ctx.fillRect(0, 692, 1024, 24);
+
+  const cols = [84, 412, 740];
+  const rows = [132, 416];
+  for (let ri = 0; ri < rows.length; ri++) {
+    for (let ci = 0; ci < cols.length; ci++) {
+      drawDayTownhouseWindow(ctx, cols[ci], rows[ri], 200, 218, ri === 0, '#cfc2b0');
+    }
+  }
+
+  // Sunlit emerald-painted Brooklyn shopfront with cozy shadowed interior depth & subtle sky-reflecting daytime glass (ZERO flat pale-blue void!)
+  ctx.fillStyle = '#284a44';
+  ctx.fillRect(0, 724, 1024, 300);
+  ctx.fillStyle = '#1b3530';
+  for (const px of [12, 332, 672, 984]) {
+    ctx.fillRect(px, 724, 28, 300);
+  }
+  for (const [sx, sw] of [[54, 264], [374, 284], [714, 256]]) {
+    const sg = ctx.createLinearGradient(sx, 770, sx, 986);
+    sg.addColorStop(0.0, '#2c3d48');
+    sg.addColorStop(0.45, '#4c6678');
+    sg.addColorStop(0.85, '#3b4a52');
+    sg.addColorStop(1.0, '#222b30');
+    ctx.fillStyle = sg;
+    ctx.fillRect(sx, 772, sw, 214);
+    // Cozy shop interior shelves, cafe tables & draped curtain valance inside the window!
+    ctx.fillStyle = 'rgba(24, 22, 20, 0.55)';
+    ctx.fillRect(sx, 916, sw, 70);
+    ctx.fillRect(sx + 18, 845, sw - 36, 10);
+    ctx.fillRect(sx + 18, 882, sw - 36, 10);
+    ctx.fillStyle = '#d4b484';
+    ctx.fillRect(sx + 38, 824, 24, 21);
+    ctx.fillRect(sx + 84, 828, 18, 17);
+    ctx.fillRect(sx + sw - 78, 824, 28, 21);
+    // Crisp translucent daytime sky diagonal sheen
+    ctx.fillStyle = 'rgba(196, 228, 252, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(sx + 20, 772);
+    ctx.lineTo(sx + 98, 772);
+    ctx.lineTo(sx + 48, 986);
+    ctx.lineTo(sx, 986);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ece6dc';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(sx, 772, sw, 214);
+    ctx.fillStyle = '#ece6dc';
+    ctx.fillRect(sx + sw * 0.5 - 4, 772, 8, 214);
+    ctx.fillRect(sx, 816, sw, 6);
+  }
+  cachedDayTownhouseWarmTex = new THREE.CanvasTexture(c);
+  cachedDayTownhouseWarmTex.colorSpace = THREE.SRGBColorSpace;
+  cachedDayTownhouseWarmTex.anisotropy = 8;
+  return cachedDayTownhouseWarmTex;
+}
+
+/** Sunlit Daytime/Morning Warm Limestone & Red-Brick Corner Café Facade */
+function getDayTownhouseCafeTex(): THREE.CanvasTexture {
+  if (cachedDayTownhouseCafeTex) return cachedDayTownhouseCafeTex;
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext('2d')!;
+  drawBrickBackdrop(ctx, ['#c68868', '#d29674', '#b4785a', '#ca8d6c', '#be8162'], '#886a58');
+  ctx.fillStyle = '#62564e';
+  ctx.fillRect(0, 0, 1024, 48);
+  ctx.fillStyle = '#d4c6b4';
+  ctx.fillRect(0, 48, 1024, 18);
+  ctx.fillStyle = '#ccbca8';
+  ctx.fillRect(0, 680, 1024, 24);
+
+  const cols = [120, 586];
+  const rows = [110, 396];
+  for (let ri = 0; ri < rows.length; ri++) {
+    for (let ci = 0; ci < cols.length; ci++) {
+      drawDayTownhouseWindow(ctx, cols[ci], rows[ri], 284, 232, false, '#d8cab8');
+    }
+  }
+
+  ctx.fillStyle = '#254a42';
+  ctx.fillRect(0, 704, 1024, 320);
+  // Detailed sunlit mahogany door with brass handle, mail slot & interior shadowed glass!
+  ctx.fillStyle = '#52301e';
+  ctx.fillRect(88, 756, 232, 260);
+  const dg = ctx.createLinearGradient(0, 774, 0, 942);
+  dg.addColorStop(0.0, '#364d5e');
+  dg.addColorStop(0.6, '#5c7c94');
+  dg.addColorStop(1.0, '#2a3944');
+  ctx.fillStyle = dg;
+  ctx.fillRect(108, 774, 192, 168);
+  ctx.fillStyle = 'rgba(210, 234, 252, 0.28)';
+  ctx.fillRect(122, 774, 42, 168);
+  ctx.fillStyle = '#3e2214';
+  ctx.fillRect(108, 946, 192, 68);
+  ctx.strokeStyle = '#7c5238';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(124, 958, 160, 44);
+  ctx.fillStyle = '#deb252';
+  ctx.fillRect(274, 892, 10, 38);
+
+  // Detailed daytime Parisian bistro window with interior wood shelving, potted plants, counter silhouette & crisp glass sheen!
+  const cg = ctx.createLinearGradient(0, 764, 0, 1002);
+  cg.addColorStop(0.0, '#2b3d4a');
+  cg.addColorStop(0.48, '#4e6c82');
+  cg.addColorStop(0.84, '#364652');
+  cg.addColorStop(1.0, '#1e272e');
+  ctx.fillStyle = cg;
+  ctx.fillRect(368, 764, 586, 236);
+  ctx.fillStyle = 'rgba(22, 18, 16, 0.62)';
+  ctx.fillRect(368, 922, 586, 78);
+  ctx.fillRect(390, 848, 540, 10);
+  ctx.fillRect(390, 888, 540, 10);
+  ctx.fillStyle = '#c89b62';
+  for (const ix of [420, 470, 610, 665, 810, 875]) {
+    ctx.fillRect(ix, 822, 26, 26);
+  }
+  ctx.fillStyle = 'rgba(204, 232, 255, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(410, 764);
+  ctx.lineTo(545, 764);
+  ctx.lineTo(445, 1000);
+  ctx.lineTo(368, 1000);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#efe8dc';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(368, 764, 586, 236);
+  ctx.fillStyle = '#efe8dc';
+  ctx.fillRect(560, 764, 10, 236);
+  ctx.fillRect(758, 764, 10, 236);
+  ctx.fillRect(368, 808, 586, 7);
+
+  cachedDayTownhouseCafeTex = new THREE.CanvasTexture(c);
+  cachedDayTownhouseCafeTex.colorSpace = THREE.SRGBColorSpace;
+  cachedDayTownhouseCafeTex.anisotropy = 8;
+  return cachedDayTownhouseCafeTex;
+}
+
+/** Sunlit Distant City Brownstone Skyline Texture (replaces flat untextured lavender/grey blocks in Morning & Daytime!) */
+function getDayTownhouseDistTex(): THREE.CanvasTexture {
+  if (cachedDayTownhouseDistTex) return cachedDayTownhouseDistTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 1024;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#b4927c';
+  ctx.fillRect(0, 0, 512, 1024);
+  const tones = ['#c49d86', '#b88f78', '#cca892', '#ae8670'];
+  for (let row = 0; row < 64; row++) {
+    const y = row * 16;
+    const off = (row % 2) * 16;
+    for (let x = -16; x < 512; x += 32) {
+      ctx.fillStyle = tones[(row * 7 + Math.abs(x) * 3) % tones.length];
+      ctx.fillRect(x + off + 1, y + 1, 30, 14);
+    }
+  }
+  ctx.fillStyle = '#8b7a72';
+  ctx.fillRect(0, 0, 512, 38);
+  ctx.fillStyle = '#ded2c4';
+  ctx.fillRect(0, 38, 512, 12);
+  const cols = [48, 204, 360];
+  const rows = [76, 244, 412, 580];
+  for (const wy of rows) {
+    for (const wx of cols) {
+      ctx.fillStyle = '#ded2c4';
+      ctx.fillRect(wx - 8, wy - 10, 114, 10);
+      ctx.fillStyle = '#7ba8ce';
+      ctx.fillRect(wx, wy, 98, 120);
+      ctx.fillStyle = '#eee6da';
+      ctx.fillRect(wx + 46, wy, 6, 120);
+      ctx.fillRect(wx, wy + 58, 98, 6);
+    }
+  }
+  ctx.fillStyle = '#4c6864';
+  ctx.fillRect(0, 740, 512, 284);
+  for (const sx of [34, 276]) {
+    ctx.fillStyle = '#8cb6d6';
+    ctx.fillRect(sx, 778, 200, 190);
+    ctx.strokeStyle = '#eee6da';
+    ctx.lineWidth = 7;
+    ctx.strokeRect(sx, 778, 200, 190);
+  }
+  // Soft sunlit atmospheric aerial perspective haze
+  ctx.fillStyle = 'rgba(210, 224, 240, 0.22)';
+  ctx.fillRect(0, 0, 512, 1024);
+  cachedDayTownhouseDistTex = new THREE.CanvasTexture(c);
+  cachedDayTownhouseDistTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedDayTownhouseDistTex;
+}
+
+/** Sunlit Daytime Dry Brooklyn Street & Pale Granite Sidewalks */
+function getDayStreetTex(): THREE.CanvasTexture {
+  if (cachedDayStreetTex) return cachedDayStreetTex;
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext('2d')!;
+  const roadG = ctx.createLinearGradient(0, 0, 1024, 0);
+  roadG.addColorStop(0.0, '#c2bab0');
+  roadG.addColorStop(0.16, '#d6cfc4');
+  roadG.addColorStop(0.18, '#6e7278');
+  roadG.addColorStop(0.5, '#7c8288');
+  roadG.addColorStop(0.76, '#6a7076');
+  roadG.addColorStop(0.78, '#d4cdc2');
+  roadG.addColorStop(1.0, '#beb6ac');
+  ctx.fillStyle = roadG;
+  ctx.fillRect(0, 0, 1024, 1024);
+  ctx.strokeStyle = 'rgba(84, 78, 72, 0.36)';
+  ctx.lineWidth = 3;
+  for (let y = 0; y < 1024; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(170, y);
+    ctx.moveTo(795, y);
+    ctx.lineTo(1024, y);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(242, 212, 108, 0.72)';
+  for (let y = 24; y < 1024; y += 96) {
+    ctx.fillRect(472, y, 8, 52);
+    ctx.fillRect(488, y, 8, 52);
+  }
+  cachedDayStreetTex = new THREE.CanvasTexture(c);
+  cachedDayStreetTex.colorSpace = THREE.SRGBColorSpace;
+  cachedDayStreetTex.anisotropy = 8;
+  return cachedDayStreetTex;
+}
 
 let cachedFlourDustTex: THREE.CanvasTexture | null = null;
 let cachedTownhouseWarmTex: THREE.CanvasTexture | null = null;
@@ -517,6 +865,76 @@ function getRainySkyTex(): THREE.CanvasTexture {
   cachedRainySkyTex = new THREE.CanvasTexture(c);
   cachedRainySkyTex.colorSpace = THREE.SRGBColorSpace;
   return cachedRainySkyTex;
+}
+
+function getMorningSkyTex(): THREE.CanvasTexture {
+  if (cachedMorningSkyTex) return cachedMorningSkyTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  // Crisp golden-rose 6:00 AM sunrise sky with soft pastel morning clouds & distant skyline
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0.0, '#3a5d8e');
+  g.addColorStop(0.35, '#7e8db6');
+  g.addColorStop(0.65, '#d99e7e');
+  g.addColorStop(0.88, '#f6c890');
+  g.addColorStop(1.0, '#e0a070');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 18; i++) {
+    const cx = (i * 89) % 512;
+    const cy = 48 + (i * 41) % 230;
+    const rad = 76 + (i % 4) * 28;
+    const rg = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad);
+    rg.addColorStop(0, 'rgba(255, 224, 184, 0.34)');
+    rg.addColorStop(1, 'rgba(255, 210, 170, 0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  const skyHeights = [180, 210, 165, 225, 195, 240, 170, 215, 185, 230, 175, 205, 220, 165, 200, 215];
+  for (let i = 0; i < skyHeights.length; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#6a657c' : '#7b7186';
+    ctx.fillRect(i * 32, 512 - skyHeights[i], 34, skyHeights[i]);
+  }
+  cachedMorningSkyTex = new THREE.CanvasTexture(c);
+  cachedMorningSkyTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedMorningSkyTex;
+}
+
+function getDaytimeSkyTex(): THREE.CanvasTexture {
+  if (cachedDaytimeSkyTex) return cachedDaytimeSkyTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  // Cheerful bright 12:30 PM sunny sky with fluffy painterly clouds & crisp city horizon!
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0.0, '#2e72be');
+  g.addColorStop(0.38, '#66a8e0');
+  g.addColorStop(0.72, '#a8d4f2');
+  g.addColorStop(1.0, '#d2eaf8');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 20; i++) {
+    const cx = (i * 93) % 512;
+    const cy = 40 + (i * 43) % 240;
+    const rad = 64 + (i % 4) * 26;
+    const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, rad);
+    rg.addColorStop(0, 'rgba(255, 255, 255, 0.62)');
+    rg.addColorStop(0.6, 'rgba(246, 250, 255, 0.24)');
+    rg.addColorStop(1, 'rgba(240, 248, 255, 0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  const skyHeights = [175, 205, 160, 220, 190, 235, 165, 210, 180, 225, 170, 200, 215, 160, 195, 210];
+  for (let i = 0; i < skyHeights.length; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#7494b4' : '#85a2c0';
+    ctx.fillRect(i * 32, 512 - skyHeights[i], 34, skyHeights[i]);
+  }
+  cachedDaytimeSkyTex = new THREE.CanvasTexture(c);
+  cachedDaytimeSkyTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedDaytimeSkyTex;
 }
 
 function getLampHaloTex(): THREE.CanvasTexture {
@@ -1154,11 +1572,15 @@ export interface Interactable {
   onInteract: () => void;
 }
 
+export type BakeryTimeOfDay = 'morning' | 'daytime' | 'night';
+
 export interface BakeryStageCallbacks {
   onSubtitle: (speaker: string, text: string, duration?: number) => void;
   onObjective: (title: string, waypoint?: THREE.Vector3, waypointLabel?: string) => void;
   onToast: (msg: string) => void;
   onUnlockTool: (tool: 'frosting' | 'torch') => void;
+  onZoneChange?: (zoneTitle: string) => void;
+  onComicPopup?: (text: string, worldPos: THREE.Vector3, color: string) => void;
   onDevPickupWeapon?: (tool: WeaponId) => void;
   onDevUnlockAll?: () => void;
   onDevEquipBareHands?: () => void;
@@ -1168,16 +1590,29 @@ export interface BakeryStageCallbacks {
 }
 
 /**
- * ACT 1: YUM YUM'S BAKERY (PROLOGUE + ABDUCTION SEQUENCE)
- * Warm Spider-Verse artisan bakery where the player completes 3 quick interactive baking batches
- * (Cookies in Oven -> Pipe Frosting onto Velvet Cake -> Torch Crème Brûlée),
- * triggering a dramatic alien invasion & tractor-beam abduction!
+ * ACT 1: YUM YUM'S BAKERY — TWO-ZONE KITCHEN & FRONT STOREFRONT 3-PART PROLOGUE!
+ * Part 1 (6:00 AM Morning Prep): Bake Galaxy Cookies, frost Velvet Star Cake, torch Crème Brûlée.
+ * Part 2 (12:30 PM Daytime Rush): Open doors, take orders & serve 3 animated neighborhood customers behind the front counter.
+ * Part 3 (9:45 PM Rainy Night Cleanup): Flip sign to CLOSED, wipe café tables, clean kitchen -> Alien UFO Invasion & Abduction!
  */
 export class BakeryPrologue {
   public group = new THREE.Group();
   public interactables: Interactable[] = [];
-  public stage: 'cookies_mix' | 'cookies_oven' | 'cake_frost' | 'brulee_torch' | 'abduction' | 'done' | 'dev_range' =
-    'cookies_mix';
+  public bubbles: WorldBubbleAnchor[] = [];
+  public timeOfDay: BakeryTimeOfDay = 'morning';
+  public stage:
+    | 'cookies_mix'
+    | 'cookies_oven'
+    | 'cake_frost'
+    | 'brulee_torch'
+    | 'open_shop'
+    | 'serve_customers'
+    | 'cleanup_lock'
+    | 'cleanup_tables'
+    | 'cleanup_kitchen'
+    | 'abduction'
+    | 'done'
+    | 'dev_range' = 'cookies_mix';
 
   public cakeMesh!: THREE.Group;
   public cakeDollops = 0;
@@ -1198,6 +1633,36 @@ export class BakeryPrologue {
   private cookieTrayOnCounter!: THREE.Group;
   private cookieTrayInOven!: THREE.Group;
   private animatedShaderMats: THREE.ShaderMaterial[] = [];
+
+  // Dynamic 3-Phase Day/Night Environment Refs
+  private skyMats: THREE.MeshBasicMaterial[] = [];
+  private exteriorTintMats: THREE.MeshBasicMaterial[] = [];
+  private dayNightMatSwaps: { mat: THREE.MeshBasicMaterial; dayTex: THREE.CanvasTexture; nightTex: THREE.CanvasTexture }[] = [];
+  private daySunbeamMeshes: THREE.Object3D[] = [];
+  private pendantHalos: THREE.Sprite[] = [];
+  private mirrorHiddenObjs: THREE.Object3D[] = [];
+  private mirrorTintMat: THREE.MeshStandardMaterial | null = null;
+  private windowGlassMat: THREE.MeshBasicMaterial | null = null;
+  private extRainMeshes: THREE.Mesh[] = [];
+  private streetSaucerRef: THREE.Group | null = null;
+  private ufoPuddleRef: THREE.Mesh | null = null;
+  private streetLampGlowObjs: THREE.Object3D[] = [];
+  private hemiLightRef: THREE.HemisphereLight | null = null;
+  private sunLightRef: THREE.DirectionalLight | null = null;
+  private twilightDirRef: THREE.DirectionalLight | null = null;
+  private twilightFillRef: THREE.PointLight | null = null;
+  private saucerRimFillRef: THREE.PointLight | null = null;
+  private ufoRevealProgress = 0;
+  private ufoShouldShow = false;
+  private shopIsOpen = false;
+  private bellBounce = 0;
+
+  // Front Café & Animated Customers (Part 2)
+  private frontCafeRig: FrontCafeRig | null = null;
+  private customers: CustomerRig[] = [];
+  private activeCustomerIdx = 0;
+  private customerOrderStep: 'take' | 'pack' | 'serve' = 'take';
+  private totalTipsEarned = 0;
 
   // Articulated Hero Props
   private standMixerProp: ReturnType<typeof createStandMixer> | null = null;
@@ -1262,6 +1727,7 @@ export class BakeryPrologue {
     this.group.clear();
 
     this.interactables = [];
+    this.bubbles = [];
     this.warmLights = [];
     this.tractorBeams = [];
     this.floatingProps = [];
@@ -1271,6 +1737,25 @@ export class BakeryPrologue {
     this.devTargetRigs = [];
     this.devPedestalSpinners = [];
     this.animatedShaderMats = [];
+    this.skyMats = [];
+    this.exteriorTintMats = [];
+    this.dayNightMatSwaps = [];
+    this.daySunbeamMeshes = [];
+    this.pendantHalos = [];
+    this.mirrorHiddenObjs = [];
+    this.mirrorTintMat = null;
+    this.extRainMeshes = [];
+    this.streetLampGlowObjs = [];
+    this.customers = [];
+    this.frontCafeRig = null;
+    this.windowGlassMat = null;
+    this.streetSaucerRef = null;
+    this.ufoPuddleRef = null;
+    this.hemiLightRef = null;
+    this.sunLightRef = null;
+    this.twilightDirRef = null;
+    this.twilightFillRef = null;
+    this.saucerRimFillRef = null;
     this.standMixerProp = null;
     this.brickOvenProp = null;
     this.recipePedestalProp = null;
@@ -1278,7 +1763,7 @@ export class BakeryPrologue {
     this.hasPrevPlayerPos = false;
   }
 
-  public build(scene: THREE.Scene, physics: PhysicsWorld, devRange = false): void {
+  public build(scene: THREE.Scene, physics: PhysicsWorld, devRange = false, initialPhase?: BakeryTimeOfDay): void {
     this.dispose();
 
     this.bruleeTorched = [false, false, false];
@@ -1289,6 +1774,14 @@ export class BakeryPrologue {
     this.ovenDoorTargetAngle = 2.48;
     this.animTime = 0;
     this.chefStridePhase = 0;
+    this.activeCustomerIdx = 0;
+    this.customerOrderStep = 'take';
+    this.totalTipsEarned = 0;
+    this.shopIsOpen = false;
+    this.bellBounce = 0;
+    this.timeOfDay = initialPhase ?? (devRange ? 'night' : 'morning');
+    this.ufoShouldShow = this.timeOfDay === 'night' && !devRange;
+    this.ufoRevealProgress = this.ufoShouldShow ? 1 : 0;
 
     const addBox = (
       x: number,
@@ -1311,10 +1804,10 @@ export class BakeryPrologue {
       return m;
     };
 
-    // Room Shell (16m wide x 14m deep x 4.6m tall) — Uniform Painterly 512px Quarry Tiles + Room-Wide Seamless Reflection!
-    const tilePbr = ProceduralPBR.bakeryTile(11, 10);
-    // Solid physics collider + room-wide seamless planar reflection & quarry tile surface below (zero mini-rug patch!)
-    physics.addStaticBox(0, -0.25, 0, 16, 0.5, 14);
+    // Two-Zone Room Shell (13.2m wide x 20.6m deep x 4.6m tall): Back Artisan Kitchen (z ∈ [-7, 4.4]) + Front Storefront Café (z ∈ [4.4, 13.6])!
+    const tilePbr = ProceduralPBR.bakeryTile(11, 15);
+    // Solid physics floor collider covering both Kitchen & Front Storefront Café
+    physics.addStaticBox(0, -0.25, 3.3, 16, 0.5, 22);
 
     const wallPbr = ProceduralPBR.bakeryWallpaper(5, 2);
     const wallMat = createStylizedMaterial({
@@ -1346,10 +1839,10 @@ export class BakeryPrologue {
       rimStrength: 0.06,
     });
     const ceilingBeamMat = createStylizedMaterial({
-      color: 0x2a1c15,
-      roughness: 0.88,
-      rimColor: 0x997856,
-      rimStrength: 0.06,
+      color: 0x261812,
+      roughness: 0.94,
+      metalness: 0.0,
+      rimStrength: 0.0,
     });
 
     // Helper: Uniform World-Space Brick Box so EVERY wall pier, lintel & knee wall matches the exact masonry course scale!
@@ -1380,25 +1873,42 @@ export class BakeryPrologue {
     addBrickBox(4.55, 4.11, -7, 2.8, 0.98, 0.5, false);
     physics.addStaticBox(0, 2.3, -7, 15, 4.6, 0.5);
 
-    addBrickBox(-6.8, 2.3, 0, 0.5, 4.6, 14, true);
-    addBrickBox(0, 2.3, 7, 15, 4.6, 0.5, true);
-    addBox(-6.52, 0.56, 0, 0.08, 1.12, 13.8, wallMat, false);
+    // Left brick wall extended cleanly through BOTH Kitchen & Front Storefront (z ∈ [-7.0, +13.6])
+    addBrickBox(-6.8, 2.3, 3.3, 0.5, 4.6, 20.6, true);
+    addBox(-6.52, 0.56, 3.3, 0.08, 1.12, 20.4, wallMat, false);
 
-    // RIGHT WALL (x = +6.4): Lowered brick knee wall (y=0.74) + TALL dark-mullioned rainy storefront windows revealing shimmering wet street & reflections!
-    addBrickBox(6.4, 0.37, 0, 0.5, 0.74, 14, true);
-    addBrickBox(6.4, 4.32, 0, 0.5, 0.56, 14, true);
+    // RIGHT WALL (x = +6.4): Extended 6-Bay Panoramic Storefront Windows spanning Kitchen & Front Dining Café (z ∈ [-7.0, +13.6])!
+    addBrickBox(6.4, 0.37, 3.3, 0.5, 0.74, 20.6, true);
+    addBrickBox(6.4, 4.32, 3.3, 0.5, 0.56, 20.6, true);
     addBrickBox(6.4, 2.42, -6.65, 0.5, 3.36, 0.7, true);
-    addBrickBox(6.4, 2.42, 6.65, 0.5, 3.36, 0.7, true);
-    const mullionMat = createStylizedMaterial({ color: 0x161a20, roughness: 0.42, metalness: 0.58, rimColor: 0x72b2e0, rimStrength: 0.34 });
-    // 3 Grand Panoramic Storefront Window Bays (matches Act 1 concept art vertical mullion rhythm!)
-    for (const mz of [-6.28, -2.95, 0.45, 3.85, 6.28]) {
+    addBrickBox(6.4, 2.42, 13.25, 0.5, 3.36, 0.7, true);
+    const mullionMat = createStylizedMaterial({ color: 0x161a20, roughness: 0.64, metalness: 0.34, rimColor: 0x6296be, rimStrength: 0.12 });
+    for (const mz of [-6.28, -2.95, 0.45, 3.85, 7.25, 10.65, 12.92]) {
       addBox(6.32, 2.41, mz, 0.24, 3.38, 0.16, mullionMat, false);
     }
-    addBox(6.32, 0.78, 0, 0.26, 0.14, 12.8, mullionMat, false);
-    addBox(6.32, 4.04, 0, 0.26, 0.14, 12.8, mullionMat, false);
+    addBox(6.32, 0.78, 3.32, 0.26, 0.14, 19.35, mullionMat, false);
+    addBox(6.32, 4.04, 3.32, 0.26, 0.14, 19.35, mullionMat, false);
+
+    // GRAND FRONT STREET ENTRANCE WALL (z = +13.4): Panoramic Picture Windows + Double Walnut/Glass Customer Entry Doors (x ∈ [0.25, 3.35])!
+    addBrickBox(-6.55, 2.3, 13.4, 0.7, 4.6, 0.5, false);
+    addBrickBox(6.15, 2.3, 13.4, 0.7, 4.6, 0.5, false);
+    addBrickBox(-3.0, 0.37, 13.4, 6.5, 0.74, 0.5, false); // Left picture window knee wall
+    addBrickBox(4.75, 0.37, 13.4, 2.9, 0.74, 0.5, false); // Right picture window knee wall
+    addBrickBox(-0.2, 4.32, 13.4, 13.4, 0.56, 0.5, false); // Upper brick lintel
+    physics.addStaticBox(0, 2.3, 13.5, 15, 4.6, 0.4);
+    for (const fx of [-6.2, -3.0, 0.25, 3.35, 5.95]) {
+      addBox(fx, 2.41, 13.32, 0.18, 3.38, 0.24, mullionMat, false);
+    }
+    addBox(-3.0, 0.78, 13.32, 6.5, 0.14, 0.26, mullionMat, false);
+    addBox(4.65, 0.78, 13.32, 2.7, 0.14, 0.26, mullionMat, false);
+    addBox(-0.15, 4.04, 13.32, 12.4, 0.14, 0.26, mullionMat, false);
+
+    // ZONE DIVIDER ARCHWAY (z = +4.4): Brick Archway Pier & Overhead Timber Lintel cleanly separating Back Kitchen from Front Storefront Café!
+    addBrickBox(0.26, 2.3, 4.4, 0.42, 4.6, 0.54, true);
+    addBox(-0.22, 4.08, 4.4, 12.75, 0.36, 0.34, ceilingBeamMat, false);
 
     const rainGlassTex = getRainGlassTex();
-    // Crystal-clear rainy twilight storefront glass (delicate rain streaks & glistening drops without milky blue washout!)
+    // Dynamic Window Glass (crystal clear in Morning/Daytime -> rain-beaded at Stormy Night!)
     const glassMat = new THREE.MeshBasicMaterial({
       color: 0xd8ecff,
       map: rainGlassTex,
@@ -1407,29 +1917,41 @@ export class BakeryPrologue {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const rightWindowGlass = new THREE.Mesh(new THREE.PlaneGeometry(12.56, 3.26), glassMat);
+    this.windowGlassMat = glassMat;
+    const rightWindowGlass = new THREE.Mesh(new THREE.PlaneGeometry(19.2, 3.26), glassMat);
     rightWindowGlass.rotation.y = -Math.PI / 2;
-    rightWindowGlass.position.set(6.36, 2.41, 0);
+    rightWindowGlass.position.set(6.36, 2.41, 3.32);
     rightWindowGlass.renderOrder = 14;
     rightWindowGlass.userData.skipNormalOutline = true;
-    this.group.add(rightWindowGlass);
-    physics.addStaticBox(6.4, 2.41, 0, 0.2, 3.26, 12.6);
+    const frontWindowGlass = new THREE.Mesh(new THREE.PlaneGeometry(12.2, 3.26), glassMat);
+    frontWindowGlass.position.set(-0.1, 2.41, 13.36);
+    frontWindowGlass.renderOrder = 14;
+    frontWindowGlass.userData.skipNormalOutline = true;
+    this.group.add(rightWindowGlass, frontWindowGlass);
+    physics.addStaticBox(6.4, 2.41, 3.32, 0.2, 3.26, 19.4);
 
-    // Cozy Enclosed Dark-Stained Loft Timber Ceiling + Timber Beams (clamped strictly inside x ∈ [-6.6, +6.15] so beams NEVER poke out into the storefront windows!)
-    addBox(0, 4.6, 0, 16, 0.4, 14, ceilingMat, true);
-    for (const bz of [-4.6, -2.0, 0.8, 3.8]) {
-      addBox(-0.22, 4.34, bz, 12.75, 0.22, 0.24, ceilingBeamMat, false);
+    // Cozy Enclosed Dark-Stained Loft Timber Ceiling + Watertight Perimeter Cornice Beams (ZERO exterior sky leak along ceiling-wall corners!)
+    addBox(0, 4.6, 3.3, 17.2, 0.44, 22.4, ceilingMat, true);
+    for (const bz of [-4.6, -2.0, 0.8, 7.6, 10.8]) {
+      addBox(-0.22, 4.34, bz, 13.4, 0.22, 0.24, ceilingBeamMat, false);
     }
+    // Perimeter dark-walnut ceiling soffit crown beams sealing ALL 4 ceiling-wall edges 100% light-tight!
+    addBox(6.18, 4.34, 3.3, 0.44, 0.34, 21.4, ceilingBeamMat, false);
+    addBox(-6.54, 4.34, 3.3, 0.44, 0.34, 21.4, ceilingBeamMat, false);
+    addBox(-0.18, 4.34, 13.18, 13.4, 0.34, 0.44, ceilingBeamMat, false);
+    addBox(-0.18, 4.34, -6.78, 13.4, 0.34, 0.44, ceilingBeamMat, false);
 
-    // Warm Wooden Prep Counters & Hand-Inked Raised-Panel Walnut Cabinetry (concept-matched!)
+    // Warm Wooden Prep Counters & Hand-Inked Raised-Panel Walnut Cabinetry (matte butcher-block roughness kills plastic glare!)
     const woodPbr = ProceduralPBR.woodCounter(3, 1);
     const woodMat = createStylizedMaterial({
       map: woodPbr.map,
       normalMap: woodPbr.normalMap,
       normalScale: 1.05,
       roughnessMap: woodPbr.roughnessMap,
+      roughness: 0.86,
+      metalness: 0.02,
       rimColor: 0xffcf77,
-      rimStrength: 0.18,
+      rimStrength: 0.14,
     });
     const cabPbr = ProceduralPBR.walnutCabinet(3, 1);
     const baseCabinetMat = createStylizedMaterial({
@@ -1944,21 +2466,54 @@ export class BakeryPrologue {
     }
     addRectAOShadow(1.07, 0.013, -6.15, 1.22, 0.92, 0.86);
 
+    // Double Walnut & Glass Customer Entrance Doors at Front Street Wall (x = 1.8, z = 13.32) with Brass Push Handles & Overhead Shop Bell!
+    for (const dx of [0.32, 1.8, 3.28]) {
+      addBox(dx, 1.98, 13.3, 0.13, 3.96, 0.28, darkWalnutMat, false);
+    }
+    addBox(1.8, 2.86, 13.3, 3.04, 0.12, 0.24, darkWalnutMat, false); // Transom rail
+    addBox(1.06, 0.46, 13.3, 1.38, 0.92, 0.18, baseCabinetMat, false); // Left door kickboard
+    addBox(2.54, 0.46, 13.3, 1.38, 0.92, 0.18, baseCabinetMat, false); // Right door kickboard
+    addBox(1.8, 0.03, 13.26, 3.05, 0.05, 0.34, brassMat, false); // Brass entrance threshold
+    for (const hx of [1.62, 1.98]) {
+      addBox(hx, 1.24, 13.14, 0.035, 0.38, 0.035, brassMat, false);
+      addBox(hx, 1.4, 13.21, 0.035, 0.035, 0.12, brassMat, false);
+      addBox(hx, 1.08, 13.21, 0.035, 0.035, 0.12, brassMat, false);
+    }
+    // Overhead brass entrance shopkeeper's chime bell!
+    const shopBell = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.11, 12), brassMat);
+    shopBell.position.set(1.8, 2.74, 13.12);
+    this.group.add(shopBell);
+
     // =========================================================================
-    // ARTISAN FRENCH PÂTISSERIE SLANTED GLASS DISPLAY SHOWCASE (-4.2, 0, 3.6)
-    // Crystal-clear specular display glass (ZERO rain streaks!), brass & wrought-iron frame,
-    // honed cream-marble deck, floating mid glass shelf & warm interior LED showcase valance!
+    // FRONT STOREFRONT ARTISAN PÂTISSERIE SLANTED DISPLAY SHOWCASE (-4.2, 0, 4.4)
+    // Rotated 180° so slanted museum glass faces CUSTOMERS (+Z) and rear sliding
+    // service doors face the BAKER (-Z), seamlessly joined to the Front Order Counter!
     // =========================================================================
     const caseX = -4.2;
-    const caseZ = 3.6;
+    const caseZ = 4.4;
     const caseW = 4.24;
     const caseD = 1.22;
-    // Paneled walnut base + dark recessed toe-kick + honed warm cream-marble showcase deck
-    addBox(caseX, 0.04, caseZ, caseW - 0.16, 0.08, caseD - 0.14, darkWalnutMat, false);
-    addBox(caseX, 0.54, caseZ, caseW, 0.92, caseD, baseCabinetMat, true);
+    const showcaseGrp = new THREE.Group();
+    showcaseGrp.position.set(caseX, 0, caseZ);
+    showcaseGrp.rotation.y = Math.PI; // Slanted glass faces +Z (front storefront customers!), service side faces -Z (baker!)
+    this.group.add(showcaseGrp);
+
+    const addCaseBox = (x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: THREE.Material) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      showcaseGrp.add(m);
+      return m;
+    };
+
+    // Paneled walnut base + dark recessed toe-kick + honed veined Calacatta marble showcase deck
+    addCaseBox(0, 0.04, 0, caseW - 0.16, 0.08, caseD - 0.14, darkWalnutMat);
+    addCaseBox(0, 0.54, 0, caseW, 0.92, caseD, baseCabinetMat);
+    physics.addStaticBox(caseX, 0.54, caseZ, caseW, 0.92, caseD);
     for (const dx of [-1.42, 0.0, 1.42]) {
-      addBox(caseX + dx, 0.54, caseZ - caseD * 0.5 - 0.015, 1.18, 0.68, 0.035, cabinetTrimMat, false);
-      addBox(caseX + dx, 0.86, caseZ - caseD * 0.5 - 0.03, 0.24, 0.025, 0.025, brassMat, false);
+      addCaseBox(dx, 0.54, -caseD * 0.5 - 0.015, 1.18, 0.68, 0.035, cabinetTrimMat);
+      addCaseBox(dx, 0.86, -caseD * 0.5 - 0.03, 0.24, 0.025, 0.025, brassMat);
     }
     const marbleDeckMat = createStylizedMaterial({
       color: 0xffffff,
@@ -1968,10 +2523,10 @@ export class BakeryPrologue {
       rimColor: 0xfff8ec,
       rimStrength: 0.22,
     });
-    addBox(caseX, 1.04, caseZ, caseW + 0.12, 0.08, caseD + 0.1, marbleDeckMat, false, false);
+    addCaseBox(0, 1.04, 0, caseW + 0.12, 0.08, caseD + 0.1, marbleDeckMat);
     addRectAOShadow(caseX, 0.013, caseZ, caseW + 0.65, caseD + 0.65, 0.92);
 
-    // Custom GLSL Fresnel + Studio Glare FrontSide Museum Showcase Glass (crystal-clear pastries inside, crisp visible glass sheen outside!)
+    // Custom GLSL Fresnel + Studio Glare FrontSide Museum Showcase Glass
     const showcaseGlassMat = createDisplayGlassShaderMat(getDisplayCaseGlassTex());
     const shelfGlassMat = new THREE.MeshBasicMaterial({
       color: 0xd0ece6,
@@ -1981,67 +2536,61 @@ export class BakeryPrologue {
       side: THREE.DoubleSide,
     });
 
-    // Showcase geometry dimensions: bottom z ∈ [3.02, 4.18], top z ∈ [3.26, 4.18], y ∈ [1.08, 1.82]
     const glassW = 4.08;
     const baseY = 1.08;
     const topY = 1.82;
     const hCase = topY - baseY; // 0.74m
-    const frontBotZ = caseZ - 0.56; // 3.04
-    const frontTopZ = caseZ - 0.34; // 3.26
-    const backZ = caseZ + 0.54; // 4.14
+    const frontBotZ = -0.56;
+    const frontTopZ = -0.34;
+    const backZ = 0.54;
     const slantDx = frontTopZ - frontBotZ; // 0.22
     const slantLen = Math.hypot(hCase, slantDx);
-    const slantTilt = Math.atan2(slantDx, hCase); // leans inward toward +Z
+    const slantTilt = Math.atan2(slantDx, hCase);
 
-    // 100% Unified Matte-Black Forged Wrought-Iron Perimeter Frame & Mullions (flush on veined marble deck!)
-    addBox(caseX, baseY + 0.014, frontBotZ, glassW + 0.06, 0.028, 0.036, mullionMat, false);
-    addBox(caseX, topY, frontTopZ, glassW + 0.06, 0.036, 0.042, mullionMat, false);
-    addBox(caseX, topY, backZ, glassW + 0.06, 0.036, 0.042, mullionMat, false);
-    addBox(caseX, baseY + 0.014, backZ, glassW + 0.06, 0.028, 0.036, mullionMat, false);
+    addCaseBox(0, baseY + 0.014, frontBotZ, glassW + 0.06, 0.028, 0.036, mullionMat);
+    addCaseBox(0, topY, frontTopZ, glassW + 0.06, 0.036, 0.042, mullionMat);
+    addCaseBox(0, topY, backZ, glassW + 0.06, 0.036, 0.042, mullionMat);
+    addCaseBox(0, baseY + 0.014, backZ, glassW + 0.06, 0.028, 0.036, mullionMat);
 
-    // Unified Sleek Matte-Black Wrought-Iron Front & Rear Mullions (clean architectural continuity!)
     for (const mx of [-glassW * 0.5, -glassW * 0.165, glassW * 0.165, glassW * 0.5]) {
       const isOuter = Math.abs(mx) > glassW * 0.45;
       const frontPost = new THREE.Mesh(
         new THREE.BoxGeometry(isOuter ? 0.036 : 0.024, slantLen, isOuter ? 0.036 : 0.026),
         mullionMat
       );
-      frontPost.position.set(caseX + mx, (baseY + topY) * 0.5, (frontBotZ + frontTopZ) * 0.5);
+      frontPost.position.set(mx, (baseY + topY) * 0.5, (frontBotZ + frontTopZ) * 0.5);
       frontPost.rotation.x = slantTilt;
-      this.group.add(frontPost);
+      showcaseGrp.add(frontPost);
 
       const rearPost = new THREE.Mesh(
         new THREE.BoxGeometry(isOuter ? 0.036 : 0.022, hCase, isOuter ? 0.036 : 0.022),
         mullionMat
       );
-      rearPost.position.set(caseX + mx, (baseY + topY) * 0.5, backZ);
-      this.group.add(rearPost);
+      rearPost.position.set(mx, (baseY + topY) * 0.5, backZ);
+      showcaseGrp.add(rearPost);
 
       if (isOuter) {
-        addBox(caseX + mx, topY, (frontTopZ + backZ) * 0.5, 0.036, 0.036, backZ - frontTopZ, mullionMat, false);
-        addBox(caseX + mx, baseY + 0.014, (frontBotZ + backZ) * 0.5, 0.036, 0.028, backZ - frontBotZ, mullionMat, false);
+        addCaseBox(mx, topY, (frontTopZ + backZ) * 0.5, 0.036, 0.036, backZ - frontTopZ, mullionMat);
+        addCaseBox(mx, baseY + 0.014, (frontBotZ + backZ) * 0.5, 0.036, 0.028, backZ - frontBotZ, mullionMat);
       }
     }
 
-    // Slanted Front Crystal-Clear Glass Pane (FrontSide facing -Z customer side cleanly!)
     const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(glassW, slantLen), showcaseGlassMat);
     frontGlass.rotation.order = 'YXZ';
     frontGlass.rotation.y = Math.PI;
     frontGlass.rotation.x = -slantTilt;
-    frontGlass.position.set(caseX, (baseY + topY) * 0.5, (frontBotZ + frontTopZ) * 0.5);
+    frontGlass.position.set(0, (baseY + topY) * 0.5, (frontBotZ + frontTopZ) * 0.5);
     frontGlass.renderOrder = 10;
     frontGlass.userData.skipNormalOutline = true;
-    this.group.add(frontGlass);
+    showcaseGrp.add(frontGlass);
 
-    // Top Horizontal Crystal-Clear Glass Counter Lid (FrontSide facing +Y!)
     const topGlass = new THREE.Mesh(new THREE.PlaneGeometry(glassW, backZ - frontTopZ), showcaseGlassMat);
     topGlass.rotation.x = -Math.PI / 2;
-    topGlass.position.set(caseX, topY, (frontTopZ + backZ) * 0.5);
+    topGlass.position.set(0, topY, (frontTopZ + backZ) * 0.5);
     topGlass.renderOrder = 10;
     topGlass.userData.skipNormalOutline = true;
-    this.group.add(topGlass);
+    showcaseGrp.add(topGlass);
 
-    // Outward-Facing FrontSide Left (-X) & Right (+X) Sloped Trapezoid End Glass Panes (ZERO double-sided alpha stacking!)
     const sideDepth = backZ - frontBotZ;
     const sideShapeL = new THREE.Shape();
     sideShapeL.moveTo(0, 0);
@@ -2051,7 +2600,7 @@ export class BakeryPrologue {
     sideShapeL.closePath();
     const sgL = new THREE.Mesh(new THREE.ShapeGeometry(sideShapeL), showcaseGlassMat);
     sgL.rotation.y = -Math.PI / 2;
-    sgL.position.set(caseX - glassW * 0.5, baseY, frontBotZ);
+    sgL.position.set(-glassW * 0.5, baseY, frontBotZ);
     sgL.renderOrder = 10;
     sgL.userData.skipNormalOutline = true;
 
@@ -2063,115 +2612,173 @@ export class BakeryPrologue {
     sideShapeR.closePath();
     const sgR = new THREE.Mesh(new THREE.ShapeGeometry(sideShapeR), showcaseGlassMat);
     sgR.rotation.y = Math.PI / 2;
-    sgR.position.set(caseX + glassW * 0.5, baseY, backZ);
+    sgR.position.set(glassW * 0.5, baseY, backZ);
     sgR.renderOrder = 10;
     sgR.userData.skipNormalOutline = true;
-    this.group.add(sgL, sgR);
+    showcaseGrp.add(sgL, sgR);
 
-    // Outward-Facing FrontSide Rear Sliding Service Glass (+Z side - invisible from front so ZERO haze over chalkboard!)
     const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(glassW, hCase), showcaseGlassMat);
-    rearGlass.position.set(caseX, (baseY + topY) * 0.5, backZ);
+    rearGlass.position.set(0, (baseY + topY) * 0.5, backZ);
     rearGlass.renderOrder = 10;
     rearGlass.userData.skipNormalOutline = true;
-    this.group.add(rearGlass);
+    showcaseGrp.add(rearGlass);
     for (const px of [-0.14, 0.14]) {
-      addBox(caseX + px, baseY + 0.34, backZ + 0.02, 0.024, 0.12, 0.024, brassMat, false);
+      addCaseBox(px, baseY + 0.34, backZ + 0.02, 0.024, 0.12, 0.024, brassMat);
     }
 
-    // Single Continuous Ultra-Clear Tempered Glass Upper Pastry Shelf (seated at baseY+0.31 cleanly below eye level so EVERY pastry & cake stand base reads unmistakably ON TOP of the glass!)
     const midShelfY = baseY + 0.31;
     const shelfW = glassW - 0.06;
     const shelfD = 0.48;
-    const shelfZ = caseZ + 0.18;
+    const shelfZ = 0.18;
     const midShelfTop = new THREE.Mesh(new THREE.PlaneGeometry(shelfW, shelfD), shelfGlassMat);
     midShelfTop.rotation.x = -Math.PI / 2;
-    midShelfTop.position.set(caseX, midShelfY, shelfZ);
+    midShelfTop.position.set(0, midShelfY, shelfZ);
     midShelfTop.renderOrder = 8;
     midShelfTop.userData.skipNormalOutline = true;
     const glassEdgeMat = new THREE.MeshBasicMaterial({ color: 0x9cd6cc, transparent: true, opacity: 0.32, depthWrite: false });
     const shelfFrontEdge = new THREE.Mesh(new THREE.BoxGeometry(shelfW, 0.01, 0.01), glassEdgeMat);
-    shelfFrontEdge.position.set(caseX, midShelfY - 0.005, shelfZ - shelfD * 0.5);
+    shelfFrontEdge.position.set(0, midShelfY - 0.005, shelfZ - shelfD * 0.5);
     shelfFrontEdge.renderOrder = 9;
     shelfFrontEdge.userData.skipNormalOutline = true;
     const shelfSideEdgeL = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, shelfD), glassEdgeMat);
-    shelfSideEdgeL.position.set(caseX - shelfW * 0.5, midShelfY - 0.005, shelfZ);
+    shelfSideEdgeL.position.set(-shelfW * 0.5, midShelfY - 0.005, shelfZ);
     shelfSideEdgeL.userData.skipNormalOutline = true;
     const shelfSideEdgeR = shelfSideEdgeL.clone();
-    shelfSideEdgeR.position.x = caseX + shelfW * 0.5;
-    this.group.add(midShelfTop, shelfFrontEdge, shelfSideEdgeL, shelfSideEdgeR);
-    // 4 Crisp Brushed-Chrome Cantilever Support Arms + Rear Vertical Standards visibly grounding the shelf into the case frame!
+    shelfSideEdgeR.position.x = shelfW * 0.5;
+    showcaseGrp.add(midShelfTop, shelfFrontEdge, shelfSideEdgeL, shelfSideEdgeR);
     for (const bx of [-1.96, -0.66, 0.66, 1.96]) {
-      addBox(caseX + bx, midShelfY - 0.018, shelfZ, 0.022, 0.022, shelfD + 0.04, steelMat, false);
-      addBox(caseX + bx, midShelfY - 0.065, backZ - 0.075, 0.02, 0.085, 0.14, steelMat, false);
-      addBox(caseX + bx, baseY + hCase * 0.5, backZ - 0.022, 0.026, hCase - 0.04, 0.024, steelMat, false);
+      addCaseBox(bx, midShelfY - 0.018, shelfZ, 0.022, 0.022, shelfD + 0.04, steelMat);
+      addCaseBox(bx, midShelfY - 0.065, backZ - 0.075, 0.02, 0.085, 0.14, steelMat);
+      addCaseBox(bx, baseY + hCase * 0.5, backZ - 0.022, 0.026, hCase - 0.04, 0.024, steelMat);
     }
-    // (Warm corner & chalkboard bounce combined into chalkLight below to keep total PointLight count lean & GPU-fast!)
-
-    // Shielded Hooded Interior Showcase Light Valance + Warm Golden Showcase Light (consolidated single light keeps shader fast!)
-    addBox(caseX, topY - 0.026, frontTopZ + 0.048, glassW - 0.04, 0.044, 0.068, mullionMat, false);
-    const bayLight = new THREE.PointLight(0xffd284, 4.6, 5.8, 1.55);
-    bayLight.position.set(caseX, topY - 0.1, caseZ - 0.04);
+    addCaseBox(0, topY - 0.026, frontTopZ + 0.048, glassW - 0.04, 0.044, 0.068, mullionMat);
+    const bayLight = new THREE.PointLight(0xffd284, 4.6, 6.2, 1.5);
+    bayLight.position.set(caseX, topY - 0.1, caseZ + 0.06);
     this.group.add(bayLight);
     this.warmLights.push(bayLight);
     this.lights.push(bayLight);
 
     const pastries = ModelFactory.createPastryAssortment();
-    pastries.position.set(caseX, baseY, caseZ);
-    this.group.add(pastries);
+    pastries.position.set(0, baseY, 0);
+    showcaseGrp.add(pastries);
+
+    // FRONT CAFÉ ORDER COUNTER, CASH REGISTER, ESPRESSO MACHINE, BISTRO TABLES, CHAIRS, STANCHIONS, SIGNAGE & STEAM!
+    this.frontCafeRig = buildFrontCafeAndHeroDetails(
+      this.group,
+      physics,
+      { woodMat, baseCabinetMat, cabinetTrimMat, darkWalnutMat, brassMat, steelMat, mullionMat, copperPotMat, ceramicPlateMat },
+      addRectAOShadow,
+      addContactShadow
+    );
+
+    // 3 Living Articulated Stylized Neighborhood Bakery Customers (spawned during Part 2 Daytime Rush!)
+    this.customers = [
+      createCustomerCharacter('mrs_higgins'),
+      createCustomerCharacter('officer_barnaby'),
+      createCustomerCharacter('zoe_stargazer'),
+    ];
+    for (const c of this.customers) {
+      c.group.position.set(1.8, 0, 12.6);
+      this.group.add(c.group);
+    }
 
     // Hanging Copper Pots & Pans Rack over the central island!
     const panRack = ModelFactory.createCopperPanRack();
     panRack.position.set(0, 3.45, -0.5);
     this.group.add(panRack);
 
-    // Subtle Volumetric Warm Dust Shaft (ultra-delicate so brick oven & fire stay razor-crisp!)
-    const shaft = ModelFactory.createVolumetricShaft(1.5, 3.3, 4.6, 0xffe4ad, 0.024);
+    // Subtle Volumetric Warm Dust Shaft (hidden in floor mirror pass so zero ghost orbs reflect on tiles!)
+    const shaft = ModelFactory.createVolumetricShaft(1.5, 3.3, 4.6, 0xffe4ad, 0.022);
     shaft.position.set(0, 2.3, -0.5);
     this.group.add(shaft);
+    this.mirrorHiddenObjs.push(shaft);
     if (shaft.userData.animatedShaderMat) {
       this.animatedShaderMats.push(shaft.userData.animatedShaderMat);
     }
 
-    // Room-Wide Seamless Planar Floor Reflection + Uniform 1:1 Quarry Tile Surface (muted antique quarry stone sheen — ZERO neon reflection!)
-    const bakeryMirror = new Reflector(new THREE.PlaneGeometry(16, 14), {
+    // Delicate Golden Sunlit Diagonal Window Sunbeam Shafts + Crisp Floor/Island Sunlight Patches (visible ONLY during Morning & Daytime!)
+    const sunPatchMat = new THREE.MeshBasicMaterial({
+      color: 0xffe4a6,
+      transparent: true,
+      opacity: 0.16,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    for (const [sbZ, sbColor] of [[-1.6, 0xffd288], [1.8, 0xffe4a8], [7.8, 0xffecc0]] as const) {
+      const sunShaft = ModelFactory.createVolumetricShaft(0.85, 2.0, 5.8, sbColor, 0.02);
+      sunShaft.position.set(3.5, 1.95, sbZ);
+      sunShaft.rotation.z = -0.78;
+      sunShaft.userData.skipNormalOutline = true;
+      this.group.add(sunShaft);
+      this.daySunbeamMeshes.push(sunShaft);
+      this.mirrorHiddenObjs.push(sunShaft);
+      if (sunShaft.userData.animatedShaderMat) {
+        this.animatedShaderMats.push(sunShaft.userData.animatedShaderMat);
+      }
+      // Sunlit window light patch projected cleanly across the quarry tiles!
+      const floorSun = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.5), sunPatchMat);
+      floorSun.rotation.x = -Math.PI / 2;
+      floorSun.position.set(2.9, 0.019, sbZ);
+      floorSun.userData.skipNormalOutline = true;
+      this.group.add(floorSun);
+      this.daySunbeamMeshes.push(floorSun);
+    }
+    const islandSun = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.45), sunPatchMat);
+    islandSun.rotation.x = -Math.PI / 2;
+    islandSun.position.set(1.2, 1.066, -0.45);
+    islandSun.userData.skipNormalOutline = true;
+    this.group.add(islandSun);
+    this.daySunbeamMeshes.push(islandSun);
+
+    // Room-Wide Subtle Satin Floor Reflection + Uniform 1:1 Quarry Tile Surface (hides halos/shafts during Reflector pass — ZERO ghost arrows/wet-ice streaks!)
+    const bakeryMirror = new Reflector(new THREE.PlaneGeometry(16, 22), {
       clipBias: 0.003,
       textureWidth: 512,
       textureHeight: 512,
-      color: 0x52463d,
+      color: 0x2a221d,
     });
     bakeryMirror.rotation.x = -Math.PI / 2;
-    bakeryMirror.position.set(0, 0.0, 0);
+    bakeryMirror.position.set(0, 0.0, 3.3);
     bakeryMirror.userData.skipNormalOutline = true;
     const origMirrorBeforeRender = bakeryMirror.onBeforeRender;
     bakeryMirror.onBeforeRender = (renderer, scn, cam, geometry, material, group) => {
+      const prevVis: boolean[] = [];
+      for (const obj of this.mirrorHiddenObjs) {
+        prevVis.push(obj.visible);
+        obj.visible = false;
+      }
       if (this.chefAvatar) {
+        this.chefAvatar.group.visible = true;
         this.chefAvatar.headGroup.visible = true;
       }
       try {
         origMirrorBeforeRender.call(bakeryMirror, renderer, scn, cam, geometry, material, group);
       } finally {
+        for (let i = 0; i < this.mirrorHiddenObjs.length; i++) {
+          this.mirrorHiddenObjs[i].visible = prevVis[i];
+        }
         if (this.chefAvatar) {
+          this.chefAvatar.group.visible = false;
           this.chefAvatar.headGroup.visible = false;
         }
       }
     };
     this.bakeryMirror = bakeryMirror;
 
-    const mirrorTint = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 14),
-      createStylizedMaterial({
-        map: tilePbr.map,
-        normalMap: tilePbr.normalMap,
-        normalScale: 1.05,
-        roughnessMap: tilePbr.roughnessMap,
-        transparent: true,
-        opacity: 0.71,
-        rimColor: 0x6488b4,
-        rimStrength: 0.1,
-      })
-    );
+    const mirrorTintMat = createStylizedMaterial({
+      map: tilePbr.map,
+      normalMap: tilePbr.normalMap,
+      normalScale: 1.05,
+      roughnessMap: tilePbr.roughnessMap,
+      transparent: true,
+      opacity: 0.88,
+      rimColor: 0x6488b4,
+      rimStrength: 0.08,
+    });
+    this.mirrorTintMat = mirrorTintMat;
+    const mirrorTint = new THREE.Mesh(new THREE.PlaneGeometry(16, 22), mirrorTintMat);
     mirrorTint.rotation.x = -Math.PI / 2;
-    mirrorTint.position.set(0, 0.008, 0);
+    mirrorTint.position.set(0, 0.008, 3.3);
     mirrorTint.receiveShadow = true;
     mirrorTint.userData.skipNormalOutline = true;
     this.group.add(bakeryMirror, mirrorTint);
@@ -2180,70 +2787,103 @@ export class BakeryPrologue {
     const flourDust = ModelFactory.createAmbientParticles(
       65,
       new THREE.Vector3(-7, 0.6, -6),
-      new THREE.Vector3(7, 3.8, 6),
+      new THREE.Vector3(7, 3.8, 12.5),
       [0xd8ccb8, 0xbdb09c],
       0.032
     );
     this.group.add(flourDust);
 
     // =========================================================================
-    // OUTSIDE RAINY TWILIGHT CITY STREET, VARIED 3D TOWNHOUSES, RECEDING AVENUE,
-    // SCULPTED STREETLAMPS, VINTAGE SEDAN, 3D FALLING RAIN & HOVERING UFO VISTA!
-    // Covers BOTH right storefront windows (x > 6.4) AND back-right open glass door (z < -7)!
+    // OUTSIDE CITY STREET, VARIED 3D TOWNHOUSES, FRONT AVENUE VISTA,
+    // SCULPTED STREETLAMPS, VINTAGE SEDAN, DYNAMIC 3-PHASE SKY/RAIN & HOVERING UFO!
+    // Covers Right Storefront (x > 6.4), Back-Right Door (z < -7) AND Front Entrance (z > 13.4)!
     // =========================================================================
-    const rainySkyTex = getRainySkyTex();
-    const skyCurtainRight = new THREE.Mesh(
-      new THREE.PlaneGeometry(54, 26),
-      new THREE.MeshBasicMaterial({ map: rainySkyTex, depthWrite: false })
-    );
+    const initialSkyTex =
+      this.timeOfDay === 'morning'
+        ? getMorningSkyTex()
+        : this.timeOfDay === 'daytime'
+          ? getDaytimeSkyTex()
+          : getRainySkyTex();
+    const skyMatRight = new THREE.MeshBasicMaterial({ map: initialSkyTex, depthWrite: false });
+    const skyMatBack = new THREE.MeshBasicMaterial({ map: initialSkyTex, depthWrite: false });
+    const skyMatFront = new THREE.MeshBasicMaterial({ map: initialSkyTex, depthWrite: false });
+    this.skyMats.push(skyMatRight, skyMatBack, skyMatFront);
+
+    const skyCurtainRight = new THREE.Mesh(new THREE.PlaneGeometry(76, 28), skyMatRight);
     skyCurtainRight.rotation.y = -Math.PI / 2;
-    skyCurtainRight.position.set(35.0, 9.5, -2.0);
+    skyCurtainRight.position.set(35.0, 9.5, 4.0);
     skyCurtainRight.userData.skipNormalOutline = true;
     this.group.add(skyCurtainRight);
 
-    // Seamless sky curtain behind the open back-right glass storefront door (z = -28)
-    const skyCurtainBack = new THREE.Mesh(
-      new THREE.PlaneGeometry(54, 26),
-      new THREE.MeshBasicMaterial({ map: rainySkyTex, depthWrite: false })
-    );
+    const skyCurtainBack = new THREE.Mesh(new THREE.PlaneGeometry(54, 26), skyMatBack);
     skyCurtainBack.position.set(12.0, 9.5, -27.5);
     skyCurtainBack.userData.skipNormalOutline = true;
     this.group.add(skyCurtainBack);
 
-    // Rich 1024px Rain-Slicked Asphalt & Granite Sidewalk Street with Shimmering Reflections!
-    // Elevated street grade (y = 0.64, authentic sunken brownstone bakery!) reveals a generous shimmering wet street band & glossy sedan above the lowered café bar!
+    const skyCurtainFront = new THREE.Mesh(new THREE.PlaneGeometry(66, 26), skyMatFront);
+    skyCurtainFront.rotation.y = Math.PI;
+    skyCurtainFront.position.set(4.0, 9.5, 36.5);
+    skyCurtainFront.userData.skipNormalOutline = true;
+    this.group.add(skyCurtainFront);
+
     const streetY = 0.64;
     const wetStreetTex = getWetStreetTex();
+    const dayStreetTex = getDayStreetTex();
     const streetMat = new THREE.MeshBasicMaterial({ map: wetStreetTex });
-    const wetStreet = new THREE.Mesh(new THREE.PlaneGeometry(19, 52), streetMat);
+    this.exteriorTintMats.push(streetMat);
+    this.dayNightMatSwaps.push({ mat: streetMat, dayTex: dayStreetTex, nightTex: wetStreetTex });
+    const wetStreet = new THREE.Mesh(new THREE.PlaneGeometry(19, 68), streetMat);
     wetStreet.rotation.x = -Math.PI / 2;
-    wetStreet.position.set(16.25, streetY, -4.0); // x ∈ [6.75, 25.75] — strictly outside x = +6.65 exterior wall!
+    wetStreet.position.set(16.25, streetY, 4.0);
     wetStreet.userData.skipNormalOutline = true;
     this.group.add(wetStreet);
 
-    // Cross-street wet asphalt strictly OUTSIDE the back brick wall (z ∈ [-21.3, -7.3], NEVER entering z > -7.25!)
-    const backCrossStreet = new THREE.Mesh(new THREE.PlaneGeometry(14, 28), streetMat);
+    // Cross-street outside back door (strictly z < -7.2) + front cross-street (strictly z > 13.7 — ZERO street plane poking inside bakery!)
+    const backCrossStreet = new THREE.Mesh(new THREE.PlaneGeometry(18, 34), streetMat);
     backCrossStreet.rotation.x = -Math.PI / 2;
     backCrossStreet.rotation.z = Math.PI / 2;
-    backCrossStreet.position.set(4.5, streetY - 0.01, -14.3);
+    backCrossStreet.position.set(4.5, streetY - 0.01, -16.25);
     backCrossStreet.userData.skipNormalOutline = true;
-    this.group.add(backCrossStreet);
+    const frontCrossStreet = new THREE.Mesh(new THREE.PlaneGeometry(15, 36), streetMat);
+    frontCrossStreet.rotation.x = -Math.PI / 2;
+    frontCrossStreet.rotation.z = Math.PI / 2;
+    frontCrossStreet.position.set(3.5, streetY - 0.01, 21.3);
+    frontCrossStreet.userData.skipNormalOutline = true;
+    this.group.add(backCrossStreet, frontCrossStreet);
 
-    // Raised wet stone sidewalk curbs along bakery exterior & opposite townhouses
     const curbMat = createStylizedMaterial({ color: 0x3b4858, roughness: 0.35, metalness: 0.2, rimColor: 0x8fb0d0, rimStrength: 0.25 });
-    const nearCurb = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 42), curbMat);
-    nearCurb.position.set(7.85, streetY + 0.05, -2.5); // x ∈ [6.75, 8.95] — strictly outside bakery wall!
+    const nearCurb = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 58), curbMat);
+    nearCurb.position.set(7.85, streetY + 0.05, 4.5);
     nearCurb.userData.skipNormalOutline = true;
-    const farCurb = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 48), curbMat);
-    farCurb.position.set(18.8, streetY + 0.05, -2.5);
+    const farCurb = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 62), curbMat);
+    farCurb.position.set(18.8, streetY + 0.05, 4.5);
     farCurb.userData.skipNormalOutline = true;
-    this.group.add(nearCurb, farCurb);
+    const frontSidewalk = new THREE.Mesh(new THREE.BoxGeometry(18, 0.14, 2.8), curbMat);
+    frontSidewalk.position.set(0.2, streetY + 0.05, 14.95);
+    frontSidewalk.userData.skipNormalOutline = true;
+    const backSidewalk = new THREE.Mesh(new THREE.BoxGeometry(26, 0.14, 2.8), curbMat);
+    backSidewalk.position.set(4.5, streetY + 0.05, -14.8);
+    backSidewalk.userData.skipNormalOutline = true;
+    this.group.add(nearCurb, farCurb, frontSidewalk, backSidewalk);
 
-    // Three Distinct Architectural Townhouse Facade Materials + Weathered Brick Side-Wall Material (ZERO untextured gray boxes!)
-    const bldWarmMat = new THREE.MeshBasicMaterial({ map: getTownhouseWarmBrickTex() });
-    const bldCafeMat = new THREE.MeshBasicMaterial({ map: getTownhouseCafeAwningTex() });
-    const bldDistMat = new THREE.MeshBasicMaterial({ map: getTownhouseDistantSlateTex() });
+    // Three Distinct Architectural Townhouse Facade Materials with TRUE Daytime Sunlit vs Rainy Night Texture Swaps!
+    const nightWarmTex = getTownhouseWarmBrickTex();
+    const nightCafeTex = getTownhouseCafeAwningTex();
+    const nightDistTex = getTownhouseDistantSlateTex();
+    const dayWarmTex = getDayTownhouseWarmTex();
+    const dayCafeTex = getDayTownhouseCafeTex();
+    const dayDistTex = getDayTownhouseDistTex();
+
+    const bldWarmMat = new THREE.MeshBasicMaterial({ map: nightWarmTex });
+    const bldCafeMat = new THREE.MeshBasicMaterial({ map: nightCafeTex });
+    const bldDistMat = new THREE.MeshBasicMaterial({ map: nightDistTex });
     const bldSideMat = new THREE.MeshBasicMaterial({ map: getTownhouseSideBrickTex() });
+    this.exteriorTintMats.push(bldWarmMat, bldCafeMat, bldDistMat, bldSideMat);
+    this.dayNightMatSwaps.push(
+      { mat: bldWarmMat, dayTex: dayWarmTex, nightTex: nightWarmTex },
+      { mat: bldCafeMat, dayTex: dayCafeTex, nightTex: nightCafeTex },
+      { mat: bldDistMat, dayTex: dayDistTex, nightTex: nightDistTex }
+    );
     const corniceStoneMat = createStylizedMaterial({ color: 0x394352, roughness: 0.72, rimColor: 0x89a8c8, rimStrength: 0.28 });
     const awningGreenMat = createStylizedMaterial({ color: 0x1d4d42, roughness: 0.78, rimColor: 0x6ea89c, rimStrength: 0.24 });
     const awningStripeMat = createStylizedMaterial({ color: 0x13352e, roughness: 0.82 });
@@ -2351,24 +2991,102 @@ export class BakeryPrologue {
     addFireEscape(18.6, streetY + 8.25, 1.35, 2.35);
     addFireEscape(18.6, streetY + 4.9, 5.1, 2.15);
 
-    // 3. Far Right Continuation Townhouse (eliminates ANY empty blue void at right window edge!)
+    // 3. Far Right Continuation Townhouses (spanning cleanly past Front Café Windows z = +13.4!)
     const bldFarRight = new THREE.Mesh(new THREE.BoxGeometry(5.6, 11.8, 7.8), makeBldMats('negX', bldWarmMat));
     bldFarRight.position.set(22.0, streetY + 5.7, 11.0);
-    bldFarRight.traverse((o) => {
-      o.userData.skipNormalOutline = true;
-    });
-    this.group.add(bldFarRight);
+    const bldFrontCorner = new THREE.Mesh(new THREE.BoxGeometry(5.6, 12.2, 8.2), makeBldMats('negX', bldCafeMat));
+    bldFrontCorner.position.set(22.0, streetY + 5.9, 19.0);
+    for (const o of [bldFarRight, bldFrontCorner]) {
+      o.traverse((c) => {
+        c.userData.skipNormalOutline = true;
+      });
+      this.group.add(o);
+    }
     addProjectingAwning(19.2, streetY + 3.15, 11.0, 7.0, 1.25, 0);
+    addProjectingAwning(19.2, streetY + 3.25, 19.0, 7.2, 1.25, 0);
 
-    // 4. OPEN-SKY RECEDING MISTY CROSS-STREET AVENUE directly behind Hovering UFO (low distant 2-story silhouettes so stormy twilight clouds & sky open cleanly behind the UFO in 01, 03 & 06!)
-    const distAveLeft = new THREE.Mesh(new THREE.BoxGeometry(5.0, 5.4, 7.6), makeBldMats('negX', bldDistMat));
-    distAveLeft.position.set(31.2, streetY + 2.5, -8.0);
-    const distAveMid = new THREE.Mesh(new THREE.BoxGeometry(4.8, 4.4, 8.6), makeBldMats('negX', bldDistMat));
-    distAveMid.position.set(33.2, streetY + 2.0, -3.4);
-    const distAveGapSeal = new THREE.Mesh(new THREE.BoxGeometry(4.8, 5.0, 7.2), makeBldMats('negX', bldDistMat));
-    distAveGapSeal.position.set(30.4, streetY + 2.3, -0.4);
+    // 3B. GRAND FRONT AVENUE TOWNHOUSES & BAKERY FRONT AWNING (100% continuous sealed city block visible through Front Windows!)
+    const makeFrontBldMats = (mat: THREE.Material) => [bldSideMat, bldSideMat, bldSideMat, bldSideMat, bldSideMat, mat];
+    const frontBldFarL = new THREE.Mesh(new THREE.BoxGeometry(9.0, 11.8, 5.0), makeFrontBldMats(bldCafeMat));
+    frontBldFarL.position.set(-14.3, streetY + 5.7, 27.4);
+    const frontBldL = new THREE.Mesh(new THREE.BoxGeometry(8.9, 11.4, 5.0), makeFrontBldMats(bldWarmMat));
+    frontBldL.position.set(-5.7, streetY + 5.5, 27.6);
+    const frontBldMid = new THREE.Mesh(new THREE.BoxGeometry(8.9, 12.2, 5.0), makeFrontBldMats(bldCafeMat));
+    frontBldMid.position.set(2.8, streetY + 5.9, 27.2);
+    const frontBldR = new THREE.Mesh(new THREE.BoxGeometry(8.9, 11.0, 5.0), makeFrontBldMats(bldWarmMat));
+    frontBldR.position.set(11.3, streetY + 5.3, 27.8);
+    const frontBldFarR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 11.6, 5.0), makeFrontBldMats(bldCafeMat));
+    frontBldFarR.position.set(19.7, streetY + 5.6, 27.4);
+    for (const fb of [frontBldFarL, frontBldL, frontBldMid, frontBldR, frontBldFarR]) {
+      fb.traverse((c) => {
+        c.userData.skipNormalOutline = true;
+      });
+      this.group.add(fb);
+    }
+    // Striped emerald front awning projecting over Yum Yum's Bakery front sidewalk (z = 13.7 -> 15.1) + opposite café awning!
+    addProjectingAwning(0.0, streetY + 3.42, 13.65, 12.4, 1.45, Math.PI / 2);
+    addProjectingAwning(2.8, streetY + 3.15, 24.6, 7.6, 1.15, -Math.PI / 2);
+
+    // 4. OPEN-SKY RECEDING BROOKLYN BROWNSTONE AVENUE directly behind Hovering UFO (varied textured rooflines — ZERO flat grey/lavender placeholder blocks!)
+    const distAveLeft = new THREE.Mesh(new THREE.BoxGeometry(5.0, 6.2, 7.6), makeBldMats('negX', bldDistMat));
+    distAveLeft.position.set(31.2, streetY + 2.9, -8.0);
+    const distAveMid = new THREE.Mesh(new THREE.BoxGeometry(4.8, 5.2, 8.6), makeBldMats('negX', bldDistMat));
+    distAveMid.position.set(33.2, streetY + 2.4, -3.4);
+    const distAveGapSeal = new THREE.Mesh(new THREE.BoxGeometry(4.8, 5.8, 7.2), makeBldMats('negX', bldDistMat));
+    distAveGapSeal.position.set(30.4, streetY + 2.7, -0.4);
     const distAveRight = new THREE.Mesh(new THREE.BoxGeometry(5.2, 11.4, 7.4), makeBldMats('negX', bldDistMat));
     distAveRight.position.set(29.8, streetY + 5.5, 4.2);
+
+    // Sculpted Vintage Cream & Mint French Bakery Delivery Van parked cleanly in the front storefront window bay (100% clear of Mrs. Higgins' head silhouette in 04!)
+    const frontVan = new THREE.Group();
+    frontVan.position.set(-3.65, streetY + 0.02, 20.8);
+    frontVan.rotation.y = Math.PI / 2 - 0.06;
+    frontVan.scale.setScalar(0.86);
+    const vanCreamMat = createStylizedMaterial({ color: 0xf4e8d2, roughness: 0.34, metalness: 0.25, rimColor: 0xffffff });
+    const vanMintMat = createStylizedMaterial({ color: 0x327d6e, roughness: 0.36, metalness: 0.28, rimColor: 0xa6f2e2 });
+    const vanGlassMat = createStylizedMaterial({ color: 0x4b779a, roughness: 0.1, metalness: 0.8 });
+    const vanChromeMat = createStylizedMaterial({ color: 0xdbe6f2, roughness: 0.14, metalness: 0.88 });
+    const vanDarkMat = createStylizedMaterial({ color: 0x161a22, roughness: 0.85 });
+    const vanCargo = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.42, 2.48), vanCreamMat);
+    vanCargo.position.set(0, 1.02, 0.56);
+    const vanCab = new THREE.Mesh(new THREE.BoxGeometry(1.66, 1.24, 0.88), vanCreamMat);
+    vanCab.position.set(0, 0.94, -1.06);
+    const vanHood = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.68, 0.62), vanMintMat);
+    vanHood.position.set(0, 0.66, -1.72);
+    const vanStripe = new THREE.Mesh(new THREE.BoxGeometry(1.79, 0.44, 2.52), vanMintMat);
+    vanStripe.position.set(0, 0.56, 0.56);
+    const vanRoof = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.14, 3.22), vanMintMat);
+    vanRoof.position.set(0, 1.76, 0.22);
+    const vanSideWin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.46, 0.68), vanGlassMat);
+    vanSideWin.position.set(0, 1.22, -1.04);
+    const vanSideBadge = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.74, 0.68),
+      new THREE.MeshBasicMaterial({ map: getVanLogoTex() })
+    );
+    vanSideBadge.rotation.y = Math.PI / 2;
+    vanSideBadge.position.set(0.89, 1.18, 0.56);
+    const vanSideBadgeL = vanSideBadge.clone();
+    vanSideBadgeL.rotation.y = -Math.PI / 2;
+    vanSideBadgeL.position.x = -0.89;
+    frontVan.add(vanSideBadgeL);
+    const vanBumperF = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.12, 0.14), vanChromeMat);
+    vanBumperF.position.set(0, 0.36, -2.06);
+    const vanBumperR = vanBumperF.clone();
+    vanBumperR.position.z = 1.84;
+    frontVan.add(vanCargo, vanCab, vanHood, vanStripe, vanRoof, vanSideWin, vanSideBadge, vanBumperF, vanBumperR);
+    for (const [wx, wz] of [[-0.86, -1.35], [0.86, -1.35], [-0.86, 1.08], [0.86, 1.08]]) {
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.18, 14), vanDarkMat);
+      wh.rotation.z = Math.PI / 2;
+      wh.position.set(wx, 0.32, wz);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.2, 12), vanChromeMat);
+      hub.rotation.z = Math.PI / 2;
+      hub.position.set(wx, 0.32, wz);
+      frontVan.add(wh, hub);
+    }
+    frontVan.traverse((o) => {
+      o.userData.skipNormalOutline = true;
+    });
+    this.group.add(frontVan);
     const waterTower = new THREE.Group();
     waterTower.position.set(24.0, streetY + 11.2, -12.6);
     const wtTank = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 1.2, 10), bldSideMat);
@@ -2406,52 +3124,48 @@ export class BakeryPrologue {
       this.group.add(bb);
     }
     addProjectingAwning(4.6, streetY + 3.05, -15.6, 6.8, 1.05, Math.PI / 2);
-    const treeBarkMat = createStylizedMaterial({ color: 0x1a1e26, roughness: 0.92 });
-    const leafCardMat = new THREE.MeshBasicMaterial({
-      map: getTreeFoliageTex(),
-      transparent: true,
-      opacity: 0.92,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    for (const [tx, tz, sc] of [[1.6, -13.8, 0.88], [8.8, -14.6, 1.06]]) {
+    const treeBarkMat = createStylizedMaterial({ color: 0x34241a, roughness: 0.92 });
+    const canopyMatA = createStylizedMaterial({ color: 0x2f6338, roughness: 0.78, rimColor: 0x9cd88a, rimStrength: 0.24 });
+    const canopyMatB = createStylizedMaterial({ color: 0x427c44, roughness: 0.74, rimColor: 0xbce8a2, rimStrength: 0.28 });
+    const canopyMatC = createStylizedMaterial({ color: 0x224c2c, roughness: 0.84, rimColor: 0x76b874, rimStrength: 0.18 });
+    for (const [tx, tz, sc] of [[0.2, -14.2, 0.85], [8.8, -14.6, 1.06], [-4.8, 16.4, 0.92], [7.8, 16.6, 0.96]]) {
       const tg = new THREE.Group();
       tg.position.set(tx, streetY, tz);
       tg.scale.setScalar(sc);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.13, 2.75, 8), treeBarkMat);
-      trunk.position.y = 1.38;
-      trunk.rotation.z = 0.05;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 2.55, 8), treeBarkMat);
+      trunk.position.y = 1.28;
+      trunk.rotation.z = 0.04;
       tg.add(trunk);
       for (const [bx, by, bz, rz, rx, len] of [
-        [-0.44, 2.65, 0.1, 0.62, 0.16, 1.38],
-        [0.48, 2.8, -0.14, -0.58, -0.2, 1.44],
-        [0.06, 3.15, 0.24, 0.14, 0.45, 1.24],
-        [-0.22, 3.35, -0.22, 0.34, -0.35, 1.12],
-        [-0.68, 3.12, -0.08, 0.82, -0.1, 1.02],
-        [0.64, 3.22, 0.18, -0.76, 0.22, 1.05],
-        [-0.12, 3.68, 0.12, 0.24, 0.2, 0.95],
-        [0.24, 3.62, -0.26, -0.28, -0.32, 0.98],
+        [-0.42, 2.45, 0.1, 0.58, 0.14, 1.25],
+        [0.44, 2.55, -0.14, -0.54, -0.18, 1.28],
+        [0.06, 2.85, 0.2, 0.14, 0.42, 1.1],
       ]) {
-        const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.046, len, 6), treeBarkMat);
+        const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.052, len, 6), treeBarkMat);
         limb.position.set(bx, by, bz);
         limb.rotation.set(rx, 0, rz);
         tg.add(limb);
       }
-      for (const [cx, cy, cz, cw, ry] of [
-        [-0.86, 3.28, 0.18, 1.75, 0.15],
-        [0.86, 3.38, -0.16, 1.82, -0.25],
-        [0.08, 4.02, 0.12, 1.95, 0.4],
-        [-0.32, 3.55, -0.24, 1.58, 1.1],
-        [0.52, 3.08, 0.32, 1.48, -0.9],
-        [-0.58, 3.84, 0.06, 1.55, 0.65],
-        [0.46, 3.88, -0.12, 1.6, -0.55],
-        [0.0, 3.25, -0.38, 1.52, 0.05],
-      ]) {
-        const card = new THREE.Mesh(new THREE.PlaneGeometry(cw, cw * 0.85), leafCardMat);
-        card.position.set(cx, cy, cz);
-        card.rotation.y = ry;
-        card.renderOrder = 4;
-        tg.add(card);
+      // Lush layered 3D stylized toon-shaded tree foliage puffs (ZERO bare Y-sticks!)
+      const puffs: [number, number, number, number, number][] = [
+        [0.0, 3.65, 0.0, 1.15, 1],
+        [-0.88, 3.15, 0.18, 0.88, 0],
+        [0.92, 3.22, -0.15, 0.92, 0],
+        [-0.38, 3.35, -0.65, 0.82, 2],
+        [0.45, 3.4, 0.62, 0.85, 1],
+        [-0.62, 3.72, 0.35, 0.76, 1],
+        [0.58, 3.82, -0.3, 0.78, 1],
+        [0.0, 2.88, 0.55, 0.72, 2],
+        [0.0, 2.95, -0.58, 0.74, 2],
+      ];
+      for (const [px, py, pz, pr, matIdx] of puffs) {
+        const puff = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(pr, 1),
+          matIdx === 0 ? canopyMatA : matIdx === 1 ? canopyMatB : canopyMatC
+        );
+        puff.scale.set(1.12, 0.84, 1.08);
+        puff.position.set(px, py, pz);
+        tg.add(puff);
       }
       tg.traverse((c) => {
         c.userData.skipNormalOutline = true;
@@ -2470,7 +3184,7 @@ export class BakeryPrologue {
     mistVeil.userData.skipNormalOutline = true;
     this.group.add(mistVeil);
 
-    // 3D Layered Exterior Falling Rain Sheets outside the windows for genuine multi-depth pouring rain!
+    // 3D Layered Exterior Falling Rain Sheets (toggled automatically by Day/Night Cycle — hidden during sunny Morning & Daytime, pouring during Rainy Night!)
     const extRainTex = getExteriorRainCurtainTex();
     const extRainMat = new THREE.MeshBasicMaterial({
       color: 0xcbe4ff,
@@ -2480,19 +3194,25 @@ export class BakeryPrologue {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    for (const [rx, rz] of [[11.4, -1.5], [17.2, -2.5]]) {
-      const rPlane = new THREE.Mesh(new THREE.PlaneGeometry(38, 14), extRainMat);
+    for (const [rx, rz] of [[11.4, 3.0], [17.2, 2.0]]) {
+      const rPlane = new THREE.Mesh(new THREE.PlaneGeometry(52, 14), extRainMat);
       rPlane.rotation.y = -Math.PI / 2;
       rPlane.position.set(rx, 5.5, rz);
       rPlane.renderOrder = 9;
       rPlane.userData.skipNormalOutline = true;
       this.group.add(rPlane);
+      this.extRainMeshes.push(rPlane);
     }
     const backRainPlane = new THREE.Mesh(new THREE.PlaneGeometry(24, 12), extRainMat);
     backRainPlane.position.set(5.0, 5.0, -11.0);
     backRainPlane.renderOrder = 9;
     backRainPlane.userData.skipNormalOutline = true;
-    this.group.add(backRainPlane);
+    const frontRainPlane = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), extRainMat);
+    frontRainPlane.position.set(1.5, 5.0, 17.5);
+    frontRainPlane.renderOrder = 9;
+    frontRainPlane.userData.skipNormalOutline = true;
+    this.group.add(backRainPlane, frontRainPlane);
+    this.extRainMeshes.push(backRainPlane, frontRainPlane);
 
     // Helper: Classic Curved Cast-Iron Gooseneck City Streetlamp with Ornate Lantern & Warm Rain Halo!
     const lampHaloTex = getLampHaloTex();
@@ -2536,15 +3256,17 @@ export class BakeryPrologue {
       rainCone.position.set(0, 2.08, -1.16);
       rainCone.renderOrder = 6;
       this.animatedShaderMats.push(lampMistMat);
+      this.streetLampGlowObjs.push(halo, rainCone);
       lg.add(basePed, post, gooseneck, hood, bulb, halo, rainCone);
       lg.traverse((o) => {
         o.userData.skipNormalOutline = true;
       });
       this.group.add(lg);
     };
-    // Hero right-side gooseneck streetlamp cleanly BELOW the high hovering UFO + back-street corner lamp!
+    // Hero right-side gooseneck streetlamp + back-street corner lamp + front sidewalk streetlamp!
     buildStreetLamp(17.5, -2.25, 0.16, 0.72);
     buildStreetLamp(6.2, -13.2, Math.PI * 0.45, 0.82);
+    buildStreetLamp(5.8, 16.2, -Math.PI * 0.35, 0.78);
 
     // Sculpted Rain-Wet Vintage Parked Sedan angled in 3/4 view along far curb (angled windshields, recessed wheel arches, chrome mirrors & soft glows!)
     const parkedCar = new THREE.Group();
@@ -2697,28 +3419,29 @@ export class BakeryPrologue {
     });
     this.group.add(parkedCar);
 
-    // Localized Violet UFO Wet-Street Reflection Puddle strictly underneath the tractor beam (ZERO full-curb magenta stripe!)
+    // Localized Vivid Violet UFO Wet-Street Reflection Puddle directly underneath tractor beam (splashes purple reflection across wet street & sedan!)
     const ufoStreetPuddle = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.8, 5.4),
+      new THREE.PlaneGeometry(9.2, 7.6),
       new THREE.MeshBasicMaterial({
         map: lampHaloTex,
-        color: 0xc078ff,
+        color: 0xd07cff,
         transparent: true,
-        opacity: 0.56,
+        opacity: 0.78,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
     ufoStreetPuddle.rotation.x = -Math.PI / 2;
-    ufoStreetPuddle.position.set(18.8, streetY + 0.025, -5.08);
+    ufoStreetPuddle.position.set(18.6, streetY + 0.028, -4.65);
     ufoStreetPuddle.userData.skipNormalOutline = true;
+    this.ufoPuddleRef = ufoStreetPuddle;
     this.group.add(ufoStreetPuddle);
 
-    // HERO HOVERING ALIEN SAUCER HIGH IN THE STORMY TWILIGHT SKY ABOVE THE RAINY AVENUE (clearly separated above streetlamp + sweeping violet Fresnel mist beam!)
+    // HERO HOVERING ALIEN SAUCER FRAMED CLEANLY INSIDE RIGHT WINDOW BAY (~18% rainy sky headroom, dramatic 14° pitch tilt & 12 distinct glowing cyan/magenta rim portholes!)
     const streetSaucer = new THREE.Group();
-    streetSaucer.position.set(20.6, 6.42, -5.12);
-    streetSaucer.scale.setScalar(0.84);
-    streetSaucer.rotation.set(0.16, 0.0, 0.28);
+    streetSaucer.position.set(20.6, 5.42, -4.65);
+    streetSaucer.scale.setScalar(0.78);
+    streetSaucer.rotation.set(0.18, 0.0, 0.24);
     const saucerHullMat = createStylizedMaterial({
       color: 0x161c2e,
       metalness: 0.88,
@@ -2769,56 +3492,55 @@ export class BakeryPrologue {
     domeHalo.renderOrder = 7;
 
     const sRing = new THREE.Mesh(
-      new THREE.TorusGeometry(2.46, 0.075, 10, 40),
-      new THREE.MeshBasicMaterial({ color: 0xd86cff })
+      new THREE.TorusGeometry(2.42, 0.055, 10, 40),
+      new THREE.MeshBasicMaterial({ color: 0xb64eff })
     );
     sRing.rotation.x = Math.PI / 2;
-    sRing.position.y = -0.04;
-    const rimLightMat = new THREE.MeshBasicMaterial({ color: 0xffd8ff });
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const ox = Math.cos(a) * 2.08;
-      const oz = Math.sin(a) * 2.08;
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 8), rimLightMat);
-      orb.position.set(ox, -0.12, oz);
+    sRing.position.y = -0.02;
+    const rimLightMatCyan = new THREE.MeshBasicMaterial({ color: 0x8efcff });
+    const rimLightMatMag = new THREE.MeshBasicMaterial({ color: 0xffa8ff });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const ox = Math.cos(a) * 2.48;
+      const oz = Math.sin(a) * 2.48;
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.175, 10, 8), i % 2 === 0 ? rimLightMatCyan : rimLightMatMag);
+      orb.position.set(ox, -0.06, oz);
       streetSaucer.add(orb);
-      if (i % 2 === 0) {
-        const orbHalo = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: lampHaloTex,
-            color: 0xc864ff,
-            transparent: true,
-            opacity: 0.72,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          })
-        );
-        orbHalo.position.set(ox, -0.13, oz);
-        orbHalo.scale.set(0.68, 0.68, 1);
-        orbHalo.renderOrder = 7;
-        streetSaucer.add(orbHalo);
-      }
+      const orbHalo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: lampHaloTex,
+          color: i % 2 === 0 ? 0x62f4ff : 0xe474ff,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      orbHalo.position.set(ox, -0.07, oz);
+      orbHalo.scale.set(0.76, 0.76, 1);
+      orbHalo.renderOrder = 7;
+      streetSaucer.add(orbHalo);
     }
-    const sCore = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.46, 0.12, 18), new THREE.MeshBasicMaterial({ color: 0xf8eeff }));
+    const sCore = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.52, 0.14, 18), new THREE.MeshBasicMaterial({ color: 0xe6ffff }));
     sCore.position.y = -0.28;
     const beamEmitterHalo = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: lampHaloTex,
-        color: 0xd89eff,
+        color: 0xb8f4ff,
         transparent: true,
-        opacity: 0.54,
+        opacity: 0.68,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
     beamEmitterHalo.position.y = -0.4;
-    beamEmitterHalo.scale.set(3.6, 2.2, 1);
+    beamEmitterHalo.scale.set(4.0, 2.4, 1);
     beamEmitterHalo.renderOrder = 7;
 
-    // Silky translucent atmospheric magenta-violet tractor mist sweeping down from high altitude onto the rainy avenue!
-    const beamMatWide = createVolumetricBeamMat(0x9333ea, 0.22);
-    const beamMatMid = createVolumetricBeamMat(0xbc6cff, 0.26);
-    const beamMatCore = createVolumetricBeamMat(0xf8ecff, 0.16);
+    // Concept-art luminous cyan-white inner core + sweeping additive violet outer mist cone!
+    const beamMatWide = createVolumetricBeamMat(0x9b38f2, 0.26);
+    const beamMatMid = createVolumetricBeamMat(0xc478ff, 0.3);
+    const beamMatCore = createVolumetricBeamMat(0xd4ffff, 0.34);
     const sBeamWide = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 4.2, 9.6, 28, 1, true), beamMatWide);
     sBeamWide.position.y = -4.95;
     sBeamWide.renderOrder = 5;
@@ -2833,39 +3555,40 @@ export class BakeryPrologue {
     streetSaucer.traverse((o) => {
       o.userData.skipNormalOutline = true;
     });
-    streetSaucer.visible = !devRange;
+    streetSaucer.visible = this.ufoShouldShow;
+    this.streetSaucerRef = streetSaucer;
     this.group.add(streetSaucer);
 
-    // Signature Concept-Art Warm-vs-Cool Color Contrast: Cool Rainy Twilight Blue + Subtle Violet UFO Spill pouring through right storefront windows onto bar, stools, island & glossy tiles!
+    // Dynamic Daylight / Rainy Twilight Window Light Rig + Concept-Art Violet UFO Rim Spill!
     const twilightDir = new THREE.DirectionalLight(0x5a96dc, 0.72);
     twilightDir.position.set(10.5, 4.2, -1.2);
-    const twilightFill = new THREE.PointLight(0x4e90dc, 9.8, 16.5, 1.32);
-    twilightFill.position.set(5.3, 2.6, -0.8);
-    const saucerRimFill = new THREE.PointLight(0xaa64f4, 3.8, 13.0, 1.42);
-    saucerRimFill.position.set(5.5, 2.8, -3.5);
+    const twilightFill = new THREE.PointLight(0x4e90dc, 9.8, 18.0, 1.32);
+    twilightFill.position.set(5.3, 2.6, 1.5);
+    const saucerRimFill = new THREE.PointLight(0xba58ff, 13.5, 17.5, 1.35);
+    saucerRimFill.position.set(5.6, 2.75, -2.5);
+    this.twilightDirRef = twilightDir;
+    this.twilightFillRef = twilightFill;
+    this.saucerRimFillRef = saucerRimFill;
     this.group.add(twilightDir, twilightFill, saucerRimFill);
     this.lights.push(twilightDir, twilightFill, saucerRimFill);
 
-    // Chalkboard Menu cleanly relocated on Front-Left Brick Wall above/beside the Pastry Display Showcase (warm brass gallery picture light & wash!)
-    const chalkFrame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.58, 3.28), darkWalnutMat);
-    chalkFrame.position.set(-6.52, 2.54, 2.35);
+    // Chalkboard Menu raised cleanly ABOVE the 1.82m Pastry Display Showcase (bottom edge at y = 1.96m — ZERO menu text sliced!)
+    const chalkFrame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.08, 2.86), darkWalnutMat);
+    chalkFrame.position.set(-6.52, 2.98, 2.35);
     const chalk = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.16, 2.46),
+      new THREE.PlaneGeometry(2.74, 1.96),
       new THREE.MeshBasicMaterial({ map: ProceduralTextures.bakeryChalkboard() })
     );
-    chalk.position.set(-6.47, 2.54, 2.35);
+    chalk.position.set(-6.47, 2.98, 2.35);
     chalk.rotation.y = Math.PI / 2;
-    addBox(-6.34, 3.92, 2.35, 0.24, 0.06, 1.1, brassMat, false);
+    addBox(-6.34, 4.08, 2.35, 0.24, 0.06, 1.1, brassMat, false);
     const chalkLampGlow = new THREE.Mesh(
       new THREE.BoxGeometry(0.04, 0.025, 0.96),
       new THREE.MeshBasicMaterial({ color: 0xffebb8 })
     );
-    chalkLampGlow.position.set(-6.3, 3.88, 2.35);
+    chalkLampGlow.position.set(-6.3, 4.04, 2.35);
     chalkLampGlow.userData.skipNormalOutline = true;
-    const chalkLight = new THREE.PointLight(0xffd282, 3.0, 8.2, 1.5);
-    chalkLight.position.set(-5.7, 3.2, 3.2);
-    this.group.add(chalkFrame, chalk, chalkLampGlow, chalkLight);
-    this.lights.push(chalkLight);
+    this.group.add(chalkFrame, chalk, chalkLampGlow);
 
     // =========================================================================
     // HERO PROP #1: ARTICULATED BRICK HEARTH OVEN (-1.58, 0, -5.85 — back-left concept-art framing with rolling speed rack & shelves to its right!)
@@ -3088,13 +3811,16 @@ export class BakeryPrologue {
       map: getPendantGlowTex(),
       side: THREE.FrontSide,
     });
-    const bulbPositions = [
-      [-1.75, 3.28, -2.55],
-      [-3.1, 3.46, -4.35],
-      [3.6, 3.65, 2.2],
-      [-4.1, 3.36, 3.35], // Dedicated warm antique-brass pendant hanging above the artisan pastry display showcase!
+    // 6 Visual Brass Barn-Dome Hanging Pendants (Kitchen + Service Showcase + Front Café), consolidated to 4 PointLights for peak GPU speed!
+    const bulbPositions: [number, number, number, boolean][] = [
+      [-1.75, 3.28, -2.55, true],
+      [-3.1, 3.46, -4.35, true],
+      [3.6, 3.65, 2.2, false],
+      [-2.85, 3.38, 4.35, true], // Offset slightly right so pendant never blocks "YUM YUM'S" on the left-wall chalkboard in 03!
+      [2.6, 3.45, 8.85, true], // Warm Front Café Bistro Dining Hall pendant light!
+      [-3.2, 3.45, 9.45, false], // Matching left-side front café pendant fixture
     ];
-    for (const [lx, ly, lz] of bulbPositions) {
+    for (const [lx, ly, lz, hasPointLight] of bulbPositions) {
       const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.35, 10), mullionMat);
       rod.position.set(lx, ly + 0.85, lz);
       const lamp = new THREE.Mesh(domeGeo, outerBrassMat);
@@ -3111,29 +3837,36 @@ export class BakeryPrologue {
           map: lampHaloTex,
           color: 0xffcb66,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.45,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
       );
-      pendantHalo.position.set(lx, ly + 0.035, lz);
-      pendantHalo.scale.set(1.52, 1.52, 1);
+      // Positioned cleanly BELOW the opaque brass dome rim so orange glow NEVER bleeds through top of metal shade!
+      pendantHalo.position.set(lx, ly - 0.16, lz);
+      pendantHalo.scale.set(1.02, 0.88, 1);
       pendantHalo.renderOrder = 6;
       pendantHalo.userData.skipNormalOutline = true;
-      const cone = ModelFactory.createVolumetricShaft(0.26, 1.24, 2.15, 0xefc87e, 0.026);
+      this.pendantHalos.push(pendantHalo);
+      this.mirrorHiddenObjs.push(pendantHalo);
+      const cone = ModelFactory.createVolumetricShaft(0.24, 1.18, 2.1, 0xefc87e, 0.022);
       cone.position.set(lx, ly - 1.0, lz);
       cone.userData.skipNormalOutline = true;
+      this.mirrorHiddenObjs.push(cone);
       if (cone.userData.animatedShaderMat) this.animatedShaderMats.push(cone.userData.animatedShaderMat);
       this.group.add(rod, lamp, lampInner, bulb, filamentCore, pendantHalo, cone);
-      const pt = new THREE.PointLight(0xe8be7c, 4.9, 11.2, 1.72);
-      pt.position.set(lx, ly - 0.28, lz);
-      this.group.add(pt);
-      this.warmLights.push(pt);
-      this.lights.push(pt);
+      if (hasPointLight) {
+        const pt = new THREE.PointLight(0xe8be7c, 5.2, 13.5, 1.65);
+        pt.position.set(lx, ly - 0.28, lz);
+        this.group.add(pt);
+        this.warmLights.push(pt);
+        this.lights.push(pt);
+      }
     }
 
-    // Moody Pre-Dawn Bakery Chiaroscuro: Deep Shadowed Ceiling & Corners + Glowing Hearth/Pendant Pools + Cool Rainy Right Glass!
+    // Dynamic Daylight / Stormy Night Lighting Rig (configured immediately via setTimeOfDay!)
     const hemi = new THREE.HemisphereLight(0xa68666, 0x170d0a, 0.14);
+    this.hemiLightRef = hemi;
     this.group.add(hemi);
     this.lights.push(hemi);
 
@@ -3142,16 +3875,19 @@ export class BakeryPrologue {
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 1.0;
-    sun.shadow.camera.far = 26.0;
-    sun.shadow.camera.left = -10;
-    sun.shadow.camera.right = 10;
-    sun.shadow.camera.top = 10;
-    sun.shadow.camera.bottom = -10;
+    sun.shadow.camera.far = 32.0;
+    sun.shadow.camera.left = -12;
+    sun.shadow.camera.right = 12;
+    sun.shadow.camera.top = 15;
+    sun.shadow.camera.bottom = -12;
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.03;
     sun.shadow.radius = 3.5;
+    this.sunLightRef = sun;
     this.group.add(sun);
     this.lights.push(sun);
+
+    this.setTimeOfDay(this.timeOfDay, true);
 
     // Hidden Abduction Saucer & Tractor Beams (activated after Batch 3!)
     this.buildAbductionAssets();
@@ -3203,18 +3939,77 @@ export class BakeryPrologue {
           radius: 2.6,
           active: false,
           onInteract: () => this.handleBruleeStart(),
+        },
+        // PART 2: FRONT STOREFRONT CUSTOMER SERVICE INTERACTABLES
+        {
+          id: 'open_shop_bell',
+          label: 'Ring Service Bell & Open Front Doors',
+          position: new THREE.Vector3(-1.05, 1.25, 4.4),
+          radius: 3.0,
+          active: false,
+          onInteract: () => this.handleOpenShop(),
+        },
+        {
+          id: 'serve_take_order',
+          label: 'Take Customer Order at Counter',
+          position: new THREE.Vector3(-1.05, 1.25, 4.4),
+          radius: 3.2,
+          active: false,
+          onInteract: () => this.handleTakeOrder(),
+        },
+        {
+          id: 'serve_pack_pastry',
+          label: 'Box Fresh Pastry from Display Case',
+          position: new THREE.Vector3(-3.8, 1.25, 3.65),
+          radius: 3.1,
+          active: false,
+          onInteract: () => this.handlePackPastry(),
+        },
+        {
+          id: 'serve_hand_order',
+          label: 'Hand Pastry Box to Customer',
+          position: new THREE.Vector3(-1.05, 1.25, 4.4),
+          radius: 3.2,
+          active: false,
+          onInteract: () => this.handleHandOrder(),
+        },
+        // PART 3: NIGHTTIME CLEANUP INTERACTABLES
+        {
+          id: 'cleanup_lock_door',
+          label: 'Flip Sign to CLOSED & Lock Front Doors',
+          position: new THREE.Vector3(1.8, 1.35, 12.45),
+          radius: 3.2,
+          active: false,
+          onInteract: () => this.handleCleanupLockDoor(),
+        },
+        {
+          id: 'cleanup_wipe_tables',
+          label: 'Wipe Down Café Bistro Tables',
+          position: new THREE.Vector3(3.65, 1.1, 7.6),
+          radius: 3.4,
+          active: false,
+          onInteract: () => this.handleCleanupWipeTables(),
+        },
+        {
+          id: 'cleanup_clean_kitchen',
+          label: 'Wipe Prep Island & Secure Recipe Book',
+          position: new THREE.Vector3(0.0, 1.2, -0.5),
+          radius: 3.2,
+          active: false,
+          onInteract: () => this.handleCleanupCleanKitchen(),
         }
       );
 
       scene.add(this.group);
 
+      this.callbacks.onZoneChange?.("PART 1 • 6:00 AM MORNING PREP");
       this.callbacks.onSubtitle(
         'CHEF',
-        'Morning rush at Yum Yum’s! Let’s knock out three quick batches before opening the doors.',
+        '6:00 AM sunrise at Yum Yum’s! Let’s bake three fresh batches in the kitchen before opening the storefront to customers.',
         5.5
       );
       this.callbacks.onObjective(
-        'Batch 1/3: Scoop Galaxy Cookies at the prep island [E]',
+        'Morning Prep 1/3: Scoop Galaxy Cookies at the prep island [E]',
         new THREE.Vector3(-2.1, 1.5, -0.5),
         'COOKIE DOUGH'
       );
@@ -3641,22 +4436,207 @@ export class BakeryPrologue {
     this.saucerGroup.visible = false;
     this.group.add(this.saucerGroup);
 
-    // Creepy-funny alien silhouettes pressing faces against the front window
-    for (const sx of [-2.4, 2.2]) {
+    // Creepy-funny alien silhouettes pressing faces against the NEW front entrance glass & right window!
+    const peekSpots: [number, number, number, number][] = [
+      [-1.7, 1.9, 13.85, Math.PI],
+      [1.8, 1.9, 13.85, Math.PI],
+      [7.15, 1.9, 1.5, -Math.PI / 2],
+    ];
+    for (const [sx, sy, sz, rotY] of peekSpots) {
       const ag = new THREE.Group();
       const body = new THREE.Mesh(
         new THREE.CapsuleGeometry(0.32, 0.85, 6, 12),
         createStylizedMaterial({ color: 0x1e3832, emissive: 0x2cf4e6, emissiveIntensity: 0.25 })
       );
       const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0x7dff5b }));
-      eyeL.position.set(-0.11, 0.42, -0.28);
+      eyeL.position.set(-0.11, 0.42, 0.28);
       const eyeR = eyeL.clone();
       eyeR.position.x = 0.11;
       ag.add(body, eyeL, eyeR);
-      ag.position.set(sx, 1.9, 7.65);
+      ag.position.set(sx, sy, sz);
+      ag.rotation.y = rotY;
       ag.visible = false;
       this.group.add(ag);
       this.alienSilhouettes.push(ag);
+    }
+  }
+
+  public setTimeOfDay(phase: BakeryTimeOfDay, instant = false): void {
+    this.timeOfDay = phase;
+    const skyTex =
+      phase === 'morning'
+        ? getMorningSkyTex()
+        : phase === 'daytime'
+          ? getDaytimeSkyTex()
+          : getRainySkyTex();
+    for (const mat of this.skyMats) {
+      mat.map = skyTex;
+      mat.needsUpdate = true;
+    }
+
+    const isNight = phase === 'night';
+    const isMorning = phase === 'morning';
+
+    // TRUE 3-PHASE EXTERIOR FACADE & STREET TEXTURE SWAP (Bright Sunlit Brownstones in Morning/Daytime vs Rainy Glowing-Window Night!)
+    for (const sw of this.dayNightMatSwaps) {
+      sw.mat.map = isNight ? sw.nightTex : sw.dayTex;
+      sw.mat.needsUpdate = true;
+    }
+
+    for (const rm of this.extRainMeshes) {
+      rm.visible = isNight;
+    }
+    for (const sb of this.daySunbeamMeshes) {
+      sb.visible = !isNight;
+    }
+    for (const obj of this.streetLampGlowObjs) {
+      obj.visible = isNight;
+    }
+    if (this.mirrorTintMat) {
+      this.mirrorTintMat.opacity = isNight ? 0.84 : 0.89;
+    }
+    for (const ph of this.pendantHalos) {
+      (ph.material as THREE.SpriteMaterial).opacity = isNight ? 0.48 : isMorning ? 0.24 : 0.14;
+    }
+    if (this.windowGlassMat) {
+      this.windowGlassMat.opacity = isNight ? 0.46 : isMorning ? 0.06 : 0.04;
+      this.windowGlassMat.color.setHex(isNight ? 0xc0daf5 : isMorning ? 0xffe9c8 : 0xeef7ff);
+    }
+    for (const em of this.exteriorTintMats) {
+      em.color.setHex(isNight ? 0xc4d4ec : isMorning ? 0xffe4be : 0xffffff);
+    }
+
+    if (this.hemiLightRef) {
+      if (isMorning) {
+        this.hemiLightRef.color.setHex(0xffe4c2);
+        this.hemiLightRef.groundColor.setHex(0x523928);
+        this.hemiLightRef.intensity = 0.88;
+      } else if (!isNight) {
+        this.hemiLightRef.color.setHex(0xd4eeff);
+        this.hemiLightRef.groundColor.setHex(0x5c4838);
+        this.hemiLightRef.intensity = 1.15;
+      } else {
+        // Dramatic concept-art moody dark corners & deep vaulted ceiling chiaroscuro at 9:45 PM Night!
+        this.hemiLightRef.color.setHex(0x1c2842);
+        this.hemiLightRef.groundColor.setHex(0x07080f);
+        this.hemiLightRef.intensity = 0.04;
+      }
+    }
+
+    if (this.sunLightRef) {
+      if (isMorning) {
+        this.sunLightRef.color.setHex(0xffcb78);
+        this.sunLightRef.intensity = 1.68;
+      } else if (!isNight) {
+        this.sunLightRef.color.setHex(0xfff8eb);
+        this.sunLightRef.intensity = 2.15;
+      } else {
+        this.sunLightRef.color.setHex(0xffa858);
+        this.sunLightRef.intensity = 0.0;
+      }
+    }
+
+    if (this.twilightDirRef) {
+      if (isMorning) {
+        this.twilightDirRef.color.setHex(0xffb464);
+        this.twilightDirRef.intensity = 2.55;
+      } else if (!isNight) {
+        this.twilightDirRef.color.setHex(0xfff5e4);
+        this.twilightDirRef.intensity = 2.35;
+      } else {
+        this.twilightDirRef.color.setHex(0x4288e0);
+        this.twilightDirRef.intensity = 0.48;
+      }
+    }
+
+    if (this.twilightFillRef) {
+      if (isMorning) {
+        this.twilightFillRef.color.setHex(0xffcf94);
+        this.twilightFillRef.intensity = 6.8;
+      } else if (!isNight) {
+        this.twilightFillRef.color.setHex(0xdceeff);
+        this.twilightFillRef.intensity = 8.8;
+      } else {
+        this.twilightFillRef.color.setHex(0x4898f0);
+        this.twilightFillRef.intensity = 6.2;
+      }
+    }
+
+    const warmLevel = isNight ? 1.95 : isMorning ? 2.6 : 1.45;
+    for (const wl of this.warmLights) {
+      wl.color.setHex(0xe8be7c);
+      wl.intensity = warmLevel;
+      wl.distance = isNight ? 8.0 : 13.5;
+      wl.decay = isNight ? 2.05 : 1.65;
+    }
+
+    // UFO visibility & dramatic Violet-Magenta Interior Rim Spill (matches concept art!)
+    if (!isNight) {
+      this.ufoShouldShow = false;
+      this.ufoRevealProgress = 0;
+      if (this.streetSaucerRef) {
+        this.streetSaucerRef.visible = false;
+        this.streetSaucerRef.position.y = 13.5;
+      }
+      if (this.ufoPuddleRef) this.ufoPuddleRef.visible = false;
+      if (this.saucerRimFillRef) this.saucerRimFillRef.intensity = 0;
+    } else if (instant) {
+      this.ufoShouldShow = true;
+      this.ufoRevealProgress = 1;
+      if (this.streetSaucerRef) {
+        this.streetSaucerRef.visible = true;
+        this.streetSaucerRef.position.y = 5.42;
+      }
+      if (this.ufoPuddleRef) this.ufoPuddleRef.visible = true;
+      if (this.saucerRimFillRef) this.saucerRimFillRef.intensity = 16.5;
+    }
+  }
+
+  /** Helper for visual QA renders: places Mrs. Higgins standing right at the front service counter with her wave & speech bubble active. */
+  public debugShowcaseCustomer(): void {
+    this.setTimeOfDay('daytime', true);
+    this.shopIsOpen = true;
+    if (this.frontCafeRig) {
+      this.frontCafeRig.openClosedSignPivot.rotation.y = 0;
+      for (const m of this.frontCafeRig.tableMessMeshes) m.visible = false;
+    }
+    const c0 = this.customers[0];
+    if (c0) {
+      c0.group.position.set(-1.05, 0, 5.88);
+      c0.targetPos.set(-1.05, 0, 5.88);
+      c0.group.rotation.y = Math.PI;
+      c0.group.visible = true;
+      c0.state = 'waiting_order';
+      c0.heldBox.visible = false;
+      c0.bubbleText = c0.orderLine;
+      c0.bubbleActive = true;
+    }
+    const c1 = this.customers[1];
+    if (c1) {
+      // Offset cleanly right of the queue lane so Officer Barnaby never blocks Mrs. Higgins in overview shot 03!
+      c1.group.position.set(1.75, 0, 7.65);
+      c1.targetPos.set(1.75, 0, 7.65);
+      c1.group.rotation.y = Math.PI * 0.82;
+      c1.group.visible = true;
+      c1.state = 'waiting_food';
+      c1.heldBox.visible = false;
+      c1.bubbleActive = false;
+    }
+  }
+
+  /** Helper for visual QA renders: shows the Rainy 9:45 PM Night Cleanup state (empty café, CLOSED sign, cluttered bistro tables, pouring rain & hovering UFO!). */
+  public debugShowcaseNightCleanup(): void {
+    this.setTimeOfDay('night', true);
+    this.shopIsOpen = false;
+    for (const c of this.customers) {
+      c.state = 'hidden';
+      c.group.visible = false;
+      c.bubbleActive = false;
+    }
+    this.bubbles = [];
+    if (this.frontCafeRig) {
+      this.frontCafeRig.openClosedSignPivot.rotation.y = Math.PI;
+      for (const m of this.frontCafeRig.tableMessMeshes) m.visible = true;
     }
   }
 
@@ -3787,8 +4767,235 @@ export class BakeryPrologue {
     );
 
     if (doneCount >= 3) {
-      this.triggerAbduction();
+      this.stage = 'open_shop';
+      this.setInteractable('open_shop_bell', true);
+      this.callbacks.onToast('MORNING PREP COMPLETE! OPEN THE STOREFRONT!');
+      this.callbacks.onSubtitle(
+        'CHEF',
+        'Every single batch is perfection! Head through the archway to the Front Counter and ring the brass bell to open for customers!',
+        5.5
+      );
+      this.callbacks.onObjective(
+        'Part 2 • Open Shop: Ring the Brass Bell at the Front Counter [E]',
+        new THREE.Vector3(-1.05, 1.5, 4.4),
+        'ORDER BELL'
+      );
     }
+  }
+
+  // =========================================================================
+  // PART 2: DAYTIME FRONT STOREFRONT & CUSTOMER ORDERS
+  // =========================================================================
+  private handleOpenShop(): void {
+    this.stage = 'serve_customers';
+    this.shopIsOpen = true;
+    this.bellBounce = 1.0;
+    this.activeCustomerIdx = 0;
+    this.customerOrderStep = 'take';
+    this.setInteractable('open_shop_bell', false);
+    this.setTimeOfDay('daytime', true);
+    this.callbacks.onBakingSuccess();
+    this.callbacks.onZoneChange?.("PART 2 • 12:30 PM DAYTIME RUSH");
+    this.callbacks.onToast('DING-A-LING! YUM YUM’S IS OPEN FOR BUSINESS!');
+    this.callbacks.onComicPopup?.('OPEN!', new THREE.Vector3(-1.05, 1.9, 4.4), '#ffcf54');
+    this.callbacks.onSubtitle(
+      'CHEF',
+      'Sunlight’s pouring in and the neighborhood regulars are already lining up! Let’s take their orders at the front counter.',
+      5.2
+    );
+    this.spawnNextCustomer();
+  }
+
+  private spawnNextCustomer(): void {
+    const c = this.customers[this.activeCustomerIdx];
+    if (!c) {
+      this.startNightCleanup();
+      return;
+    }
+    this.customerOrderStep = 'take';
+    c.group.position.set(1.8, 0, 12.1);
+    c.group.rotation.y = Math.PI;
+    c.targetPos.set(-1.05, 0, 5.88);
+    c.heldBox.visible = false;
+    c.state = 'walking_in';
+    c.bubbleText = `${c.name}: Walking up...`;
+    c.bubbleActive = true;
+
+    // Enable taking the order immediately once they walk in (even while approaching so fast players never get stuck!)
+    const takeInt = this.interactables.find((i) => i.id === 'serve_take_order');
+    if (takeInt) {
+      takeInt.label = `Take ${c.name}'s Order`;
+      takeInt.active = true;
+    }
+    this.setInteractable('serve_pack_pastry', false);
+    this.setInteractable('serve_hand_order', false);
+
+    this.callbacks.onObjective(
+      `Customer ${this.activeCustomerIdx + 1}/${this.customers.length}: Take ${c.name}'s order at the Front Counter [E]`,
+      new THREE.Vector3(-1.05, 1.55, 4.4),
+      'TAKE ORDER'
+    );
+  }
+
+  private handleTakeOrder(): void {
+    const c = this.customers[this.activeCustomerIdx];
+    if (!c) return;
+    // Snap smoothly if player took order right as customer approached counter
+    if (c.state === 'walking_in') {
+      c.group.position.copy(c.targetPos);
+      c.group.rotation.y = Math.PI;
+    }
+    c.state = 'waiting_food';
+    c.bubbleText = c.orderLine;
+    c.bubbleActive = true;
+    this.customerOrderStep = 'pack';
+    this.bellBounce = 0.65;
+
+    this.setInteractable('serve_take_order', false);
+    const packInt = this.interactables.find((i) => i.id === 'serve_pack_pastry');
+    if (packInt) {
+      packInt.label = `Box ${c.orderItem} from Pastry Showcase`;
+      packInt.active = true;
+    }
+
+    this.callbacks.onBakingSuccess();
+    this.callbacks.onSubtitle(c.name.toUpperCase(), c.orderLine, 5.0);
+    this.callbacks.onObjective(
+      `Customer ${this.activeCustomerIdx + 1}/${this.customers.length}: Pack ${c.orderBoxLabel} from Display Case [E]`,
+      new THREE.Vector3(-3.8, 1.45, 3.65),
+      'DISPLAY CASE'
+    );
+  }
+
+  private handlePackPastry(): void {
+    const c = this.customers[this.activeCustomerIdx];
+    if (!c) return;
+    this.customerOrderStep = 'serve';
+    this.setInteractable('serve_pack_pastry', false);
+    const handInt = this.interactables.find((i) => i.id === 'serve_hand_order');
+    if (handInt) {
+      handInt.label = `Serve ${c.orderBoxLabel} to ${c.name}`;
+      handInt.active = true;
+    }
+    this.callbacks.onBakingSuccess();
+    this.callbacks.onToast(`PACKED ${c.orderBoxLabel}!`);
+    this.callbacks.onObjective(
+      `Customer ${this.activeCustomerIdx + 1}/${this.customers.length}: Hand ${c.orderBoxLabel} to ${c.name} [E]`,
+      new THREE.Vector3(-1.05, 1.55, 4.4),
+      'SERVE ORDER'
+    );
+  }
+
+  private handleHandOrder(): void {
+    const c = this.customers[this.activeCustomerIdx];
+    if (!c) return;
+    this.setInteractable('serve_hand_order', false);
+    this.bellBounce = 0.9;
+    this.totalTipsEarned += c.tipAmount;
+
+    c.heldBox.visible = true;
+    c.state = 'walking_out';
+    c.targetPos.set(1.8, 0, 12.6);
+    c.bubbleText = c.servedLine;
+    c.bubbleActive = true;
+
+    this.callbacks.onBakingSuccess();
+    this.callbacks.onComicPopup?.(`+$${c.tipAmount} TIP!`, new THREE.Vector3(-1.05, 1.95, 5.2), '#7dff5b');
+    this.callbacks.onToast(`${c.name.toUpperCase()} SERVED! +$${c.tipAmount} (TOTAL: $${this.totalTipsEarned})`);
+    this.callbacks.onSubtitle(c.name.toUpperCase(), c.servedLine, 4.8);
+
+    this.activeCustomerIdx++;
+    if (this.activeCustomerIdx < this.customers.length) {
+      this.spawnNextCustomer();
+    } else {
+      this.startNightCleanup();
+    }
+  }
+
+  // =========================================================================
+  // PART 3: NIGHTTIME CLEANUP -> UFO REVEAL -> ALIEN INVASION!
+  // =========================================================================
+  private startNightCleanup(): void {
+    this.stage = 'cleanup_lock';
+    this.setTimeOfDay('night', false);
+    // Keep UFO hidden initially — it dramatically descends when wiping the café tables!
+    this.ufoShouldShow = false;
+    this.ufoRevealProgress = 0;
+    if (this.streetSaucerRef) {
+      this.streetSaucerRef.visible = false;
+      this.streetSaucerRef.position.y = 13.5;
+    }
+    if (this.ufoPuddleRef) this.ufoPuddleRef.visible = false;
+    if (this.saucerRimFillRef) this.saucerRimFillRef.intensity = 0;
+
+    // Show after-hours coffee cups & crumbs on the front café bistro tables!
+    if (this.frontCafeRig) {
+      for (const m of this.frontCafeRig.tableMessMeshes) m.visible = true;
+    }
+
+    this.setInteractable('cleanup_lock_door', true);
+    this.callbacks.onZoneChange?.("PART 3 • 9:45 PM NIGHT CLEANUP");
+    this.callbacks.onToast('SOLD OUT! TIME FOR CLOSING CLEANUP!');
+    this.callbacks.onSubtitle(
+      'CHEF',
+      `What a rush — $${this.totalTipsEarned} in the register and rain rolling in! Let’s flip the front door sign to CLOSED and lock up.`,
+      6.0
+    );
+    this.callbacks.onObjective(
+      'Night Cleanup 1/3: Flip sign to CLOSED & lock Front Doors [E]',
+      new THREE.Vector3(1.8, 1.55, 12.6),
+      'LOCK FRONT DOOR'
+    );
+  }
+
+  private handleCleanupLockDoor(): void {
+    this.stage = 'cleanup_tables';
+    this.shopIsOpen = false;
+    this.setInteractable('cleanup_lock_door', false);
+    this.setInteractable('cleanup_wipe_tables', true);
+    this.callbacks.onBakingSuccess();
+    this.callbacks.onComicPopup?.('CLOSED!', new THREE.Vector3(1.8, 1.85, 12.7), '#ff6b8b');
+    this.callbacks.onToast('FRONT DOORS LOCKED! SIGN FLIPPED TO CLOSED.');
+    this.callbacks.onSubtitle(
+      'CHEF',
+      'Deadbolt’s set. Now let’s clear the mugs and wipe down the café bistro tables... huh, is that thunder outside?',
+      5.5
+    );
+    this.callbacks.onObjective(
+      'Night Cleanup 2/3: Wipe down the Café Bistro Tables [E]',
+      new THREE.Vector3(3.65, 1.35, 7.6),
+      'WIPE TABLES'
+    );
+  }
+
+  private handleCleanupWipeTables(): void {
+    this.stage = 'cleanup_kitchen';
+    this.setInteractable('cleanup_wipe_tables', false);
+    this.setInteractable('cleanup_clean_kitchen', true);
+    if (this.frontCafeRig) {
+      for (const m of this.frontCafeRig.tableMessMeshes) m.visible = false;
+    }
+    // DRAMATIC UFO REVEAL OUTSIDE THE RAINY STOREFRONT WINDOWS!
+    this.ufoShouldShow = true;
+    this.callbacks.onBakingSuccess();
+    this.callbacks.onComicPopup?.('SPARKLING!', new THREE.Vector3(3.65, 1.4, 7.6), '#57f2e5');
+    this.callbacks.onToast('TABLES WIPED... WAIT — WHAT IS THAT VIOLET LIGHT OUTSIDE?!');
+    this.callbacks.onSubtitle(
+      'CHEF',
+      'Wait a second... did the street just turn glowing purple?! Let me grab Grandmother’s Recipe Book back in the kitchen!',
+      6.0
+    );
+    this.callbacks.onObjective(
+      'Night Cleanup 3/3: Return to Kitchen & Secure Recipe Book [E]',
+      new THREE.Vector3(0.0, 1.45, -0.5),
+      'CLEAN KITCHEN'
+    );
+  }
+
+  private handleCleanupCleanKitchen(): void {
+    this.setInteractable('cleanup_clean_kitchen', false);
+    this.callbacks.onBakingSuccess();
+    this.triggerAbduction();
   }
 
   private triggerAbduction(): void {
@@ -3831,10 +5038,10 @@ export class BakeryPrologue {
       cachedExteriorRainTex.offset.x = (cachedExteriorRainTex.offset.x - dt * 0.12 + 1) % 1;
     }
 
-    // Flicker cozy brick oven fire & swing cast-iron hearth door smoothly
+    // Flicker cozy brick oven fire, animate volumetric GLSL FBM fire + ember sparks & swing cast-iron hearth door smoothly
     const firePulse = Math.sin(this.animTime * 9.5) * 0.5 + Math.sin(this.animTime * 17.3) * 0.4;
     if (this.ovenLight) {
-      this.ovenLight.intensity = 5.8 + firePulse;
+      this.ovenLight.intensity = (this.timeOfDay === 'night' ? 7.2 : 5.8) + firePulse;
     }
     if (this.brickOvenProp) {
       this.brickOvenProp.doorPivot.rotation.y = THREE.MathUtils.lerp(
@@ -3842,12 +5049,60 @@ export class BakeryPrologue {
         this.ovenDoorTargetAngle,
         Math.min(1, dt * 6.5)
       );
-      const emberStrength = 0.85 + firePulse * 0.15;
-      this.brickOvenProp.emberLightMat.color.setRGB(
-        1.0 * emberStrength,
-        0.48 * emberStrength,
-        0.11 * emberStrength
-      );
+      this.brickOvenProp.updateFire(dt, this.animTime);
+    }
+
+    // Animate Front Café hero details (espresso/pot/cookie rising steam, service bell spring, flipping OPEN/CLOSED sign!)
+    if (this.frontCafeRig) {
+      this.bellBounce = Math.max(0, this.bellBounce - dt * 3.8);
+      this.frontCafeRig.updateDetails(dt, this.animTime, this.bellBounce, this.shopIsOpen);
+    }
+
+    // Animate 3D Customers & sync floating 3D comic speech bubbles!
+    const nextBubbles: WorldBubbleAnchor[] = [];
+    for (const c of this.customers) {
+      const arrived = updateCustomerRig(c, dt, this.animTime);
+      if (arrived) {
+        if (c.state === 'walking_in') {
+          c.state = 'waiting_order';
+          c.bubbleText = c.orderLine;
+          c.bubbleActive = true;
+        } else if (c.state === 'walking_out') {
+          c.state = 'hidden';
+          c.bubbleActive = false;
+        }
+      }
+      if (c.state !== 'hidden' && c.bubbleActive && c.bubbleText) {
+        nextBubbles.push({
+          id: `cust_${c.id}`,
+          position: new THREE.Vector3(c.group.position.x, 2.08, c.group.position.z),
+          text: c.bubbleText,
+          active: true,
+        });
+      }
+    }
+    this.bubbles = nextBubbles;
+
+    // Dramatic Nighttime UFO descent outside the rainy storefront windows!
+    if (this.ufoShouldShow && this.ufoRevealProgress < 1) {
+      this.ufoRevealProgress = Math.min(1, this.ufoRevealProgress + dt * 0.65);
+      const ease = 1 - Math.pow(1 - this.ufoRevealProgress, 3);
+      if (this.streetSaucerRef) {
+        this.streetSaucerRef.visible = true;
+        this.streetSaucerRef.position.y = THREE.MathUtils.lerp(13.5, 5.42, ease);
+      }
+      if (this.ufoPuddleRef) {
+        this.ufoPuddleRef.visible = this.ufoRevealProgress > 0.35;
+      }
+      if (this.saucerRimFillRef) {
+        this.saucerRimFillRef.intensity = 16.5 * ease;
+      }
+    }
+    if (this.streetSaucerRef && this.streetSaucerRef.visible) {
+      this.streetSaucerRef.rotation.y += dt * 0.42;
+      if (this.ufoRevealProgress >= 1) {
+        this.streetSaucerRef.position.y = 5.42 + Math.sin(this.animTime * 1.6) * 0.12;
+      }
     }
 
     // Spin Stand Mixer planetary whisk gently (and tilt head slightly during abduction)
@@ -3888,11 +5143,11 @@ export class BakeryPrologue {
       }
     }
 
-    // Position & animate Third-Person Human Chef Avatar (shadows + mirror reflection)
+    // Position & animate Third-Person Human Chef Avatar (kept hidden in main FPS pass; revealed ONLY during floor mirror Reflector render!)
     if (this.chefAvatar) {
+      this.chefAvatar.group.visible = false;
       if (playerPos) {
         const yaw = playerYaw ?? 0;
-        this.chefAvatar.group.visible = true;
         this.chefAvatar.group.position.set(
           playerPos.x + Math.sin(yaw) * 0.26,
           playerPos.y,

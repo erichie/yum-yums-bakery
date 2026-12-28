@@ -264,10 +264,11 @@ const SpiderVerseACESCompositeShader = {
       float normalDistFade = smoothstep(0.18, 0.42, centerDepth) * smoothstep(22.0, 8.0, centerDepth);
       float normalInk = smoothstep(0.58, 1.05, normalEdge) * 0.56 * normalDistFade;
 
-      // Skybox & distant streetscape fade (keeps rainy exterior atmospheric & painterly!)
+      // Skybox & distant streetscape fade + HDR emissive fire suppression (keeps roaring flames 100% pure with zero black log outlines cutting across them!)
       float skyFade = smoothstep(uCameraFar * 0.85, uCameraFar * 0.55, centerDepth);
       float distAtten = mix(1.0, 0.24, smoothstep(6.0, 18.0, centerDepth));
-      float inkMask = clamp(max(depthInk, normalInk) * uEdgeStrength * skyFade * distAtten, 0.0, 0.68);
+      float hdrFireFade = 1.0 - smoothstep(0.58, 1.08, luma(hdrCol));
+      float inkMask = clamp(max(depthInk, normalInk) * uEdgeStrength * skyFade * distAtten * hdrFireFade, 0.0, 0.68);
 
       col = mix(col, uInkColor, inkMask);
 

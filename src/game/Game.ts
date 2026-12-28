@@ -8,7 +8,7 @@ import { PlayerController } from './PlayerController';
 import { WeaponSystem, WeaponSpec, WeaponId, WEAPON_ORDER } from './WeaponSystem';
 import { prewarmSculptedHandTextures } from './SculptedChefHand';
 import { prewarmSkinnedChefHandTextures } from './SkinnedChefHand';
-import { BakeryPrologue, Interactable } from './BakeryPrologue';
+import { BakeryPrologue, BakeryTimeOfDay, Interactable } from './BakeryPrologue';
 import { AlienShipBuilder } from './AlienShipBuilder';
 import { GrayboxWorld, GrayboxWing } from './GrayboxWorld';
 import { EnemySystem } from './EnemySystem';
@@ -45,6 +45,7 @@ export interface CampaignDebugAPI {
   getState: () => {
     mode: GameMode;
     bakeryStage: BakeryPrologue['stage'];
+    bakeryTimeOfDay: BakeryTimeOfDay;
     position: [number, number, number];
     velocity: [number, number, number];
     yaw: number;
@@ -86,6 +87,9 @@ export interface CampaignDebugAPI {
     pages: number;
     kills: number;
   };
+  setBakeryTimeOfDay: (phase: BakeryTimeOfDay) => void;
+  debugShowcaseCustomer: () => void;
+  debugShowcaseNightCleanup: () => void;
 }
 
 export interface AnimDebugAPI {
@@ -277,6 +281,8 @@ export class Game {
       onObjective: (o, wp, lbl) => this.hud.setObjective(o, wp, lbl),
       onToast: (m) => this.hud.showToast(m),
       onUnlockTool: (tool) => this.weapons.unlockWeapon(tool, true),
+      onZoneChange: (zoneTitle) => this.hud.setZone(zoneTitle),
+      onComicPopup: (text, pos, color) => this.hud.spawnComicPopup(text, pos, this.camera, color),
       onDevPickupWeapon: (tool) => {
         this.weapons.unlockWeapon(tool, true);
         this.audio.playPickup(true);
@@ -501,6 +507,7 @@ export class Game {
       getState: () => ({
         mode: this.mode,
         bakeryStage: this.bakery.stage,
+        bakeryTimeOfDay: this.bakery.timeOfDay,
         position: [this.player.position.x, this.player.position.y, this.player.position.z],
         velocity: [this.player.velocity.x, this.player.velocity.y, this.player.velocity.z],
         yaw: this.player.yaw,
@@ -572,6 +579,15 @@ export class Game {
         pages: this.collectedPages.size,
         kills: this.kills,
       }),
+      setBakeryTimeOfDay: (phase: BakeryTimeOfDay) => {
+        this.bakery.setTimeOfDay(phase, true);
+      },
+      debugShowcaseCustomer: () => {
+        this.bakery.debugShowcaseCustomer();
+      },
+      debugShowcaseNightCleanup: () => {
+        this.bakery.debugShowcaseNightCleanup();
+      },
     };
 
     window.__YYB_ANIM__ = {
@@ -691,8 +707,8 @@ export class Game {
         this.touchControls.setVisible(false);
       }
     } else {
-      // Build warm cozy Bakery as live-rendered Title Screen backdrop!
-      this.bakery.build(this.scene, this.physics);
+      // Build dramatic Rainy Night Bakery + Hovering UFO as live-rendered Title Screen backdrop!
+      this.bakery.build(this.scene, this.physics, false, 'night');
       this.scene.background = new THREE.Color(0x1f1328);
       this.scene.fog = new THREE.FogExp2(0x281829, 0.025);
       this.hud.showTitle();
@@ -851,10 +867,12 @@ export class Game {
 
   private loadBakeryWorld(devRange = false): void {
     this.clearActiveWorlds();
+    this.grayboxCameraOverride = false;
+    this.weapons.setViewmodelVisible(true);
     this.weapons.clearAllUnlocked();
-    this.bakery.build(this.scene, this.physics, devRange);
+    this.bakery.build(this.scene, this.physics, devRange, devRange ? 'night' : 'morning');
     this.scene.environment = this.warmEnvMap;
-    this.scene.background = new THREE.Color(0x182536);
+    this.scene.background = new THREE.Color(devRange ? 0x182536 : 0x382824);
     this.scene.fog = null;
     this.wakeUpFade = 0;
     this.hud.setScreenFlash('#ffffff', 0);
@@ -1434,7 +1452,7 @@ export class Game {
       }
 
       const frozen = this.mode === 'bakery' && this.bakery.stage === 'abduction';
-      skipGrayboxPhysics = this.mode === 'graybox' && this.grayboxCameraOverride;
+      skipGrayboxPhysics = (this.mode === 'graybox' || this.mode === 'bakery') && this.grayboxCameraOverride;
 
       const strikeCombatActive = this.mode === 'ship' || (this.mode === 'graybox' && this.grayboxWing === 'ship' && !this.grayboxCameraOverride);
 
@@ -1614,7 +1632,7 @@ export class Game {
         unlockedWeapons: this.weapons.unlocked,
         bossHpRatio: boss ? boss.hp / boss.maxHp : null,
         bossPhase: boss ? boss.bossPhase : 1,
-        bubbles: this.mode === 'ship' ? this.ship.bubbles : [],
+        bubbles: this.mode === 'ship' ? this.ship.bubbles : this.mode === 'bakery' ? this.bakery.bubbles : [],
         playerPos: this.player.position,
       });
 

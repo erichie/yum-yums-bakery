@@ -195,6 +195,7 @@ async function getCampaignState(page) {
     const yaw = state.yaw ?? state.playerYaw ?? 0;
     const weapon = state.weapon ?? state.currentWeapon ?? state.activeWeapon ?? null;
     const bakeryStage = state.bakeryStage ?? state.stage ?? null;
+    const bakeryTimeOfDay = state.bakeryTimeOfDay ?? null;
     const pages = Array.isArray(state.collectedPages)
       ? state.collectedPages
       : Array.isArray(state.pages)
@@ -207,6 +208,7 @@ async function getCampaignState(page) {
       yaw,
       weapon,
       bakeryStage,
+      bakeryTimeOfDay,
       pages,
       weaponCount: api.getWeaponCount(),
     };
@@ -259,15 +261,20 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
 
     const bakeryStart = await getCampaignState(page);
     assert(bakeryStart.mode === 'bakery', `Expected mode 'bakery', got '${bakeryStart.mode}'`);
+    assert(
+      bakeryStart.bakeryTimeOfDay === 'morning',
+      `Expected Part 1 to start in 'morning', got '${bakeryStart.bakeryTimeOfDay}'`
+    );
 
+    // PART 1 (6:00 AM MORNING PREP): 3 Batches in the Back Kitchen
     // Batch 1a: Scoop Galaxy Cookies (-2.1, 1.15, -0.5)
     await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-2.1, 0.2, 1.2], 0));
     await waitFrames(page, 4);
     await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
     await waitFrames(page, 4);
 
-    // Batch 1b: Slide Cookies into Brick Oven (0, 1.25, -4.8)
-    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0, 0.2, -3.5], 0));
+    // Batch 1b: Slide Cookies into Brick Oven (-1.58, 1.25, -4.8)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-1.58, 0.2, -3.5], 0));
     await waitFrames(page, 4);
     await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
     await waitFrames(page, 4);
@@ -283,7 +290,7 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
       page,
       async () => {
         const s = await getCampaignState(page);
-        return s.bakeryStage === 'brulee_torch' || s.bakeryStage === 'abduction' || s.mode === 'ship';
+        return s.bakeryStage === 'brulee_torch' || s.bakeryStage === 'open_shop' || s.mode === 'ship';
       },
       { maxAttempts: 24, initialDownMs: 90, stepDownMs: 35, fireHoldMs: 170 }
     );
@@ -295,29 +302,29 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
     await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
     await waitFrames(page, 4);
 
-    // Batch 3b: Torch the 3 Crème Brûlée ramekins (x = 1.75, 2.17, 2.59)
+    // Batch 3b: Torch the 3 Crème Brûlée ramekins (x = 1.75, 2.17, 2.59) -> unlocks Part 2 (open_shop)!
     for (const [rx, rz] of [
       [1.75, 1.25],
       [2.17, 1.47],
       [2.59, 1.25],
     ]) {
       const pre = await getCampaignState(page);
-      if (pre.bakeryStage === 'abduction' || pre.mode === 'ship') break;
+      if (pre.bakeryStage === 'open_shop' || pre.mode === 'ship') break;
       await page.evaluate(([x, z]) => window.__YYB_CAMPAIGN__.teleportPlayer([x, 0.2, z], 0), [rx, rz]);
       await waitFrames(page, 4);
       await sweepPitchAndFireUntil(
         page,
         async () => {
           const s = await getCampaignState(page);
-          return s.bakeryStage === 'abduction' || s.mode === 'ship';
+          return s.bakeryStage === 'open_shop' || s.mode === 'ship';
         },
         { maxAttempts: 10, initialDownMs: 130, stepDownMs: 30, fireHoldMs: 140 }
       );
     }
 
     // Fallback sweep if any ramekin needed an extra angle
-    const beforeWait = await getCampaignState(page);
-    if (beforeWait.bakeryStage !== 'abduction' && beforeWait.mode !== 'ship') {
+    const afterMorning = await getCampaignState(page);
+    if (afterMorning.bakeryStage !== 'open_shop' && afterMorning.mode !== 'ship') {
       for (const rx of [1.75, 2.17, 2.59]) {
         await page.evaluate((x) => window.__YYB_CAMPAIGN__.teleportPlayer([x, 0.0, 1.15], 0), rx);
         await waitFrames(page, 3);
@@ -325,19 +332,80 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
           page,
           async () => {
             const s = await getCampaignState(page);
-            return s.bakeryStage === 'abduction' || s.mode === 'ship';
+            return s.bakeryStage === 'open_shop' || s.mode === 'ship';
           },
           { maxAttempts: 12, initialDownMs: 80, stepDownMs: 30, fireHoldMs: 140 }
         );
         if (hit) break;
       }
     }
+    const openReady = await getCampaignState(page);
+    assert(
+      openReady.bakeryStage === 'open_shop',
+      `Expected Part 1 completion to reach 'open_shop', got '${openReady.bakeryStage}'`
+    );
+
+    // PART 2 (12:30 PM DAYTIME CUSTOMER SERVICE): Ring Bell -> Serve all 3 Neighborhood Customers!
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-1.05, 0.2, 3.2], Math.PI));
+    await waitFrames(page, 4);
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract()); // open_shop_bell
+    await waitFrames(page, 4);
+    const dayState = await getCampaignState(page);
+    assert(
+      dayState.bakeryStage === 'serve_customers' && dayState.bakeryTimeOfDay === 'daytime',
+      `Expected Part 2 'serve_customers' in 'daytime', got stage='${dayState.bakeryStage}' tod='${dayState.bakeryTimeOfDay}'`
+    );
+
+    for (let ci = 0; ci < 3; ci++) {
+      // Take customer order at Front Counter (-1.05, 1.25, 4.4)
+      await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-1.05, 0.2, 3.2], Math.PI));
+      await waitFrames(page, 4);
+      await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+      await waitFrames(page, 4);
+
+      // Pack fresh pastry from Display Case (-3.8, 1.25, 3.65)
+      await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-3.8, 0.2, 3.0], Math.PI));
+      await waitFrames(page, 4);
+      await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+      await waitFrames(page, 4);
+
+      // Hand pastry box to customer at Front Counter (-1.05, 1.25, 4.4)
+      await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-1.05, 0.2, 3.2], Math.PI));
+      await waitFrames(page, 4);
+      await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+      await waitFrames(page, 4);
+    }
+
+    // PART 3 (9:45 PM RAINY NIGHT CLEANUP): Lock Doors -> Wipe Café Tables (UFO Reveal!) -> Clean Kitchen -> Abduction!
+    const nightState = await getCampaignState(page);
+    assert(
+      nightState.bakeryStage === 'cleanup_lock' && nightState.bakeryTimeOfDay === 'night',
+      `Expected Part 3 'cleanup_lock' in 'night', got stage='${nightState.bakeryStage}' tod='${nightState.bakeryTimeOfDay}'`
+    );
+
+    // 3a: Flip sign to CLOSED & Lock Front Doors (1.8, 1.35, 12.45)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([1.8, 0.2, 11.4], Math.PI));
+    await waitFrames(page, 4);
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+    await waitFrames(page, 4);
+
+    // 3b: Wipe Café Bistro Tables (3.65, 1.1, 7.6) -> triggers UFO reveal!
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([3.65, 0.2, 8.2], 0));
+    await waitFrames(page, 4);
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+    await waitFrames(page, 6);
+
+    // 3c: Return to Kitchen & Secure Recipe Book (0.0, 1.2, -0.5) -> triggers Alien Abduction!
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0.0, 0.2, 1.1], 0));
+    await waitFrames(page, 4);
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+    await waitFrames(page, 4);
 
     await page.waitForFunction(() => window.__YYB_CAMPAIGN__?.getMode() === 'ship', { timeout: 15000 });
     await waitFrames(page, 6);
     const shipEntry = await getCampaignState(page);
     assert(shipEntry.mode === 'ship', `Expected transition to 'ship', got '${shipEntry.mode}'`);
-    console.log('  [A] Act 1 Bakery -> M.V. Epicurean Zone 1 transition verified.');
+    console.log('  [A] Full 3-Part Act 1 Bakery (Morning Prep -> Daytime Service x3 -> Night Cleanup & UFO) -> Ship Zone 1 verified.');
 
     // -------------------------------------------------------------------------
     // B. ALL 11 WEAPONS VERIFICATION
