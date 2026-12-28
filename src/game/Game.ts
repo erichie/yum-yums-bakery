@@ -11,7 +11,7 @@ import { prewarmSkinnedChefHandTextures } from './SkinnedChefHand';
 import { BakeryPrologue, BakeryTimeOfDay, Interactable } from './BakeryPrologue';
 import { AlienShipBuilder } from './AlienShipBuilder';
 import { GrayboxWorld, GrayboxWing } from './GrayboxWorld';
-import { EnemySystem } from './EnemySystem';
+import { EnemySystem, type EnemyType, type VignettePose } from './EnemySystem';
 import { HUD, ChapterId } from './HUD';
 import { TouchControls } from './TouchControls';
 import { RECIPE_PAGES } from './NarrativeData';
@@ -100,11 +100,63 @@ export interface AnimDebugAPI {
   renderNow: () => void;
 }
 
+export interface EnemyAuditAPI {
+  enterShip: () => void;
+  clearEnemies: () => void;
+  spawnEnemy: (type: EnemyType, pos: [number, number, number], vignette?: VignettePose) => string;
+  setEnemyPose: (
+    id: string,
+    opts: {
+      alerted?: boolean;
+      frosted?: number;
+      burn?: number;
+      flinch?: number;
+      bossPhase?: number;
+      triggerTelegraph?: boolean;
+      triggerStagger?: boolean;
+      triggerCloak?: boolean;
+    }
+  ) => void;
+  damageEnemy: (id: string, part: 'head' | 'body' | 'shield', amount: number, weaponId?: WeaponId) => void;
+  getAiTelemetry: () => {
+    telegraphCancelledByStaggerCount: number;
+    bruteFrontalShieldBlocks: number;
+    bruteFlankBypassHits: number;
+    trooperLoSChecksBlocked: number;
+    stalkerUncloakRanges: number[];
+    telegraphDurationsMs: Record<string, number[]>;
+    bossAttacksByPhase: Record<number, number>;
+  };
+  stepEnemies: (dt: number, playerPos?: [number, number, number]) => void;
+  getEnemiesSnapshot: () => Array<{
+    id: string;
+    type: EnemyType;
+    alive: boolean;
+    alerted: boolean;
+    hp: number;
+    maxHp: number;
+    position: [number, number, number];
+    yaw: number;
+    bossPhase: number;
+    aiState: string;
+    telegraphProgress: number;
+    staggerTimer: number;
+    frostedTimer: number;
+    burnTimer: number;
+  }>;
+  getProjectileCount: () => number;
+  getShockwaveCount: () => number;
+  setStudioLight: (enabled: boolean, focus?: [number, number, number]) => void;
+  setCamera: (pos: [number, number, number], lookAt: [number, number, number], fov?: number) => void;
+  renderNow: () => void;
+}
+
 declare global {
   interface Window {
     __YYB_GRAYBOX__?: GrayboxDebugAPI;
     __YYB_CAMPAIGN__?: CampaignDebugAPI;
     __YYB_ANIM__?: AnimDebugAPI;
+    __YYB_ENEMY_AUDIT__?: EnemyAuditAPI;
   }
 }
 
@@ -619,6 +671,147 @@ export class Game {
           vignette: 0.25,
           bloomStrength: this.mode === 'bakery' ? 0.14 : 0.22,
           isBakery: this.mode === 'bakery',
+        });
+        this.post.render();
+      },
+    };
+
+    let auditLightGroup: THREE.Group | null = null;
+    window.__YYB_ENEMY_AUDIT__ = {
+      enterShip: () => {
+        this.hud.hideAllMenus();
+        this.loadShipWorld('detention');
+        // Step Rapier once so all static wall/pillar colliders populate the query pipeline BVH for LoS raycasts!
+        this.physics.step(0.016);
+        const hudRoot = document.getElementById('hud-root');
+        if (hudRoot) hudRoot.style.display = 'none';
+        this.weapons.setViewmodelVisible(false);
+        this.animFreezeLoop = true;
+      },
+      clearEnemies: () => {
+        this.enemies.clear();
+      },
+      spawnEnemy: (type: EnemyType, pos: [number, number, number], vignette?: VignettePose) => {
+        const inst = this.enemies.spawn(type, new THREE.Vector3(pos[0], pos[1], pos[2]), 24, vignette);
+        return inst.id;
+      },
+      setEnemyPose: (id, opts) => {
+        const e = this.enemies.enemies.find((x) => x.id === id);
+        if (!e) return;
+        if (opts.alerted !== undefined) e.alerted = opts.alerted;
+        if (opts.frosted !== undefined) e.frostedTimer = opts.frosted;
+        if (opts.burn !== undefined) e.burnTimer = opts.burn;
+        if (opts.flinch !== undefined) e.flinchTimer = opts.flinch;
+        if (opts.bossPhase !== undefined) {
+          e.bossPhase = opts.bossPhase;
+          if (e.innerChestMesh) e.innerChestMesh.visible = opts.bossPhase >= 2;
+        }
+        const ext = e as unknown as {
+          aiState?: string;
+          telegraphTimer?: number;
+          telegraphDuration?: number;
+          staggerTimer?: number;
+        };
+        if (opts.triggerTelegraph) {
+          e.aiState = 'telegraph';
+          e.telegraphDuration = 0.72;
+          e.telegraphTimer = 0.14; // Near peak windup (80% telegraph!)
+          if (e.type === 'boss') e.bossAttackKind = 'fondue_fan';
+        }
+        if (opts.triggerStagger) {
+          e.aiState = 'stagger';
+          e.staggerTimer = 1.2;
+          e.flinchTimer = 0; // Do NOT overwrite frosted with hit-flash!
+        }
+        if (opts.triggerCloak) {
+          e.aiState = 'cloak_stalk';
+        }
+      },
+      damageEnemy: (id, part, amount, weaponId = 'knife') => {
+        const e = this.enemies.enemies.find((x) => x.id === id);
+        if (!e) return;
+        const hitPos = e.position.clone().add(new THREE.Vector3(0, part === 'head' ? 1.9 : 1.1, 0.3));
+        this.enemies.damageEnemy(id, part, amount, weaponId, hitPos);
+      },
+      getAiTelemetry: () => ({
+        ...this.enemies.telemetry,
+        stalkerUncloakRanges: [...this.enemies.telemetry.stalkerUncloakRanges],
+        telegraphDurationsMs: Object.fromEntries(
+          Object.entries(this.enemies.telemetry.telegraphDurationsMs).map(([k, v]) => [k, [...v]])
+        ),
+        bossAttacksByPhase: { ...this.enemies.telemetry.bossAttacksByPhase },
+      }),
+      stepEnemies: (dt: number, playerPos?: [number, number, number]) => {
+        const p = playerPos
+          ? new THREE.Vector3(playerPos[0], playerPos[1], playerPos[2])
+          : this.player.position.clone();
+        this.enemies.update(dt, p);
+      },
+      getEnemiesSnapshot: () =>
+        this.enemies.enemies.map((e) => {
+          const ext = e as unknown as {
+            aiState?: string;
+            telegraphTimer?: number;
+            telegraphDuration?: number;
+            staggerTimer?: number;
+          };
+          const tDur = ext.telegraphDuration ?? 0;
+          const tRem = ext.telegraphTimer ?? 0;
+          return {
+            id: e.id,
+            type: e.type,
+            alive: e.alive,
+            alerted: e.alerted,
+            hp: e.hp,
+            maxHp: e.maxHp,
+            position: [e.position.x, e.position.y, e.position.z],
+            yaw: e.group.rotation.y,
+            bossPhase: e.bossPhase,
+            aiState: ext.aiState ?? (e.alerted ? 'engage' : 'idle'),
+            telegraphProgress: tDur > 0 ? Math.max(0, Math.min(1, 1 - tRem / tDur)) : 0,
+            staggerTimer: ext.staggerTimer ?? 0,
+            frostedTimer: e.frostedTimer,
+            burnTimer: e.burnTimer,
+          };
+        }),
+      getProjectileCount: () => (this.enemies as unknown as { projectiles: unknown[] }).projectiles.length,
+      getShockwaveCount: () => (this.enemies as unknown as { shockwaves: unknown[] }).shockwaves.length,
+      setStudioLight: (enabled: boolean, focus: [number, number, number] = [0, 1.5, -104]) => {
+        if (auditLightGroup) {
+          this.scene.remove(auditLightGroup);
+          auditLightGroup = null;
+        }
+        if (enabled) {
+          auditLightGroup = new THREE.Group();
+          const key = new THREE.PointLight(0xfff5e4, 24, 18, 1.5);
+          key.position.set(focus[0] + 2.4, focus[1] + 2.6, focus[2] + 3.2);
+          const rim = new THREE.PointLight(0x64f4ff, 14, 16, 1.5);
+          rim.position.set(focus[0] - 2.6, focus[1] + 2.0, focus[2] - 2.8);
+          const fill = new THREE.PointLight(0xffe0cc, 10, 14, 1.5);
+          fill.position.set(focus[0] - 2.2, focus[1] + 0.8, focus[2] + 2.8);
+          auditLightGroup.add(key, rim, fill);
+          this.scene.add(auditLightGroup);
+        }
+      },
+      setCamera: (pos, lookAt, fov = 46) => {
+        this.grayboxCameraOverride = true;
+        this.weapons.setViewmodelVisible(false);
+        this.camera.fov = fov;
+        this.camera.updateProjectionMatrix();
+        this.camera.position.set(pos[0], pos[1], pos[2]);
+        this.camera.rotation.order = 'XYZ';
+        this.camera.up.set(0, 1, 0);
+        this.camera.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+        this.camera.updateMatrixWorld();
+      },
+      renderNow: () => {
+        this.post.update(0.016, {
+          speedlines: 0,
+          damageFlash: 0,
+          superGlow: 0,
+          vignette: 0.16,
+          bloomStrength: 0.22,
+          isBakery: false,
         });
         this.post.render();
       },
@@ -1465,11 +1658,14 @@ export class Game {
         shortcutConsumed = true;
       }
 
-      // Check target lock BEFORE applying look so touch aim-assist magnetism activates cleanly over enemies!
+      // Check target lock BEFORE applying look so touch aim-assist magnetism activates cleanly over visible enemies (never through walls)!
       let onTarget = false;
       if (strikeCombatActive) {
-        this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
-        this.raycaster.far = 58;
+        const eyePos = this.player.getEyePosition();
+        const fwd = this.player.getForward();
+        const wHit = this.physics.castWorldRay(eyePos, fwd, 58, this.player.collider);
+        this.raycaster.set(eyePos, fwd);
+        this.raycaster.far = wHit ? wHit.distance : 58;
         onTarget = this.raycaster.intersectObjects(this.enemies.getRaycastTargets(), false).length > 0;
       } else if (this.mode === 'bakery') {
         this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
