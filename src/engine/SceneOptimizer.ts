@@ -88,6 +88,26 @@ function normalizeGeometryForMerge(
       nrm.needsUpdate = true;
     }
   }
+  // Ensure every merged normal is strictly non-zero unit length so shaders NEVER hit normalize(0) -> NaN!
+  const finalNrm = g.getAttribute('normal');
+  if (finalNrm) {
+    let fixedAny = false;
+    for (let i = 0; i < finalNrm.count; i++) {
+      const nx = finalNrm.getX(i);
+      const ny = finalNrm.getY(i);
+      const nz = finalNrm.getZ(i);
+      const lenSq = nx * nx + ny * ny + nz * nz;
+      if (!Number.isFinite(lenSq) || lenSq < 1e-8) {
+        finalNrm.setXYZ(i, 0, 1, 0);
+        fixedAny = true;
+      } else if (Math.abs(lenSq - 1) > 1e-3) {
+        const inv = 1 / Math.sqrt(lenSq);
+        finalNrm.setXYZ(i, nx * inv, ny * inv, nz * inv);
+        fixedAny = true;
+      }
+    }
+    if (fixedAny) finalNrm.needsUpdate = true;
+  }
   return g;
 }
 
@@ -137,15 +157,14 @@ function getCanonicalMaterialKey(mat: THREE.Material, mutableSet: Set<THREE.Mate
 }
 
 /**
- * Wraps a Three.js Reflector so planar mirror updates are smartly cadence-paced:
- * - Renders immediately on frame 1 or after large camera teleports/turns (>0.25m or >0.12 rad)
- * - Updates at smooth 30Hz (every 2nd frame) while moving, or every 4th frame when camera is stationary
- * Cuts planar mirror GPU draw calls & fill rate by 50%-75% with >40 dB visual parity!
+ * Wraps a Three.js Reflector so planar mirror updates are 100% flicker-free:
+ * - Updates EVERY frame whenever the camera moves or rotates (zero 30Hz stale-textureMatrix reflection flicker!)
+ * - Skips redundant re-renders ONLY when the camera is genuinely stationary (every 2nd–3rd frame)
  */
 export function wrapSmartReflector(
   reflector: THREE.Mesh,
-  stillIntervalFrames = 4,
-  moveIntervalFrames = 2
+  stillIntervalFrames = 3,
+  _moveIntervalFrames = 1
 ): void {
   // Ensure Reflector's internal virtualCamera sees BOTH Layer 0 and Layer 1 (planet rings, shafts, stars, halos!)
   const reflCam = (reflector as unknown as { camera?: THREE.Camera }).camera;
@@ -171,11 +190,9 @@ export function wrapSmartReflector(
     frameCount++;
     const dPosSq = lastCamPos.distanceToSquared(camera.position);
     const dotQ = Math.abs(lastCamQuat.dot(camera.quaternion));
-    const bigMove = !hasRenderedOnce || dPosSq > 0.06 || dotQ < 0.996;
-    const anyMove = dPosSq > 0.00002 || dotQ < 0.99999;
-    const interval = anyMove ? moveIntervalFrames : stillIntervalFrames;
+    const camMovedOrTurned = !hasRenderedOnce || dPosSq > 1e-5 || dotQ < 0.999995;
 
-    if (bigMove || frameCount % interval === 1) {
+    if (camMovedOrTurned || frameCount % stillIntervalFrames === 1) {
       hasRenderedOnce = true;
       lastCamPos.copy(camera.position);
       lastCamQuat.copy(camera.quaternion);

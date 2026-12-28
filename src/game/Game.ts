@@ -1218,6 +1218,53 @@ export class Game {
     this.touchControls.setVisible(true);
   }
 
+  /**
+   * Pre-uploads deferred textures and compiles ALL main + normal-pass GLSL shaders for active & initially-hidden
+   * gameplay objects (weapon rigs, customers, UFO, beams, oven tray, enemies) at world load so gameplay interactions
+   * NEVER suffer synchronous 50-750ms WebGL shader compilation hitches!
+   */
+  private precompileWorld(weaponIds: WeaponId[], hiddenObjects: THREE.Object3D[] = [], textures: THREE.Texture[] = []): void {
+    const rigGroups = this.weapons.prewarmRigs(weaponIds);
+    const allRoots: THREE.Object3D[] = [...rigGroups, ...hiddenObjects];
+    const savedVis: [THREE.Object3D, boolean][] = [];
+    const texSet = new Set<THREE.Texture>(textures);
+    const collectMatTex = (m: THREE.Material | null | undefined) => {
+      if (!m) return;
+      const anyM = m as unknown as Record<string, unknown>;
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'bumpMap', 'emissiveMap', 'alphaMap']) {
+        const t = anyM[k];
+        if (t && (t as THREE.Texture).isTexture) texSet.add(t as THREE.Texture);
+      }
+    };
+    for (const root of allRoots) {
+      root.traverse((obj) => {
+        if (!obj.visible) {
+          savedVis.push([obj, false]);
+          obj.visible = true;
+        }
+        const mesh = obj as THREE.Mesh | THREE.Sprite;
+        if (mesh.material) {
+          if (Array.isArray(mesh.material)) {
+            for (const m of mesh.material) collectMatTex(m);
+          } else {
+            collectMatTex(mesh.material);
+          }
+        }
+      });
+    }
+    try {
+      for (const tex of texSet) {
+        this.renderer.initTexture(tex);
+      }
+      this.scene.updateMatrixWorld(true);
+      this.post.precompileScene();
+    } finally {
+      for (let i = savedVis.length - 1; i >= 0; i--) {
+        savedVis[i][0].visible = savedVis[i][1];
+      }
+    }
+  }
+
   private loadBakeryWorld(devRange = false): void {
     this.clearActiveWorlds();
     this.grayboxCameraOverride = false;
@@ -1231,6 +1278,9 @@ export class Game {
     this.scene.fog = null;
     this.wakeUpFade = 0;
     this.hud.setScreenFlash('#ffffff', 0);
+
+    const { textures, hiddenObjects } = this.bakery.getPrecompileAssets();
+    this.precompileWorld(devRange ? [...WEAPON_ORDER] : ['frosting', 'torch'], hiddenObjects, textures);
 
     this.player.isInBakery = true;
     if (devRange) {
@@ -1263,6 +1313,9 @@ export class Game {
     if (this.wakeUpFade <= 0) {
       this.hud.setScreenFlash('#ffffff', 0);
     }
+
+    // Pre-build & pre-compile all 11 weapon rigs + enemy shaders once on ship load -> 0ms weapon pickup/equip/combat hitches!
+    this.precompileWorld([...WEAPON_ORDER]);
 
     this.player.isInBakery = false;
     this.player.resetVitals();

@@ -7,6 +7,34 @@ import { createCachedOptimizedEnemyRig, type EnemySubLimbs } from './EnemyModels
 import { LAYER_SKIP_NORMAL } from '../engine/SceneOptimizer';
 import type { WeaponId } from './WeaponTypes';
 
+let sharedBurstOctGeo: THREE.OctahedronGeometry | null = null;
+let sharedProjSphereGeo: THREE.SphereGeometry | null = null;
+let sharedShockRingGeo: THREE.RingGeometry | null = null;
+
+function getSharedBurstOctGeo(): THREE.OctahedronGeometry {
+  if (!sharedBurstOctGeo) {
+    sharedBurstOctGeo = new THREE.OctahedronGeometry(0.16, 0);
+    sharedBurstOctGeo.userData.sharedCached = true;
+  }
+  return sharedBurstOctGeo;
+}
+
+function getSharedProjSphereGeo(): THREE.SphereGeometry {
+  if (!sharedProjSphereGeo) {
+    sharedProjSphereGeo = new THREE.SphereGeometry(1.0, 10, 8);
+    sharedProjSphereGeo.userData.sharedCached = true;
+  }
+  return sharedProjSphereGeo;
+}
+
+function getSharedShockRingGeo(): THREE.RingGeometry {
+  if (!sharedShockRingGeo) {
+    sharedShockRingGeo = new THREE.RingGeometry(0.7, 1.35, 32);
+    sharedShockRingGeo.userData.sharedCached = true;
+  }
+  return sharedShockRingGeo;
+}
+
 export type EnemyType = 'skitter' | 'trooper' | 'brute' | 'stalker' | 'scavenger' | 'boss';
 
 export type VignettePose = 'mixer_panic' | 'rolling_pin_binoculars' | 'mitt_admire' | 'cactus_frost';
@@ -1035,11 +1063,12 @@ export class EnemySystem {
     const group = new THREE.Group();
     group.position.copy(pos);
     const pieces: { m: THREE.Mesh; v: THREE.Vector3 }[] = [];
+    const burstGeo = getSharedBurstOctGeo();
+    const matA = new THREE.MeshBasicMaterial({ color });
+    const matB = new THREE.MeshBasicMaterial({ color: 0x2cf4e6 });
     for (let i = 0; i < 12; i++) {
-      const m = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.16, 0),
-        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? color : 0x2cf4e6 })
-      );
+      const m = new THREE.Mesh(burstGeo, i % 2 === 0 ? matA : matB);
+      m.layers.set(LAYER_SKIP_NORMAL);
       const v = new THREE.Vector3((Math.random() - 0.5) * 8.5, 2.2 + Math.random() * 6.2, (Math.random() - 0.5) * 8.5);
       group.add(m);
       pieces.push({ m, v });
@@ -1058,9 +1087,11 @@ export class EnemySystem {
   ): void {
     const dir = target.clone().sub(origin).normalize();
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(radius, 10, 8),
+      getSharedProjSphereGeo(),
       new THREE.MeshBasicMaterial({ color })
     );
+    mesh.scale.setScalar(radius);
+    mesh.layers.set(LAYER_SKIP_NORMAL);
     mesh.position.copy(origin);
     this.scene.add(mesh);
     this.projectiles.push({
@@ -1074,10 +1105,11 @@ export class EnemySystem {
 
   private spawnShockwave(center: THREE.Vector3): void {
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.7, 1.35, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffae2b, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+      getSharedShockRingGeo(),
+      new THREE.MeshBasicMaterial({ color: 0xffae2b, side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthWrite: false })
     );
     mesh.rotation.x = -Math.PI / 2;
+    mesh.layers.set(LAYER_SKIP_NORMAL);
     mesh.position.set(center.x, center.y + 0.22, center.z);
     this.scene.add(mesh);
     this.shockwaves.push({
@@ -2082,8 +2114,7 @@ export class EnemySystem {
         const worldHit = this.callbacks.castWorldRay(p.position, stepDir, stepDist + 0.15);
         if (worldHit) {
           this.scene.remove(p.mesh);
-          p.mesh.geometry.dispose();
-          (p.mesh.material as THREE.Material).dispose();
+          this.disposeObjectTree(p.mesh);
           this.projectiles.splice(i, 1);
           continue;
         }
@@ -2106,8 +2137,7 @@ export class EnemySystem {
         }
         if (hitEnemy || p.life <= 0) {
           this.scene.remove(p.mesh);
-          p.mesh.geometry.dispose();
-          (p.mesh.material as THREE.Material).dispose();
+          this.disposeObjectTree(p.mesh);
           this.projectiles.splice(i, 1);
         }
         continue;
@@ -2137,16 +2167,14 @@ export class EnemySystem {
           this.callbacks.onPlayerDamage(p.damage);
         }
         this.scene.remove(p.mesh);
-        p.mesh.geometry.dispose();
-        (p.mesh.material as THREE.Material).dispose();
+        this.disposeObjectTree(p.mesh);
         this.projectiles.splice(i, 1);
         continue;
       }
 
       if (p.life <= 0) {
         this.scene.remove(p.mesh);
-        p.mesh.geometry.dispose();
-        (p.mesh.material as THREE.Material).dispose();
+        this.disposeObjectTree(p.mesh);
         this.projectiles.splice(i, 1);
       }
     }
@@ -2176,8 +2204,7 @@ export class EnemySystem {
 
       if (sw.radius >= sw.maxRadius) {
         this.scene.remove(sw.mesh);
-        sw.mesh.geometry.dispose();
-        (sw.mesh.material as THREE.Material).dispose();
+        this.disposeObjectTree(sw.mesh);
         this.shockwaves.splice(i, 1);
       }
     }

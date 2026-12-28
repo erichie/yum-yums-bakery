@@ -42,9 +42,18 @@ const DepthSSAOAndVolumetricFogShader = {
     varying vec2 vUv;
 
     float readLinearDepth(vec2 uv) {
-      float fragCoordZ = texture2D(tDepth, uv).x;
+      float fragCoordZ = clamp(texture2D(tDepth, uv).x, 0.0, 1.0);
       float viewZ = perspectiveDepthToViewZ(fragCoordZ, uCameraNear, uCameraFar);
-      return -viewZ;
+      return max(uCameraNear, -viewZ);
+    }
+
+    // Strict IEEE NaN/Inf firewall before FP16 UnrealBloomPass so NO single bad pixel can ever bloom into a black box!
+    vec3 safeHdr(vec3 c) {
+      return vec3(
+        (c.r >= 0.0 && c.r < 65000.0) ? min(c.r, 16.0) : 0.0,
+        (c.g >= 0.0 && c.g < 65000.0) ? min(c.g, 16.0) : 0.0,
+        (c.b >= 0.0 && c.b < 65000.0) ? min(c.b, 16.0) : 0.0
+      );
     }
 
     float fogHash(vec2 p) {
@@ -63,7 +72,7 @@ const DepthSSAOAndVolumetricFogShader = {
     }
 
     void main() {
-      vec3 col = texture2D(tScene, vUv).rgb;
+      vec3 col = safeHdr(texture2D(tScene, vUv).rgb);
       float depth = readLinearDepth(vUv);
 
       // Skip SSAO & volumetric fog on close-up first-person weapon viewmodels (depth < 1.15m) & skybox!
@@ -103,7 +112,7 @@ const DepthSSAOAndVolumetricFogShader = {
         col = mix(col, volFogCol, fogAmount);
       }
 
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(safeHdr(col), 1.0);
     }
   `,
 };
@@ -173,8 +182,17 @@ const SpiderVerseACESCompositeShader = {
       return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
     }
 
+    vec3 safeHdr(vec3 c) {
+      return vec3(
+        (c.r >= 0.0 && c.r < 65000.0) ? min(c.r, 32.0) : 0.0,
+        (c.g >= 0.0 && c.g < 65000.0) ? min(c.g, 32.0) : 0.0,
+        (c.b >= 0.0 && c.b < 65000.0) ? min(c.b, 32.0) : 0.0
+      );
+    }
+
     vec3 linearToSRGB(vec3 c) {
-      return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
+      vec3 safeC = max(c, vec3(0.0));
+      return pow(max(safeC, vec3(1e-5)), vec3(1.0 / 2.2)) * step(vec3(1e-5), safeC);
     }
 
     float luma(vec3 c) {
@@ -182,8 +200,8 @@ const SpiderVerseACESCompositeShader = {
     }
 
     float readLinearDepth(vec2 uv) {
-      float z = texture2D(tDepth, uv).x;
-      return -perspectiveDepthToViewZ(z, uCameraNear, uCameraFar);
+      float z = clamp(texture2D(tDepth, uv).x, 0.0, 1.0);
+      return max(uCameraNear, -perspectiveDepthToViewZ(z, uCameraNear, uCameraFar));
     }
 
     float paperHash(vec2 p) {
@@ -201,7 +219,7 @@ const SpiderVerseACESCompositeShader = {
       float r = texture2D(tDiffuse, vUv + dir * caAmt).r;
       float g = texture2D(tDiffuse, vUv).g;
       float b = texture2D(tDiffuse, vUv - dir * caAmt).b;
-      vec3 hdrCol = vec3(r, g, b);
+      vec3 hdrCol = safeHdr(vec3(r, g, b));
 
       // Shared 4-tap diagonal (Depth + Normal) sampling powers BOTH bilateral gouache smoothing AND Roberts-Cross ink outlines!
       // Cuts per-pixel texture fetches from 23 -> 15 across every pixel with lossless edge-preserving ink & paint!
@@ -231,10 +249,10 @@ const SpiderVerseACESCompositeShader = {
         float wTR = exp(-abs(dTR - centerDepth) * 5.0) * smoothstep(0.72, 0.96, dot(cN, nTR)) * 0.35;
         float wBL = exp(-abs(dBL - centerDepth) * 5.0) * smoothstep(0.72, 0.96, dot(cN, nBL)) * 0.35;
         float wBR = exp(-abs(dBR - centerDepth) * 5.0) * smoothstep(0.72, 0.96, dot(cN, nBR)) * 0.35;
-        paintAccum += texture2D(tDiffuse, uvTL).rgb * wTL;
-        paintAccum += texture2D(tDiffuse, uvTR).rgb * wTR;
-        paintAccum += texture2D(tDiffuse, uvBL).rgb * wBL;
-        paintAccum += texture2D(tDiffuse, uvBR).rgb * wBR;
+        paintAccum += safeHdr(texture2D(tDiffuse, uvTL).rgb) * wTL;
+        paintAccum += safeHdr(texture2D(tDiffuse, uvTR).rgb) * wTR;
+        paintAccum += safeHdr(texture2D(tDiffuse, uvBL).rgb) * wBL;
+        paintAccum += safeHdr(texture2D(tDiffuse, uvBR).rgb) * wBR;
         paintW += wTL + wTR + wBL + wBR;
         hdrCol = mix(hdrCol, paintAccum / paintW, 0.42);
       }
@@ -306,7 +324,7 @@ const SpiderVerseACESCompositeShader = {
       float lum = luma(col);
       col = mix(vec3(lum), col, uSaturation);
 
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(safeHdr(col), 1.0);
     }
   `,
 };
@@ -330,6 +348,8 @@ export class PostProcessing {
   private isBakeryMode = true;
   private shadowFrameCounter = 0;
   private lastShadowCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
+  private lastShadowCamQuat = new THREE.Quaternion();
+  private prevClearColor = new THREE.Color();
 
   public composer: EffectComposer;
   public depthFogPass: ShaderPass;
@@ -484,19 +504,66 @@ export class PostProcessing {
     this.lastShadowCamPos.set(1e9, 1e9, 1e9);
   }
 
+  /**
+   * Pre-compiles scene shaders with the EXACT renderTarget (`sceneRT`, HalfFloatType Linear) and
+   * `NoToneMapping` state used by `render()`, PLUS the `normalRT` + `normalOverrideMat` pass!
+   * Prevents 500–850ms synchronous WebGL program recompilations on first weapon equip / interaction!
+   */
+  public precompileScene(): void {
+    const prevTonemap = this.renderer.toneMapping;
+    const prevRT = this.renderer.getRenderTarget();
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    try {
+      this.renderer.setRenderTarget(this.sceneRT);
+      this.renderer.compile(this.scene, this.camera);
+      this.precompileNormalPass();
+    } finally {
+      this.renderer.setRenderTarget(prevRT);
+      this.renderer.toneMapping = prevTonemap;
+    }
+  }
+
+  /** Pre-compiles scene shaders for the View-Space Normal override pass. */
+  public precompileNormalPass(): void {
+    this.normalCamera.position.copy(this.camera.position);
+    this.normalCamera.quaternion.copy(this.camera.quaternion);
+    this.normalCamera.fov = this.camera.fov;
+    this.normalCamera.aspect = this.camera.aspect;
+    this.normalCamera.near = this.camera.near;
+    this.normalCamera.far = this.camera.far;
+    this.normalCamera.updateProjectionMatrix();
+    this.normalCamera.updateMatrixWorld();
+
+    const prevOverride = this.scene.overrideMaterial;
+    const prevBg = this.scene.background;
+    const prevRT = this.renderer.getRenderTarget();
+    try {
+      this.scene.overrideMaterial = this.normalOverrideMat;
+      this.scene.background = null;
+      this.renderer.setRenderTarget(this.normalRT);
+      this.renderer.compile(this.scene, this.normalCamera);
+    } finally {
+      this.renderer.setRenderTarget(prevRT);
+      this.scene.overrideMaterial = prevOverride;
+      this.scene.background = prevBg;
+    }
+  }
+
   public render(): void {
     const prevTonemap = this.renderer.toneMapping;
     this.renderer.toneMapping = THREE.NoToneMapping;
 
-    // Smart Shadow Map Dirty Gating:
-    // Re-bake shadows whenever camera moves >= 0.45m or every 2nd frame in combat / 4th frame in Bakery!
-    // Keeps 100% crisp soft directional shadows while slashing redundant static shadow-map draw calls!
+    // Flicker-free Shadow Map Updates:
+    // Shadow casters are already batched down to 6..68 meshes, so update every frame whenever the camera moves/turns
+    // and every 2nd frame when completely stationary (eliminates all 15Hz shadow stepping/flicker!).
     this.shadowFrameCounter++;
-    const camMoved = this.lastShadowCamPos.distanceToSquared(this.camera.position) > 0.20;
-    const shadowInterval = this.isBakeryMode ? 4 : 2;
-    if (camMoved || this.shadowFrameCounter % shadowInterval === 1) {
+    const camMoved =
+      this.lastShadowCamPos.distanceToSquared(this.camera.position) > 0.0004 ||
+      Math.abs(this.lastShadowCamQuat.dot(this.camera.quaternion)) < 0.99999;
+    if (camMoved || this.shadowFrameCounter % 2 === 1) {
       this.renderer.shadowMap.needsUpdate = true;
       this.lastShadowCamPos.copy(this.camera.position);
+      this.lastShadowCamQuat.copy(this.camera.quaternion);
     }
 
     // 1. Render main scene into Linear HDR RenderTarget with Hardware DepthTexture
@@ -505,19 +572,20 @@ export class PostProcessing {
     this.renderer.render(this.scene, this.camera);
 
     // 2. Render opaque geometry View-Space Normals using GPU Camera Layer bitmask (ZERO per-frame scene.traverse()!)
-    // Also cull distant skybox/starfield/planet beyond normal-edge range (normalInk is 0.0 beyond 22m!)
     this.normalCamera.position.copy(this.camera.position);
     this.normalCamera.quaternion.copy(this.camera.quaternion);
     this.normalCamera.fov = this.camera.fov;
     this.normalCamera.aspect = this.camera.aspect;
     this.normalCamera.near = this.camera.near;
-    this.normalCamera.far = this.isBakeryMode ? 44 : 78;
+    this.normalCamera.far = this.camera.far;
     this.normalCamera.updateProjectionMatrix();
     this.normalCamera.updateMatrixWorld();
 
     const prevOverride = this.scene.overrideMaterial;
     const prevBg = this.scene.background;
     const prevShadowAuto = this.renderer.shadowMap.autoUpdate;
+    this.renderer.getClearColor(this.prevClearColor);
+    const prevClearAlpha = this.renderer.getClearAlpha();
     try {
       this.renderer.shadowMap.autoUpdate = false;
       this.scene.overrideMaterial = this.normalOverrideMat;
@@ -527,6 +595,7 @@ export class PostProcessing {
       this.renderer.clear();
       this.renderer.render(this.scene, this.normalCamera);
     } finally {
+      this.renderer.setClearColor(this.prevClearColor, prevClearAlpha);
       this.renderer.shadowMap.autoUpdate = prevShadowAuto;
       this.scene.overrideMaterial = prevOverride;
       this.scene.background = prevBg;

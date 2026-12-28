@@ -959,7 +959,7 @@ async function runMobileTouchSuite(browser, baseUrl, runtimeErrors) {
     for (let step = 1; step <= 6; step++) {
       await cdp.send('Input.dispatchTouchEvent', {
         type: 'touchMove',
-        touchPoints: [{ x: aimCenter.x + step * 5, y: aimCenter.y, id: 1 }],
+        touchPoints: [{ x: aimCenter.x + step * 7, y: aimCenter.y, id: 1 }],
       });
       await waitFrames(page, 2);
     }

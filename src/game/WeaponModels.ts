@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createStylizedMaterial } from '../engine/SpiderVerseShader';
+import { createStylizedMaterial, getSharedInkOutlineMaterial } from '../engine/SpiderVerseShader';
 import {
   BareChefHandsRig,
   createSeamlessBareChefHands,
@@ -194,12 +194,10 @@ export function addBalancedInkOutline(
   const sy = Math.max(0.004, bb.max.y - bb.min.y);
   const sz = Math.max(0.004, bb.max.z - bb.min.z);
 
-  const outlineMat = new THREE.MeshBasicMaterial({
-    color,
-    side: THREE.BackSide,
-  });
+  const outlineMat = getSharedInkOutlineMaterial(color);
   const outline = new THREE.Mesh(geo, outlineMat);
   outline.scale.set(1 + (padMeters * 2) / sx, 1 + (padMeters * 2) / sy, 1 + (padMeters * 2) / sz);
+  outline.userData.skipNormalOutline = true;
   outline.raycast = () => {};
   mesh.add(outline);
   return outline;

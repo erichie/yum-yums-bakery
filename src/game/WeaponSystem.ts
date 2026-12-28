@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createStylizedMaterial } from '../engine/SpiderVerseShader';
-import { assignRenderLayers } from '../engine/SceneOptimizer';
+import { assignRenderLayers, LAYER_SKIP_NORMAL } from '../engine/SceneOptimizer';
 import { AudioEngine } from '../engine/AudioEngine';
 import { PhysicsWorld, DynamicBodyRecord } from '../engine/PhysicsWorld';
 import { InputManager } from '../engine/InputManager';
@@ -95,6 +95,36 @@ interface ActiveBurstFx {
 
 let texSlashArc: THREE.CanvasTexture | null = null;
 let texShockRing: THREE.CanvasTexture | null = null;
+
+// Shared unit geometries for transient combat VFX (eliminates per-shot WebGL VBO creation/disposal hitches!)
+let sharedTracerGeo: THREE.CylinderGeometry | null = null;
+let sharedDecalGeo: THREE.CircleGeometry | null = null;
+let sharedPlaneGeo: THREE.PlaneGeometry | null = null;
+
+function getSharedTracerGeo(): THREE.CylinderGeometry {
+  if (!sharedTracerGeo) {
+    sharedTracerGeo = new THREE.CylinderGeometry(0.45, 1.0, 1.0, 8, 1, true);
+    sharedTracerGeo.rotateX(Math.PI / 2);
+    sharedTracerGeo.userData.sharedCached = true;
+  }
+  return sharedTracerGeo;
+}
+
+function getSharedDecalGeo(): THREE.CircleGeometry {
+  if (!sharedDecalGeo) {
+    sharedDecalGeo = new THREE.CircleGeometry(1.0, 10);
+    sharedDecalGeo.userData.sharedCached = true;
+  }
+  return sharedDecalGeo;
+}
+
+function getSharedPlaneGeo(): THREE.PlaneGeometry {
+  if (!sharedPlaneGeo) {
+    sharedPlaneGeo = new THREE.PlaneGeometry(1.0, 1.0);
+    sharedPlaneGeo.userData.sharedCached = true;
+  }
+  return sharedPlaneGeo;
+}
 
 function getSlashArcTex(): THREE.CanvasTexture {
   if (texSlashArc) return texSlashArc;
@@ -522,7 +552,28 @@ export class WeaponSystem {
     ]);
     this.bareFlourPuff.position.set(0.0, -0.055, -0.32);
     this.bareFlourPuff.visible = false;
+    assignRenderLayers(this.bareFlourPuff);
+    this.bareHandsGroup.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.frustumCulled = false;
+    });
     this.root.add(this.bareFlourPuff);
+
+    // Pre-generate shared VFX textures & unit geometries at boot so first slash/burst/shot never hitches!
+    getSlashArcTex();
+    getShockRingTex();
+    getSharedTracerGeo();
+    getSharedDecalGeo();
+    getSharedPlaneGeo();
+  }
+
+  /** Pre-builds & caches weapon rigs ahead of gameplay so equipping or picking up weapons NEVER hitches mid-interaction! */
+  public prewarmRigs(ids: WeaponId[]): THREE.Object3D[] {
+    const groups: THREE.Object3D[] = [];
+    for (const id of ids) {
+      const rig = this.ensureRig(id);
+      if (rig) groups.push(rig.group);
+    }
+    return groups;
   }
 
   public triggerBareHandAction(action: 'grab' | 'flour_rub'): void {
@@ -679,7 +730,13 @@ export class WeaponSystem {
         break;
     }
     const created = this.rigs.get(id);
-    if (created) assignRenderLayers(created.group);
+    if (created) {
+      assignRenderLayers(created.group);
+      // Viewmodel rigs sit close to the camera and animate rapidly (recoil/reload/skinned bones) — disable frustum culling so they never flicker!
+      created.group.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) o.frustumCulled = false;
+      });
+    }
     return created;
   }
 
@@ -1112,8 +1169,6 @@ export class WeaponSystem {
     const segStart = start.clone().addScaledVector(dir, Math.min(0.18, totalDist * 0.25));
     const segLen = Math.max(0.1, segStart.distanceTo(end));
     const r = Math.max(0.004, radius * 0.36);
-    const geom = new THREE.CylinderGeometry(r * 0.45, r, segLen, 8, 1, true);
-    geom.rotateX(Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({
       color,
       transparent: true,
@@ -1121,8 +1176,10 @@ export class WeaponSystem {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    const mesh = new THREE.Mesh(geom, mat);
+    const mesh = new THREE.Mesh(getSharedTracerGeo(), mat);
+    mesh.scale.set(r, r, segLen);
     mesh.userData.skipNormalOutline = true;
+    mesh.layers.set(LAYER_SKIP_NORMAL);
     mesh.position.copy(segStart).lerp(end, 0.5);
     mesh.lookAt(end);
     this.scene.add(mesh);
@@ -1130,7 +1187,6 @@ export class WeaponSystem {
   }
 
   public spawnImpactDecal(pos: THREE.Vector3, normal: THREE.Vector3, color: number, size = 0.34): void {
-    const geom = new THREE.CircleGeometry(size, 10);
     const mat = new THREE.MeshBasicMaterial({
       color,
       side: THREE.DoubleSide,
@@ -1139,7 +1195,10 @@ export class WeaponSystem {
       polygonOffset: true,
       polygonOffsetFactor: -2,
     });
-    const decal = new THREE.Mesh(geom, mat);
+    const decal = new THREE.Mesh(getSharedDecalGeo(), mat);
+    decal.scale.setScalar(size);
+    decal.userData.skipNormalOutline = true;
+    decal.layers.set(LAYER_SKIP_NORMAL);
     decal.position.copy(pos).addScaledVector(normal, 0.015);
     decal.lookAt(pos.clone().add(normal));
     decal.rotation.z = Math.random() * Math.PI * 2;
@@ -1148,7 +1207,7 @@ export class WeaponSystem {
     if (this.decals.length > 75) {
       const oldest = this.decals.shift()!;
       this.scene.remove(oldest);
-      oldest.geometry.dispose();
+      if (oldest.geometry && !oldest.geometry.userData?.sharedCached) oldest.geometry.dispose();
       (oldest.material as THREE.Material).dispose();
     }
   }
@@ -1157,10 +1216,14 @@ export class WeaponSystem {
     obj.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
-        mesh.geometry?.dispose();
+        if (mesh.geometry && !mesh.geometry.userData?.sharedCached) {
+          mesh.geometry.dispose();
+        }
         if (Array.isArray(mesh.material)) {
-          for (const mat of mesh.material) mat.dispose();
-        } else if (mesh.material) {
+          for (const mat of mesh.material) {
+            if (mat && !mat.userData?.sharedCached) mat.dispose();
+          }
+        } else if (mesh.material && !mesh.material.userData?.sharedCached) {
           mesh.material.dispose();
         }
       } else if ((child as THREE.Sprite).isSprite) {
@@ -1172,13 +1235,13 @@ export class WeaponSystem {
   public clearEffects(): void {
     for (const t of this.tracers) {
       this.scene.remove(t.mesh);
-      t.mesh.geometry.dispose();
+      if (t.mesh.geometry && !t.mesh.geometry.userData?.sharedCached) t.mesh.geometry.dispose();
       (t.mesh.material as THREE.Material).dispose();
     }
     this.tracers = [];
     for (const d of this.decals) {
       this.scene.remove(d);
-      d.geometry.dispose();
+      if (d.geometry && !d.geometry.userData?.sharedCached) d.geometry.dispose();
       (d.material as THREE.Material).dispose();
     }
     this.decals = [];
@@ -1327,7 +1390,7 @@ export class WeaponSystem {
       t.life -= dt;
       if (t.life <= 0) {
         this.scene.remove(t.mesh);
-        t.mesh.geometry.dispose();
+        if (t.mesh.geometry && !t.mesh.geometry.userData?.sharedCached) t.mesh.geometry.dispose();
         (t.mesh.material as THREE.Material).dispose();
         this.tracers.splice(i, 1);
       } else {
@@ -3750,6 +3813,7 @@ export class WeaponSystem {
 
     const startPos = origin.clone().addScaledVector(dir, 1.25).add(new THREE.Vector3(0, -0.06, 0));
     group.position.copy(startPos);
+    assignRenderLayers(group);
     this.scene.add(group);
 
     const vel = dir.clone().multiplyScalar(28.0);
@@ -3767,7 +3831,7 @@ export class WeaponSystem {
   private spawnSlashArc(player: PlayerController, heavy: boolean, customColor?: number): void {
     // Bold Spider-Verse dual-layered crescent blade-smear ribbon (primary gold/violet + crisp cyan inner heated-edge core!)
     const group = new THREE.Group();
-    const geom = new THREE.PlaneGeometry(heavy ? 1.85 : 1.42, heavy ? 0.82 : 0.62);
+    const planeGeo = getSharedPlaneGeo();
     const mat = new THREE.MeshBasicMaterial({
       map: getSlashArcTex(),
       color: customColor ?? (heavy ? 0xffae2b : 0x4ef6ff),
@@ -3777,9 +3841,10 @@ export class WeaponSystem {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    const arc = new THREE.Mesh(geom, mat);
+    const arc = new THREE.Mesh(planeGeo, mat);
+    arc.scale.set(heavy ? 1.85 : 1.42, heavy ? 0.82 : 0.62, 1);
     arc.userData.skipNormalOutline = true;
-    const innerGeom = new THREE.PlaneGeometry(heavy ? 1.52 : 1.18, heavy ? 0.42 : 0.32);
+    arc.layers.set(LAYER_SKIP_NORMAL);
     const innerMat = new THREE.MeshBasicMaterial({
       map: getSlashArcTex(),
       color: customColor ? 0xe0c4ff : 0x4ef6ff,
@@ -3789,9 +3854,11 @@ export class WeaponSystem {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    const innerArc = new THREE.Mesh(innerGeom, innerMat);
+    const innerArc = new THREE.Mesh(planeGeo, innerMat);
+    innerArc.scale.set(heavy ? 1.52 : 1.18, heavy ? 0.42 : 0.32, 1);
     innerArc.position.z = 0.02;
     innerArc.userData.skipNormalOutline = true;
+    innerArc.layers.set(LAYER_SKIP_NORMAL);
     group.add(arc, innerArc);
 
     const pos = player.getEyePosition().addScaledVector(player.getForward(), 1.24);
@@ -3822,7 +3889,6 @@ export class WeaponSystem {
     const group = new THREE.Group();
     group.position.copy(pos);
 
-    const ringGeo = new THREE.PlaneGeometry(radius * 2.2, radius * 2.2);
     const ringMat = new THREE.MeshBasicMaterial({
       map: getShockRingTex(),
       color,
@@ -3832,16 +3898,19 @@ export class WeaponSystem {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
+    const ring = new THREE.Mesh(getSharedPlaneGeo(), ringMat);
+    ring.scale.set(radius * 2.2, radius * 2.2, 1);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.06;
     ring.userData.skipNormalOutline = true;
+    ring.layers.set(LAYER_SKIP_NORMAL);
 
     const mist = createPainterlyPuffCloud([
       [0, 0.18, 0, radius * 0.9, color],
       [-radius * 0.5, 0.24, radius * 0.3, radius * 0.65, 0xf8f3eb],
       [radius * 0.5, 0.22, -radius * 0.25, radius * 0.65, 0xf8f3eb],
     ]);
+    assignRenderLayers(mist);
     group.add(ring, mist);
     this.scene.add(group);
 

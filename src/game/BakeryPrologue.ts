@@ -405,8 +405,8 @@ function createDisplayGlassShaderMat(glareTex: THREE.CanvasTexture): THREE.Shade
       varying vec3 vNormalW;
       varying vec3 vViewDir;
       void main() {
-        float ndv = clamp(abs(dot(normalize(vNormalW), normalize(vViewDir))), 0.0, 1.0);
-        float fresnel = pow(1.0 - ndv, 2.6);
+        float ndv = clamp(abs(dot(normalize(vNormalW + vec3(0.0, 1e-6, 0.0)), normalize(vViewDir + vec3(0.0, 1e-6, 0.0)))), 0.0, 1.0);
+        float fresnel = pow(max(1.0 - ndv, 1e-4), 2.6);
         vec4 glare = texture2D(uGlareTex, vUv);
         vec3 col = mix(vec3(0.86, 0.94, 0.96), vec3(1.0, 0.98, 0.94), glare.a * 0.8 + 0.2);
         float alpha = clamp(0.035 + fresnel * 0.24 + glare.a * 0.34, 0.0, 0.42);
@@ -550,8 +550,8 @@ function createVolumetricBeamMat(colorHex: number, peakOpacity: number): THREE.S
       varying vec3 vWorldNormal;
       varying vec3 vViewDir;
       void main() {
-        float ndv = abs(dot(normalize(vWorldNormal), normalize(vViewDir)));
-        float radialFade = pow(clamp(ndv, 0.0, 1.0), 3.15);
+        float ndv = abs(dot(normalize(vWorldNormal + vec3(0.0, 1e-6, 0.0)), normalize(vViewDir + vec3(0.0, 1e-6, 0.0))));
+        float radialFade = pow(clamp(ndv, 1e-4, 1.0), 3.15);
         float topFade = smoothstep(1.0, 0.80, vUv.y);
         float botFade = smoothstep(0.0, 0.28, vUv.y);
         float wisp1 = sin(vUv.x * 18.84 + vUv.y * 6.0 - uTime * 2.2) * 0.16 + 0.84;
@@ -1680,6 +1680,8 @@ export class BakeryPrologue {
   private abductionTimer = 0;
   private abductionTriggered = false;
   private animTime = 0;
+  private sharedDollopGeo: THREE.ConeGeometry | null = null;
+  private sharedDollopMats: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] | null = null;
 
   private callbacks: BakeryStageCallbacks;
 
@@ -1707,7 +1709,7 @@ export class BakeryPrologue {
     const disposedMats = new Set<THREE.Material>();
     this.group.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
-      if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+      if (mesh.geometry && !mesh.geometry.userData?.sharedCached && !disposedGeos.has(mesh.geometry)) {
         disposedGeos.add(mesh.geometry);
         mesh.geometry.dispose();
       }
@@ -2800,12 +2802,16 @@ export class BakeryPrologue {
     // SCULPTED STREETLAMPS, VINTAGE SEDAN, DYNAMIC 3-PHASE SKY/RAIN & HOVERING UFO!
     // Covers Right Storefront (x > 6.4), Back-Right Door (z < -7) AND Front Entrance (z > 13.4)!
     // =========================================================================
+    // Pre-generate all 3 procedural sky textures at load time so opening shop / night transition NEVER hitches mid-interaction!
+    const morningSkyTex = getMorningSkyTex();
+    const daytimeSkyTex = getDaytimeSkyTex();
+    const rainySkyTex = getRainySkyTex();
     const initialSkyTex =
       this.timeOfDay === 'morning'
-        ? getMorningSkyTex()
+        ? morningSkyTex
         : this.timeOfDay === 'daytime'
-          ? getDaytimeSkyTex()
-          : getRainySkyTex();
+          ? daytimeSkyTex
+          : rainySkyTex;
     const skyMatRight = new THREE.MeshBasicMaterial({ map: initialSkyTex, depthWrite: false });
     const skyMatBack = new THREE.MeshBasicMaterial({ map: initialSkyTex, depthWrite: false });
     const skyMatFront = new THREE.MeshBasicMaterial({ map: initialSkyTex, depthWrite: false });
@@ -4467,7 +4473,7 @@ export class BakeryPrologue {
 
   private optimizeStaticBakeryMeshes(): void {
     if (this.bakeryMirror) {
-      wrapSmartReflector(this.bakeryMirror, 4, 2);
+      wrapSmartReflector(this.bakeryMirror, 2, 1);
     }
     const excludeRoots: (THREE.Object3D | null | undefined)[] = [
       this.cakeMesh,
@@ -4565,6 +4571,28 @@ export class BakeryPrologue {
     assignRenderLayers(this.group);
   }
 
+  /** Returns textures and initially-hidden dynamic objects to pre-upload/compile at world load for zero interaction hitches. */
+  public getPrecompileAssets(): { textures: THREE.Texture[]; hiddenObjects: THREE.Object3D[] } {
+    const textures: THREE.Texture[] = [getMorningSkyTex(), getDaytimeSkyTex(), getRainySkyTex()];
+    for (const sw of this.dayNightMatSwaps) {
+      textures.push(sw.dayTex, sw.nightTex);
+    }
+    const hiddenObjects: THREE.Object3D[] = [
+      ...this.tractorBeams,
+      ...this.alienSilhouettes,
+      ...this.extRainMeshes,
+      ...this.daySunbeamMeshes,
+      ...this.streetLampGlowObjs,
+      ...this.customers.map((c) => c.group),
+      ...(this.frontCafeRig?.tableMessMeshes ?? []),
+    ];
+    if (this.cookieTrayInOven) hiddenObjects.push(this.cookieTrayInOven);
+    if (this.saucerGroup) hiddenObjects.push(this.saucerGroup);
+    if (this.streetSaucerRef) hiddenObjects.push(this.streetSaucerRef);
+    if (this.ufoPuddleRef) hiddenObjects.push(this.ufoPuddleRef);
+    return { textures, hiddenObjects };
+  }
+
   public setTimeOfDay(phase: BakeryTimeOfDay, instant = false): void {
     this.timeOfDay = phase;
     const skyTex =
@@ -4573,9 +4601,9 @@ export class BakeryPrologue {
         : phase === 'daytime'
           ? getDaytimeSkyTex()
           : getRainySkyTex();
+    // Swapping one non-null CanvasTexture for another never needs mat.needsUpdate = true (avoids sync shader recompilation!)
     for (const mat of this.skyMats) {
       mat.map = skyTex;
-      mat.needsUpdate = true;
     }
 
     const isNight = phase === 'night';
@@ -4584,7 +4612,6 @@ export class BakeryPrologue {
     // TRUE 3-PHASE EXTERIOR FACADE & STREET TEXTURE SWAP (Bright Sunlit Brownstones in Morning/Daytime vs Rainy Glowing-Window Night!)
     for (const sw of this.dayNightMatSwaps) {
       sw.mat.map = isNight ? sw.nightTex : sw.dayTex;
-      sw.mat.needsUpdate = true;
     }
 
     for (const rm of this.extRainMeshes) {
@@ -4797,16 +4824,33 @@ export class BakeryPrologue {
 
   public onCakeHit(hitPoint: THREE.Vector3): void {
     if (this.stage !== 'cake_frost') return;
-    const dollop = new THREE.Mesh(
-      new THREE.ConeGeometry(0.085, 0.14, 10),
-      createStylizedMaterial({
-        color: this.cakeDollops % 2 === 0 ? 0xff5da2 : 0x57f2e5,
+    if (!this.sharedDollopGeo) {
+      this.sharedDollopGeo = new THREE.ConeGeometry(0.085, 0.14, 10);
+      this.sharedDollopGeo.userData.sharedCached = true;
+    }
+    if (!this.sharedDollopMats) {
+      const mPink = createStylizedMaterial({
+        color: 0xff5da2,
         emissive: 0x3b0b22,
         emissiveIntensity: 0.25,
         rimColor: 0xffffff,
-      })
+      });
+      mPink.userData.sharedCached = true;
+      const mCyan = createStylizedMaterial({
+        color: 0x57f2e5,
+        emissive: 0x3b0b22,
+        emissiveIntensity: 0.25,
+        rimColor: 0xffffff,
+      });
+      mCyan.userData.sharedCached = true;
+      this.sharedDollopMats = [mPink, mCyan];
+    }
+    const dollop = new THREE.Mesh(
+      this.sharedDollopGeo,
+      this.sharedDollopMats[this.cakeDollops % 2]
     );
     addInkOutline(dollop, 1.05);
+    assignRenderLayers(dollop);
     const localPos = this.cakeMesh.worldToLocal(hitPoint.clone());
     dollop.position.copy(localPos);
     this.cakeMesh.add(dollop);

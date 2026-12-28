@@ -158,25 +158,27 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
       }
 
       // View-dependent Subsurface Scattering (SSS) & Schlick Fresnel Rim Light (skip dot/pow when both disabled!)
+      // Strictly guard normalize() and pow(>0.0) so hardware GPUs (Metal/D3D11/Adreno) NEVER emit NaN into FP16 bloom!
       if (uSssStrength > 0.001 || uRimStrength > 0.001) {
-        vec3 N = normalize(normal);
-        vec3 V = normalize(vViewPosition);
-        float ndotv = max(dot(N, V), 0.0);
+        vec3 N = normalize(normal + vec3(0.0, 0.0, 1e-6));
+        vec3 V = normalize(vViewPosition + vec3(0.0, 0.0, 1e-6));
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float oneMinusNdotV = max(1.0 - ndotv, 1e-4);
         if (uSssStrength > 0.001) {
           float wrapLight = smoothstep(0.04, 0.64, clampedLuma);
-          float sssEdge = pow(1.0 - ndotv, 1.75);
+          float sssEdge = pow(oneMinusNdotV, 1.75);
           float sssThickness = (0.35 + 0.65 * sssEdge) * (0.28 + 0.72 * wrapLight);
           celRgb += uSssColor * sssThickness * uSssStrength;
         }
         if (uRimStrength > 0.001) {
-          float fresnel = pow(1.0 - ndotv, uRimPower);
+          float fresnel = pow(oneMinusNdotV, uRimPower);
           float rimBand = mix(fresnel, smoothstep(0.28, 0.76, fresnel), 0.32);
           float rimVis = mix(0.36, 1.0, smoothstep(0.02, 0.26, clampedLuma));
           celRgb += uRimColor * rimBand * uRimStrength * rimVis;
         }
       }
 
-      gl_FragColor.rgb = celRgb;
+      gl_FragColor.rgb = clamp(celRgb, vec3(0.0), vec3(16.0));
       #include <dithering_fragment>
       `
     );

@@ -44,6 +44,7 @@ export class HUD {
   private slotPips: HTMLDivElement[] = [];
 
   private crosshairEl!: HTMLDivElement;
+  private crosshairDotEl!: HTMLDivElement | null;
   private hitmarkerEl!: HTMLDivElement;
   private interactPromptEl!: HTMLDivElement;
   private interactTextEl!: HTMLSpanElement;
@@ -67,7 +68,25 @@ export class HUD {
   private hitmarkerTimer = 0;
   private collectedPages = new Set<number>();
   private selectedPageId = 1;
+  private recipeBookDirty = true;
   public isRecipeBookOpen = false;
+
+  // Cached HUD state strings to eliminate 60Hz DOM / innerHTML thrashing!
+  private lastZoneText = '';
+  private lastInteractVisible = false;
+  private lastInteractLabel = '';
+  private lastShieldWidth = '';
+  private lastHealthWidth = '';
+  private lastSuperWidth = '';
+  private lastGrenadeHtml = '';
+  private lastSuperHtml = '';
+  private lastWeaponName = '';
+  private lastWeaponAmmo = '';
+  private lastCrosshairScale = '';
+  private lastOnTarget: boolean | null = null;
+  private lastBossPhaseText = '';
+  private lastBossWidth = '';
+  private lastScreenFlashKey = '';
 
   private currentWaypoint: { pos: THREE.Vector3; label: string } | null = null;
   private bubbleEls = new Map<string, HTMLDivElement>();
@@ -310,6 +329,7 @@ export class HUD {
     this.slotPips = Array.from(this.root.querySelectorAll('.slot-pip'));
 
     this.crosshairEl = this.root.querySelector('#crosshair')!;
+    this.crosshairDotEl = this.crosshairEl.querySelector('.ch-dot');
     this.hitmarkerEl = this.root.querySelector('#hitmarker')!;
     this.interactPromptEl = this.root.querySelector('#interact-prompt')!;
     this.interactTextEl = this.root.querySelector('#interact-text')!;
@@ -439,6 +459,8 @@ export class HUD {
   }
 
   public setZone(zone: string): void {
+    if (this.lastZoneText === zone) return;
+    this.lastZoneText = zone;
     this.zoneTag.textContent = zone;
   }
 
@@ -458,16 +480,22 @@ export class HUD {
     if (pages.size > 0 && !pages.has(this.selectedPageId)) {
       this.selectedPageId = Math.max(...Array.from(pages));
     }
-    this.renderRecipeBook();
+    this.recipeBookDirty = true;
+    if (this.isRecipeBookOpen) {
+      this.renderRecipeBook();
+    }
   }
 
   public setRecipeBookOpen(open: boolean): void {
     this.isRecipeBookOpen = open;
     this.recipeModal.classList.toggle('hidden', !open);
-    if (open) this.renderRecipeBook();
+    if (open && this.recipeBookDirty) {
+      this.renderRecipeBook();
+    }
   }
 
   private renderRecipeBook(): void {
+    this.recipeBookDirty = false;
     const tabsEl = this.root.querySelector('#recipe-tabs')!;
     const bodyEl = this.root.querySelector('#recipe-body')!;
     tabsEl.innerHTML = '';
@@ -524,20 +552,27 @@ export class HUD {
   }
 
   public showHitmarker(crit: boolean, kill: boolean): void {
-    this.hitmarkerEl.classList.remove('crit', 'kill', 'active');
-    void this.hitmarkerEl.offsetWidth;
+    this.hitmarkerEl.classList.toggle('kill', kill);
+    this.hitmarkerEl.classList.toggle('crit', !kill && crit);
     this.hitmarkerEl.classList.add('active');
-    if (kill) this.hitmarkerEl.classList.add('kill');
-    else if (crit) this.hitmarkerEl.classList.add('crit');
     this.hitmarkerTimer = 0.16;
   }
 
   public setInteractPrompt(visible: boolean, label = ''): void {
-    this.interactPromptEl.classList.toggle('visible', visible);
-    if (visible) this.interactTextEl.textContent = label;
+    if (this.lastInteractVisible !== visible) {
+      this.lastInteractVisible = visible;
+      this.interactPromptEl.classList.toggle('visible', visible);
+    }
+    if (visible && this.lastInteractLabel !== label) {
+      this.lastInteractLabel = label;
+      this.interactTextEl.textContent = label;
+    }
   }
 
   public setScreenFlash(color: string, opacity: number): void {
+    const key = `${color}|${opacity.toFixed(3)}`;
+    if (this.lastScreenFlashKey === key) return;
+    this.lastScreenFlashKey = key;
     this.screenFx.style.background = color;
     this.screenFx.style.opacity = String(opacity);
   }
@@ -598,41 +633,68 @@ export class HUD {
       playerPos: THREE.Vector3;
     }
   ): void {
-    // Vitals & abilities
-    this.shieldFill.style.width = `${Math.max(0, state.shield)}%`;
-    this.healthFill.style.width = `${Math.max(0, state.health)}%`;
-    this.superFill.style.width = `${state.superActive ? 100 : Math.max(0, state.superCharge)}%`;
+    // Vitals & abilities (diff-checked so DOM only updates when values change!)
+    const shieldW = `${Math.max(0, state.shield).toFixed(1)}%`;
+    if (this.lastShieldWidth !== shieldW) {
+      this.lastShieldWidth = shieldW;
+      this.shieldFill.style.width = shieldW;
+    }
+    const healthW = `${Math.max(0, state.health).toFixed(1)}%`;
+    if (this.lastHealthWidth !== healthW) {
+      this.lastHealthWidth = healthW;
+      this.healthFill.style.width = healthW;
+    }
+    const superW = `${(state.superActive ? 100 : Math.max(0, state.superCharge)).toFixed(1)}%`;
+    if (this.lastSuperWidth !== superW) {
+      this.lastSuperWidth = superW;
+      this.superFill.style.width = superW;
+    }
 
     this.grenadeChip.classList.toggle('ready', state.grenadeReady);
-    this.grenadeChip.innerHTML = state.grenadeReady
+    const grenadeHtml = state.grenadeReady
       ? `<span class="kbd">Q</span> SOURDOUGH BOMB`
       : `<span class="kbd">Q</span> ${state.grenadeCd.toFixed(1)}s`;
+    if (this.lastGrenadeHtml !== grenadeHtml) {
+      this.lastGrenadeHtml = grenadeHtml;
+      this.grenadeChip.innerHTML = grenadeHtml;
+    }
 
     const superReady = state.superCharge >= 100;
     this.superChip.classList.toggle('ready', superReady || state.superActive);
-    this.superChip.innerHTML = state.superActive
+    const superHtml = state.superActive
       ? `🔥 450°F OVERDRIVE!`
       : superReady
         ? `<span class="kbd">F</span> 450°F READY!`
         : `<span class="kbd">F</span> ${Math.floor(state.superCharge)}%`;
+    if (this.lastSuperHtml !== superHtml) {
+      this.lastSuperHtml = superHtml;
+      this.superChip.innerHTML = superHtml;
+    }
 
     // Weapon info
+    let wName = 'CHEF HANDS';
+    let wAmmo = 'PRESS [E] TO INTERACT';
     if (state.weapon) {
-      this.weaponNameEl.textContent = state.weapon.name;
+      wName = state.weapon.name;
       if (state.weapon.isMelee) {
-        this.weaponAmmoEl.textContent = state.weapon.altLabel ?? 'MELEE • RMB';
+        wAmmo = state.weapon.altLabel ?? 'MELEE • RMB';
       } else if (state.isReloading) {
-        this.weaponAmmoEl.textContent = 'RELOADING...';
+        wAmmo = 'RELOADING...';
       } else if (state.superActive) {
-        this.weaponAmmoEl.textContent = '∞ / OVERDRIVE';
+        wAmmo = '∞ / OVERDRIVE';
       } else if (state.weapon.id === 'boomerang' && state.ammo === 0) {
-        this.weaponAmmoEl.textContent = 'IN FLIGHT • [R] RECALL';
+        wAmmo = 'IN FLIGHT • [R] RECALL';
       } else {
-        this.weaponAmmoEl.textContent = `${state.ammo} / ${state.weapon.magSize}`;
+        wAmmo = `${state.ammo} / ${state.weapon.magSize}`;
       }
-    } else {
-      this.weaponNameEl.textContent = 'CHEF HANDS';
-      this.weaponAmmoEl.textContent = 'PRESS [E] TO INTERACT';
+    }
+    if (this.lastWeaponName !== wName) {
+      this.lastWeaponName = wName;
+      this.weaponNameEl.textContent = wName;
+    }
+    if (this.lastWeaponAmmo !== wAmmo) {
+      this.lastWeaponAmmo = wAmmo;
+      this.weaponAmmoEl.textContent = wAmmo;
     }
 
     this.slotPips.forEach((pip, i) => {
@@ -642,18 +704,29 @@ export class HUD {
       pip.classList.toggle('active', state.weapon?.id === id);
     });
 
-    const chScale = (state.isAds ? 0.65 : 1.0) + state.crosshairBloom * 0.52;
-    this.crosshairEl.style.transform = `translate(-50%, -50%) scale(${chScale.toFixed(2)})`;
-    const dot = this.crosshairEl.querySelector('.ch-dot') as HTMLElement | null;
-    if (dot) {
-      dot.style.background = state.onTarget ? '#ff2e55' : '#2cf4e6';
+    const chScale = ((state.isAds ? 0.65 : 1.0) + state.crosshairBloom * 0.52).toFixed(2);
+    if (this.lastCrosshairScale !== chScale) {
+      this.lastCrosshairScale = chScale;
+      this.crosshairEl.style.transform = `translate(-50%, -50%) scale(${chScale})`;
+    }
+    if (this.crosshairDotEl && this.lastOnTarget !== state.onTarget) {
+      this.lastOnTarget = state.onTarget;
+      this.crosshairDotEl.style.background = state.onTarget ? '#ff2e55' : '#2cf4e6';
     }
 
     // Boss bar
     if (state.bossHpRatio !== null) {
       this.bossBar.classList.add('visible');
-      this.bossFill.style.width = `${Math.max(0, state.bossHpRatio * 100)}%`;
-      this.bossPhaseText.textContent = state.bossPhase === 3 ? 'PHASE III • ENRAGED' : state.bossPhase === 2 ? 'PHASE II • SUPERNOVA' : 'PHASE I';
+      const bw = `${Math.max(0, state.bossHpRatio * 100).toFixed(1)}%`;
+      if (this.lastBossWidth !== bw) {
+        this.lastBossWidth = bw;
+        this.bossFill.style.width = bw;
+      }
+      const bp = state.bossPhase === 3 ? 'PHASE III • ENRAGED' : state.bossPhase === 2 ? 'PHASE II • SUPERNOVA' : 'PHASE I';
+      if (this.lastBossPhaseText !== bp) {
+        this.lastBossPhaseText = bp;
+        this.bossPhaseText.textContent = bp;
+      }
     } else {
       this.bossBar.classList.remove('visible');
     }

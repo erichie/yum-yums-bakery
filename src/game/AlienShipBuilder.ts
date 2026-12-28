@@ -1956,12 +1956,12 @@ export class AlienShipBuilder {
         const g = this.zoneGroups.get(id);
         if (g) g.visible = vis;
       };
-      const deepBridge = pz < -172;
-      const deepMess = px < -26;
-      const deepHydro = px > 26;
+      const deepBridge = pz < -186;
+      const deepMess = px < -38;
+      const deepHydro = px > 38;
       setZone(0, !deepBridge && (inDetention || inCargo));
       setZone(1, !deepBridge && (inDetention || inCargo || inAtrium));
-      setZone(2, !deepBridge && (inCargo || inAtrium || inMess || inHydro || pz > -165));
+      setZone(2, !deepBridge && (inCargo || inAtrium || inMess || inHydro || pz > -186));
       setZone(3, !deepBridge && !deepHydro && (inAtrium || inMess));
       setZone(4, !deepBridge && !deepMess && (inAtrium || inHydro));
       // Zone 5 (Promenade/Bridge) is 100% occluded behind the closed North Blast Door until opened!
@@ -1969,10 +1969,10 @@ export class AlienShipBuilder {
       setZone(6, true); // Space backdrop always visible through viewports
     }
 
-    // 2b. Single-Reflector per-frame visibility gate (at most 1 Reflector active per frame!)
-    const showAtrium = playerPos.z <= -76 && playerPos.z >= -130 && playerPos.x >= -26 && playerPos.x <= 26;
-    const showHydro = !showAtrium && playerPos.x > 20;
-    const showBridge = !showAtrium && !showHydro && playerPos.z < -180;
+    // 2b. Single-Reflector per-frame visibility gate with generous archway hysteresis (zero pop-in!)
+    const showAtrium = playerPos.z <= -74 && playerPos.z >= -132 && playerPos.x >= -28 && playerPos.x <= 28;
+    const showHydro = !showAtrium && playerPos.x > 22;
+    const showBridge = !showAtrium && !showHydro && playerPos.z < -176;
     if (this.atriumReflector) this.atriumReflector.visible = showAtrium;
     if (this.hydroReflector) this.hydroReflector.visible = showHydro;
     if (this.bridgeReflector) this.bridgeReflector.visible = showBridge;

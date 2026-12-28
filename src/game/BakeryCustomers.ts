@@ -993,6 +993,7 @@ export function buildFrontCafeAndHeroDetails(
       m.position.set(x, y, z);
       m.renderOrder = 8;
       m.userData.skipNormalOutline = true;
+      m.userData.dynamic = true;
       group.add(m);
       steamWisps.push({ mesh: m, baseX: x, baseY: y, baseZ: z, phase: i * (1 / count), rise });
     }

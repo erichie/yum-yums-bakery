@@ -95,9 +95,11 @@ export function createWaterCausticsMaterial(opts: {
         vec2 centered = vUv * 2.0 - 1.0;
         float edgeFade = smoothstep(1.05, 0.72, max(abs(centered.x), abs(centered.y)));
 
-        // Subtle Fresnel angle sheen on water/cryo-glass surface
-        vec3 V = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(normalize(vNormal), V), 0.0), 3.2);
+        // Subtle Fresnel angle sheen on water/cryo-glass surface (NaN-safe pow base)
+        vec3 V = normalize(cameraPosition - vWorldPos + vec3(0.0, 1e-6, 0.0));
+        vec3 Nw = normalize(vNormal + vec3(0.0, 1e-6, 0.0));
+        float ndv = clamp(dot(Nw, V), 0.0, 1.0);
+        float fresnel = pow(max(1.0 - ndv, 1e-4), 3.2);
 
         vec3 col = uBaseColor + uCausticColor * (caustic * 0.95 + fresnel * 0.28);
         // Scale total alpha cleanly by uOpacity so dark mirror runways stay reflective with delicate hairline caustics!
@@ -174,8 +176,9 @@ export function createVolumetricBeamMaterial(
       }
 
       void main() {
-        // Soft grazing-angle fade so cylinder edges vanish completely!
-        float edgeSoft = pow(abs(dot(normalize(vNormalW), normalize(vViewDir))), 1.65);
+        // Soft grazing-angle fade so cylinder edges vanish completely (NaN-safe pow base)!
+        float ndv = abs(dot(normalize(vNormalW + vec3(0.0, 1e-6, 0.0)), normalize(vViewDir + vec3(0.0, 1e-6, 0.0))));
+        float edgeSoft = pow(clamp(ndv, 1e-4, 1.0), 1.65);
         // Smooth top & bottom fade
         float vertFade = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
         // Drifting procedural FBM smoke/dust wisps inside the shaft
