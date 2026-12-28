@@ -32,7 +32,7 @@ export interface StylizedMaterialOptions {
 export function createStylizedEnvMap(renderer: THREE.WebGLRenderer, warmMode = false): THREE.Texture {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(warmMode ? 0x1a110d : 0x0b111a);
+  envScene.background = new THREE.Color(warmMode ? 0x1a110d : 0x142030);
 
   const panels: { pos: [number, number, number]; scale: [number, number, number]; col: number }[] = warmMode
     ? [
@@ -46,11 +46,13 @@ export function createStylizedEnvMap(renderer: THREE.WebGLRenderer, warmMode = f
         { pos: [0, -6, 0], scale: [14, 1, 14], col: 0x45372e },
       ]
     : [
-        { pos: [0, 9, 0], scale: [16, 1, 16], col: 0xa6cce0 },
-        { pos: [-9, 3, -3], scale: [1, 7, 12], col: 0x5c2748 },
-        { pos: [9, 3, 3], scale: [1, 7, 12], col: 0x265b6e },
-        { pos: [0, 3, -9], scale: [12, 6, 1], col: 0x28364a },
-        { pos: [0, -7, 0], scale: [16, 1, 16], col: 0x101722 },
+        // Rich concept-matched industrial battleship-steel specular bounce (cool cyan-white top + cyan left + magenta right + warm ochre bounce!)
+        { pos: [0, 9, 0], scale: [18, 1, 18], col: 0xc8e4f5 },
+        { pos: [-9, 3, -2], scale: [1, 8, 14], col: 0x4aa8c2 },
+        { pos: [9, 3, 2], scale: [1, 8, 14], col: 0x9c4678 },
+        { pos: [0, 4, -9], scale: [14, 7, 1], col: 0x5c7594 },
+        { pos: [0, 3, 9], scale: [14, 7, 1], col: 0x4b5e76 },
+        { pos: [0, -7, 0], scale: [18, 1, 18], col: 0x1c2838 },
       ];
 
   for (const p of panels) {
@@ -518,28 +520,57 @@ export const ProceduralTextures = {
 
   alienSign(title: string, subtitle: string, accent = '#2cf4e6'): THREE.CanvasTexture {
     return makeCanvasTexture(
-      `sign2:${title}:${subtitle}`,
+      `sign3:${title}:${subtitle}`,
       512,
       (ctx, s) => {
-        ctx.fillStyle = '#12152b';
+        // Sleek beveled industrial sci-fi bulkhead signage — auto-fitted text NEVER clips outside frame!
+        const bg = ctx.createLinearGradient(0, 0, 0, s);
+        bg.addColorStop(0, '#131b28');
+        bg.addColorStop(0.5, '#0d1420');
+        bg.addColorStop(1, '#101824');
+        ctx.fillStyle = bg;
         ctx.fillRect(0, 0, s, s);
+        // Subtle CRT scanlines
+        ctx.fillStyle = 'rgba(255,255,255,0.035)';
+        for (let y = 0; y < s; y += 8) ctx.fillRect(20, y, s - 40, 2);
+        // Riveted dark-steel bezel + crisp accent trim
+        ctx.strokeStyle = '#38485c';
+        ctx.lineWidth = 24;
+        ctx.strokeRect(12, 12, s - 24, s - 24);
         ctx.strokeStyle = accent;
-        ctx.lineWidth = 14;
-        ctx.strokeRect(16, 16, s - 32, s - 32);
+        ctx.lineWidth = 6;
+        ctx.strokeRect(28, 28, s - 56, s - 56);
         ctx.fillStyle = accent;
-        ctx.fillRect(36, 48, s - 72, 14);
-        ctx.fillStyle = '#fff6e5';
-        ctx.font = 'bold 54px sans-serif';
+        ctx.fillRect(46, 52, s - 92, 10);
+        ctx.fillRect(46, s - 62, s - 92, 8);
+        // Corner bolts
+        for (const [bx, by] of [[38, 38], [s - 38, 38], [38, s - 38], [s - 38, s - 38]]) {
+          ctx.fillStyle = '#7c92ac';
+          ctx.beginPath();
+          ctx.arc(bx, by, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.textAlign = 'center';
-        ctx.fillText(title, s / 2, 230);
+        ctx.fillStyle = '#f2f7ff';
+        ctx.font = 'bold 42px sans-serif';
+        ctx.fillText(title, s / 2, 232, s - 104);
         ctx.fillStyle = accent;
-        ctx.font = 'bold 28px monospace';
-        ctx.fillText(subtitle, s / 2, 315);
-        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-        ctx.lineWidth = 4;
+        ctx.font = 'bold 24px monospace';
+        ctx.fillText(subtitle, s / 2, 314, s - 104);
+        // Subtle telemetry waveform bar
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(s / 2, 410, 34, 0, Math.PI * 2);
+        ctx.moveTo(86, 392);
+        ctx.lineTo(190, 392);
+        ctx.lineTo(212, 366);
+        ctx.lineTo(234, 418);
+        ctx.lineTo(256, 380);
+        ctx.lineTo(278, 392);
+        ctx.lineTo(426, 392);
         ctx.stroke();
+        ctx.globalAlpha = 1;
       },
       1,
       1

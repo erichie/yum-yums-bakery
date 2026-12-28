@@ -353,8 +353,8 @@ export class EnemySystem {
     // Encounter 4B: Zone 4B East Hydroponics Bio-Dome Chasm & Control Deck (7 enemies)
     this.spawn('stalker', new THREE.Vector3(46, -2.0, -100), 20);
     this.spawn('stalker', new THREE.Vector3(52, -2.0, -112), 20);
-    this.spawn('trooper', new THREE.Vector3(55, 2.45, -96), 24);
-    this.spawn('trooper', new THREE.Vector3(60, 2.45, -108), 24);
+    this.spawn('trooper', new THREE.Vector3(55, 4.82, -88.2), 24);
+    this.spawn('trooper', new THREE.Vector3(66.2, 4.82, -108), 24);
     this.spawn('skitter', new THREE.Vector3(73, 6.05, -100), 20);
     this.spawn('skitter', new THREE.Vector3(75, 6.05, -110), 20);
     this.spawn('brute', new THREE.Vector3(76, 6.05, -116), 20);
@@ -390,7 +390,7 @@ export class EnemySystem {
     // Encounter 3: Zone 3 3-Tier Central Culinary Atrium (7 enemies)
     this.spawn('skitter', new THREE.Vector3(-8, 0, -94), 20);
     this.spawn('skitter', new THREE.Vector3(8, 0, -98), 20);
-    this.spawn('scavenger', new THREE.Vector3(0, 0, -96), 20, 'mitt_admire');
+    this.spawn('scavenger', new THREE.Vector3(-6.5, 0, -96), 20, 'mitt_admire');
     this.spawn('trooper', new THREE.Vector3(-19.5, 4.45, -104), 26);
     this.spawn('trooper', new THREE.Vector3(19.5, 4.45, -108), 26);
     this.spawn('brute', new THREE.Vector3(0, 0, -114), 20);
@@ -411,8 +411,8 @@ export class EnemySystem {
     this.spawn('stalker', new THREE.Vector3(46, -2.0, -100), 20);
     this.spawn('stalker', new THREE.Vector3(52, -2.0, -112), 20);
     this.spawn('scavenger', new THREE.Vector3(48.5, -2.0, -94.5), 18, 'cactus_frost');
-    this.spawn('trooper', new THREE.Vector3(55, 2.45, -96), 24);
-    this.spawn('trooper', new THREE.Vector3(60, 2.45, -108), 24);
+    this.spawn('trooper', new THREE.Vector3(55, 4.82, -88.2), 24);
+    this.spawn('trooper', new THREE.Vector3(66.2, 4.82, -108), 24);
     this.spawn('skitter', new THREE.Vector3(73, 6.05, -100), 20);
     this.spawn('skitter', new THREE.Vector3(75, 6.05, -110), 20);
     this.spawn('brute', new THREE.Vector3(76, 6.05, -116), 20);

@@ -535,7 +535,7 @@ export class Game {
           );
           return;
         }
-        this.ship.spawnPagePickup(7, pos.clone().add(new THREE.Vector3(0, 1.3, 0)));
+        this.ship.spawnPagePickup(7, new THREE.Vector3(pos.x, Math.min(pos.y + 1.0, 4.2), pos.z));
         this.ship.unlockEscape();
         this.audio.setMood('horror');
         this.hud.showToast('OVERLORD GORDON-X9 DEFEATED!');
@@ -545,8 +545,8 @@ export class Game {
           6.5
         );
         this.hud.setObjective(
-          'Grab Page #7 & board the Escape Shuttle in NE Hangar [E]',
-          new THREE.Vector3(18, 4.5, -239.2),
+          'Grab Page #7 & board the Escape Shuttle in East Hangar [E]',
+          new THREE.Vector3(24.5, 4.5, -228.0),
           'ESCAPE SHUTTLE'
         );
       },

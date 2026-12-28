@@ -90,11 +90,11 @@ export function createStandMixer(chaotic = false): {
 } {
   const g = new THREE.Group();
   const redEnamel = createStylizedMaterial({
-    color: 0x8f3034,
-    metalness: 0.28,
-    roughness: 0.3,
-    rimColor: 0xd9b8ae,
-    rimStrength: 0.16,
+    color: chaotic ? 0xd42228 : 0x9b2c32,
+    metalness: chaotic ? 0.30 : 0.28,
+    roughness: chaotic ? 0.22 : 0.30,
+    rimColor: chaotic ? 0xffb8a8 : 0xd9b8ae,
+    rimStrength: chaotic ? 0.28 : 0.16,
   });
   const steelMat = createStylizedMaterial({
     color: 0xdde6f0,
@@ -188,14 +188,40 @@ export function createStandMixer(chaotic = false): {
   headPivot.add(whiskPivot);
 
   if (chaotic) {
+    // Rich golden-cream whipped batter swirling inside the stainless bowl + translucent depthWrite:false splash ribbons (ZERO Depth-Sobel black spider-leg outlines!)
+    const batterBowlMat = createStylizedMaterial({
+      color: 0xf4dfb0,
+      roughness: 0.18,
+      metalness: 0.04,
+      rimColor: 0xfff8e2,
+      rimStrength: 0.24,
+    });
+    const batterSplashMat = new THREE.MeshStandardMaterial({
+      color: 0xf8e6bd,
+      emissive: 0x3a2c16,
+      emissiveIntensity: 0.25,
+      roughness: 0.16,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.96,
+      depthWrite: false,
+    });
+    const bowlFill = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.165, 0.16, 16), batterBowlMat);
+    bowlFill.position.set(0.12, 0.21, 0);
+    g.add(bowlFill);
     for (let i = 0; i < 6; i++) {
-      const puff = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0xfff6e5, transparent: true, opacity: 0.72 })
-      );
-      const a = (i / 6) * Math.PI * 2;
-      puff.position.set(0.12 + Math.cos(a) * 0.62, 0.42 + (i % 2) * 0.24, Math.sin(a) * 0.62);
-      g.add(puff);
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.12 + Math.cos(a) * 0.12, 0.27, Math.sin(a) * 0.12),
+        new THREE.Vector3(0.12 + Math.cos(a) * 0.26, 0.39 + (i % 3) * 0.06, Math.sin(a) * 0.26),
+        new THREE.Vector3(0.12 + Math.cos(a) * 0.40, 0.25 + (i % 2) * 0.08, Math.sin(a) * 0.40),
+      ]);
+      const ribbon = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.014, 6, false), batterSplashMat);
+      ribbon.userData.skipNormalOutline = true;
+      const droplet = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), batterSplashMat);
+      droplet.position.set(0.12 + Math.cos(a) * 0.44, 0.24 + (i % 2) * 0.08, Math.sin(a) * 0.44);
+      droplet.userData.skipNormalOutline = true;
+      g.add(ribbon, droplet);
     }
   }
 
@@ -1260,6 +1286,39 @@ export function createHoldingCellLaserLock(): {
   botBar.position.set(0.11, -0.2, 0.115);
   g.add(topBar, botBar);
 
+  // Branching Jagged HDR Golden-Yellow Short-Circuit Lightning Arcs (Additive + depthWrite:false -> ZERO black ink outlines, crisp electric bloom!)
+  const sparkGroup = new THREE.Group();
+  const boltMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(2.4, 2.0, 0.65),
+    transparent: true,
+    opacity: 0.96,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const boltGlowMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.6, 0.85, 0.14),
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const boltPaths: THREE.Vector3[][] = [
+    [new THREE.Vector3(0.22, 0.30, 0.10), new THREE.Vector3(0.38, 0.54, 0.06), new THREE.Vector3(0.26, 0.78, 0.04), new THREE.Vector3(0.48, 1.05, 0.02)],
+    [new THREE.Vector3(0.26, 0.04, 0.10), new THREE.Vector3(0.48, 0.16, 0.05), new THREE.Vector3(0.66, -0.05, 0.03), new THREE.Vector3(0.88, 0.10, 0.02)],
+    [new THREE.Vector3(0.18, -0.28, 0.10), new THREE.Vector3(0.36, -0.52, 0.06), new THREE.Vector3(0.24, -0.76, 0.04), new THREE.Vector3(0.44, -0.98, 0.02)],
+    [new THREE.Vector3(-0.24, 0.24, 0.10), new THREE.Vector3(-0.46, 0.48, 0.06), new THREE.Vector3(-0.34, 0.72, 0.03), new THREE.Vector3(-0.56, 0.94, 0.02)],
+    [new THREE.Vector3(-0.26, -0.18, 0.10), new THREE.Vector3(-0.50, -0.36, 0.06), new THREE.Vector3(-0.68, -0.18, 0.03)],
+  ];
+  for (const pts of boltPaths) {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const core = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.011, 5, false), boltMat);
+    const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.028, 5, false), boltGlowMat);
+    core.userData.skipNormalOutline = true;
+    halo.userData.skipNormalOutline = true;
+    sparkGroup.add(core, halo);
+  }
+  g.add(sparkGroup);
+
   const setUnlocked = (unlocked: boolean) => {
     coverPivot.rotation.x = unlocked ? -1.05 : 0;
     buttonMesh.position.z = unlocked ? 0.115 : 0.135;
@@ -1267,6 +1326,7 @@ export function createHoldingCellLaserLock(): {
     barTopMat.color.setHex(unlocked ? 0x2cf4e6 : 0xff2e55);
     barBotMat.color.setHex(unlocked ? 0x7dff5b : 0x2cf4e6);
     buttonMat.emissive.setHex(unlocked ? 0x168a7a : 0x99121e);
+    sparkGroup.visible = !unlocked;
   };
 
   return { group: g, coverPivot, buttonMesh, conduitMat, setUnlocked };

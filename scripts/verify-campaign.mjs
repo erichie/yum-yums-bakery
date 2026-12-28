@@ -715,8 +715,8 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
       `Expected Recipe Page #7 collected before boarding Escape Shuttle, got pages=${JSON.stringify(afterPage7.pages)}`
     );
 
-    // Board NE Escape Shuttle (18, 4.1, -239.2)
-    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([18, 3.2, -238.0], 0));
+    // Board East Escape Shuttle Hangar (24.5, 4.1, -228.0)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([24.5, 3.2, -228.0], 0));
     await waitFrames(page, 6);
     await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
     await waitFrames(page, 6);

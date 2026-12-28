@@ -457,80 +457,205 @@ export const ProceduralPBR = {
   },
 
   alienHull(rx = 4, ry = 2): ProceduralPBRSet {
-    return buildPBRSet('pbr_alienHull', 256, rx, ry, 3.6, (u, v) => {
-      // Gritty Prey/Dead Space industrial gunmetal slate bulkheads — weathered seams, rivets, vents, oil grime!
-      const seamX = u < 0.028 || u > 0.972 || (v > 0.48 && Math.abs(u - 0.5) < 0.022);
-      const seamY = v < 0.028 || v > 0.972 || Math.abs(v - 0.48) < 0.026;
-      const inVent = u > 0.14 && u < 0.40 && v > 0.16 && v < 0.34 && Math.floor(u * 34) % 2 === 0;
+    return buildPBRSet('pbr_alienHull_v3', 256, rx, ry, 3.6, (u, v) => {
+      // Swatch #1 + Acts 2-4 Concept Art: Heavy Armored Riveted Battleship Hull Plates (NO bright Venetian-blind striping!)
+      // Large beveled structural plate bays (2x2 asymmetric armor paneling) with corner rivets, subtle rust/grime & dark ink seams
+      const seamX = u < 0.02 || u > 0.98 || Math.abs(u - 0.5) < 0.015;
+      const seamY = v < 0.022 || v > 0.978 || Math.abs(v - 0.34) < 0.016 || Math.abs(v - 0.72) < 0.014;
+      const inDado = v > 0.36 && v < 0.48;
+      const isDadoGroove = inDado && (Math.abs(v - 0.40) < 0.008 || Math.abs(v - 0.44) < 0.008);
       const rivet =
-        ((Math.abs(u - 0.07) < 0.016 || Math.abs(u - 0.93) < 0.016) &&
-          (Math.abs(v - 0.07) < 0.016 || Math.abs(v - 0.42) < 0.016 || Math.abs(v - 0.54) < 0.016 || Math.abs(v - 0.93) < 0.016));
-      const fbm = tileableFbm(u, v, 10, 4, 101);
-      const scratch = tileableFbm(u * 2.5, v * 0.45, 12, 3, 127);
+        !inDado &&
+        (Math.abs(u - 0.06) < 0.012 ||
+          Math.abs(u - 0.45) < 0.012 ||
+          Math.abs(u - 0.55) < 0.012 ||
+          Math.abs(u - 0.94) < 0.012) &&
+        (Math.abs(v - 0.065) < 0.013 ||
+          Math.abs(v - 0.285) < 0.013 ||
+          Math.abs(v - 0.53) < 0.013 ||
+          Math.abs(v - 0.67) < 0.013 ||
+          Math.abs(v - 0.77) < 0.013 ||
+          Math.abs(v - 0.935) < 0.013);
+      // Recessed inspection hatch detail on upper-right sub-plate
+      const hatchSeam =
+        u > 0.58 && u < 0.90 && v > 0.76 && v < 0.92 &&
+        (u < 0.595 || u > 0.885 || v < 0.775 || v > 0.905);
+      const fbm = tileableFbm(u, v, 8, 4, 101);
+      const scratch = tileableFbm(u * 2.2, v * 0.7, 12, 3, 127);
 
-      if (seamX || seamY) {
-        return { r: 14, g: 17, b: 22, h: 0.06, rough: 0.92, ao: 0.48 };
+      if (seamX || seamY || hatchSeam) {
+        return { r: 15, g: 19, b: 26, h: 0.08, rough: 0.92, ao: 0.42 };
       }
-      if (inVent) {
-        return { r: 10, g: 13, b: 18, h: 0.14, rough: 0.9, ao: 0.54 };
+      if (isDadoGroove) {
+        return { r: 24, g: 31, b: 42, h: 0.20, rough: 0.82, ao: 0.58 };
       }
       if (rivet) {
-        return { r: 66, g: 76, b: 88, h: 0.94, rough: 0.24, ao: 1.0 };
+        return { r: 88, g: 100, b: 116, h: 0.94, rough: 0.28, ao: 1.0 };
       }
 
-      const dSeam = Math.min(u, 1 - u, v, 1 - v, Math.abs(v - 0.48));
-      const bevel = Math.min(1, dSeam / 0.065);
+      const dSeam = Math.min(u, 1 - u, Math.abs(u - 0.5), v, 1 - v, Math.abs(v - 0.34), Math.abs(v - 0.72));
+      const bevel = Math.min(1, dSeam / 0.045);
       const grime = Math.max(0, 1 - bevel);
-      // Warm oil/rust edge grime contrasting with cool gunmetal slate panel centers (exact concept art match!)
-      const rustMask = Math.max(0, grime * 0.7 + (fbm - 0.58) * 0.9);
+      const rustMask = Math.max(0, grime * 0.55 + (fbm - 0.64) * 0.8);
+      const panelTone = (u < 0.5 ? 0.95 : 1.04) * (v < 0.34 ? 0.86 : v < 0.72 ? 1.0 : 0.93);
 
-      const baseR = (38 + fbm * 18 + scratch * 12) * (0.86 + bevel * 0.18);
-      const baseG = (46 + fbm * 20 + scratch * 12) * (0.86 + bevel * 0.18);
-      const baseB = (56 + fbm * 22 + scratch * 14) * (0.86 + bevel * 0.18);
+      // Deep weathered Nostromo / Dead Space battleship slate-steel (rich dark-mid contrast, zero neon blinds!)
+      const baseR = (42 + fbm * 18 + scratch * 10) * (0.84 + bevel * 0.18) * panelTone;
+      const baseG = (50 + fbm * 19 + scratch * 10) * (0.84 + bevel * 0.18) * panelTone;
+      const baseB = (62 + fbm * 21 + scratch * 12) * (0.84 + bevel * 0.18) * panelTone;
 
       return {
-        r: baseR * (1 - rustMask * 0.3) + 52 * rustMask * 0.3,
-        g: baseG * (1 - rustMask * 0.35) + 38 * rustMask * 0.35,
-        b: baseB * (1 - rustMask * 0.45) + 30 * rustMask * 0.45,
-        h: 0.62 + bevel * 0.28 + scratch * 0.09,
-        rough: 0.28 + grime * 0.46 + fbm * 0.2,
-        ao: 0.68 + bevel * 0.32,
+        r: baseR * (1 - rustMask * 0.32) + 74 * rustMask * 0.32,
+        g: baseG * (1 - rustMask * 0.36) + 52 * rustMask * 0.36,
+        b: baseB * (1 - rustMask * 0.46) + 34 * rustMask * 0.46,
+        h: (inDado ? 0.50 : 0.68 + bevel * 0.24) + scratch * 0.06,
+        rough: 0.36 + grime * 0.42 + fbm * 0.20,
+        ao: 0.74 + bevel * 0.26,
+      };
+    });
+  },
+
+  alienMessHallWall(rx = 4, ry = 2): ProceduralPBRSet {
+    return buildPBRSet('pbr_alienMessHallWall_v1', 256, rx, ry, 3.6, (u, v) => {
+      // Exact Act 3 Mess Hall Concept: Gritty Warm Olive-Drab / Weathered Industrial Galley Steel (#474b40 / #33372e)
+      const seamX = u < 0.02 || u > 0.98 || Math.abs(u - 0.5) < 0.015;
+      const seamY = v < 0.022 || v > 0.978 || Math.abs(v - 0.35) < 0.016 || Math.abs(v - 0.74) < 0.015;
+      const rivet =
+        (Math.abs(u - 0.06) < 0.012 || Math.abs(u - 0.45) < 0.012 || Math.abs(u - 0.55) < 0.012 || Math.abs(u - 0.94) < 0.012) &&
+        (Math.abs(v - 0.07) < 0.013 || Math.abs(v - 0.30) < 0.013 || Math.abs(v - 0.40) < 0.013 || Math.abs(v - 0.69) < 0.013 || Math.abs(v - 0.93) < 0.013);
+      const fbm = tileableFbm(u, v, 8, 4, 411);
+      const grimeStreak = tileableFbm(u * 2.5, v * 0.4, 12, 3, 421);
+
+      if (seamX || seamY) {
+        return { r: 22, g: 24, b: 19, h: 0.08, rough: 0.92, ao: 0.42 };
+      }
+      if (rivet) {
+        return { r: 96, g: 98, b: 84, h: 0.94, rough: 0.34, ao: 1.0 };
+      }
+
+      const dSeam = Math.min(u, 1 - u, Math.abs(u - 0.5), v, 1 - v, Math.abs(v - 0.35), Math.abs(v - 0.74));
+      const bevel = Math.min(1, dSeam / 0.048);
+      const rust = Math.max(0, (1 - bevel) * 0.5 + (fbm - 0.62) * 0.9);
+      const tone = (u < 0.5 ? 0.96 : 1.04) * (v < 0.35 ? 0.88 : 1.0);
+
+      const baseR = (68 + fbm * 20 + grimeStreak * 10) * (0.85 + bevel * 0.16) * tone;
+      const baseG = (72 + fbm * 20 + grimeStreak * 10) * (0.85 + bevel * 0.16) * tone;
+      const baseB = (60 + fbm * 16 + grimeStreak * 8) * (0.85 + bevel * 0.16) * tone;
+      return {
+        r: baseR * (1 - rust * 0.34) + 92 * rust * 0.34,
+        g: baseG * (1 - rust * 0.38) + 64 * rust * 0.38,
+        b: baseB * (1 - rust * 0.46) + 38 * rust * 0.46,
+        h: 0.66 + bevel * 0.24 + grimeStreak * 0.06,
+        rough: 0.50 + (1 - bevel) * 0.34 + fbm * 0.16,
+        ao: 0.72 + bevel * 0.28,
+      };
+    });
+  },
+
+  alienMessHallFloor(rx = 6, ry = 6): ProceduralPBRSet {
+    return buildPBRSet('pbr_alienMessHallFloor_v1', 256, rx, ry, 3.0, (u, v) => {
+      // Exact Act 3 Mess Hall Concept: Solid Stained Industrial Steel Deck Plates (NO open grating!)
+      const seamX = u < 0.02 || u > 0.98 || Math.abs(u - 0.5) < 0.015;
+      const seamY = v < 0.02 || v > 0.98 || Math.abs(v - 0.5) < 0.015;
+      const fbm = tileableFbm(u, v, 8, 4, 433);
+      const scuff = tileableFbm(u * 2.0, v * 2.0, 12, 3, 443);
+      const wetGrease = tileableFbm(u, v, 3, 3, 457);
+
+      if (seamX || seamY) {
+        return { r: 20, g: 22, b: 20, h: 0.12, rough: 0.92, ao: 0.48 };
+      }
+      const dSeam = Math.min(u, 1 - u, Math.abs(u - 0.5), v, 1 - v, Math.abs(v - 0.5));
+      const bevel = Math.min(1, dSeam / 0.04);
+      const flourDust = Math.max(0, scuff - 0.70) * 1.3;
+      const baseR = (54 + fbm * 18) * (0.88 + bevel * 0.12) + flourDust * 76;
+      const baseG = (58 + fbm * 18) * (0.88 + bevel * 0.12) + flourDust * 74;
+      const baseB = (53 + fbm * 16) * (0.88 + bevel * 0.12) + flourDust * 66;
+      return {
+        r: Math.min(210, baseR),
+        g: Math.min(210, baseG),
+        b: Math.min(200, baseB),
+        h: 0.68 + bevel * 0.18 + fbm * 0.08,
+        rough: wetGrease > 0.56 ? 0.22 : 0.48 + fbm * 0.26,
+        ao: 0.78 + bevel * 0.22,
       };
     });
   },
 
   alienFloor(rx = 6, ry = 6): ProceduralPBRSet {
-    return buildPBRSet('pbr_alienFloor', 256, rx, ry, 3.2, (u, v) => {
-      // Dark industrial steel deck grating (concept-matched: deep charcoal-slate slots + wet brushed steel bars!)
-      const border = u < 0.04 || u > 0.96 || v < 0.04 || v > 0.96;
-      const cellU = (u * 6) % 1;
-      const cellV = (v * 8) % 1;
-      const isHole = !border && cellU > 0.22 && cellU < 0.78 && cellV > 0.22 && cellV < 0.78;
-      const fbm = tileableFbm(u, v, 10, 3, 149);
-      const wetPatch = tileableFbm(u, v, 4, 3, 173);
+    return buildPBRSet('pbr_alienFloor_v3', 256, rx, ry, 3.4, (u, v) => {
+      // Swatch #2 + Act 2 Concept: Dark Wet Grated Decking + Diamond-Plate Border Frames (moody specular contrast!)
+      const frame = u < 0.16 || u > 0.84 || v < 0.12 || v > 0.88;
+      const seam = u < 0.022 || u > 0.978 || v < 0.022 || v > 0.978;
+      const fbm = tileableFbm(u, v, 8, 3, 149);
+      const wetPatch = tileableFbm(u, v, 3, 3, 173);
+      const isWet = wetPatch > 0.48;
 
-      if (border) {
-        return { r: 16, g: 20, b: 26, h: 0.22, rough: 0.86, ao: 0.56 };
+      if (seam) {
+        return { r: 10, g: 14, b: 20, h: 0.08, rough: 0.92, ao: 0.42 };
       }
-      if (isHole) {
+
+      if (frame) {
+        const du = ((u * 8) % 1) - 0.5;
+        const dv = ((v * 8) % 1) - 0.5;
+        const idx = Math.floor(u * 8) + Math.floor(v * 8);
+        const rx2 = idx % 2 === 0 ? du * 0.7 + dv * 0.7 : du * 0.7 - dv * 0.7;
+        const ry2 = idx % 2 === 0 ? -du * 0.7 + dv * 0.7 : du * 0.7 + dv * 0.7;
+        const diamond = Math.abs(rx2) < 0.16 && Math.abs(ry2) < 0.30;
+        const rust = Math.max(0, fbm - 0.64) * 1.3;
+        const lift = diamond ? 1.22 : 1.0;
         return {
-          r: 8 + fbm * 6,
-          g: 11 + fbm * 7,
-          b: 15 + fbm * 9,
-          h: 0.12,
-          rough: 0.92,
-          ao: 0.45,
+          r: (38 + fbm * 14) * lift * (1 - rust * 0.3) + 74 * rust * 0.3,
+          g: (45 + fbm * 16) * lift * (1 - rust * 0.35) + 48 * rust * 0.35,
+          b: (56 + fbm * 18) * lift * (1 - rust * 0.45) + 34 * rust * 0.45,
+          h: diamond ? 0.92 : 0.72 + fbm * 0.08,
+          rough: isWet ? 0.14 : diamond ? 0.28 : 0.46 + fbm * 0.18,
+          ao: diamond ? 1.0 : 0.84,
         };
       }
-      // Brushed gunmetal steel grating bars catching crisp wet specular reflections!
-      const wet = wetPatch > 0.56 ? 0.14 : 0.34;
+
+      // Recessed dark steel grating (3 x 7 anti-aliased industrial grate slots!)
+      const cellU = (((u - 0.16) / 0.68) * 3) % 1;
+      const cellV = (((v - 0.12) / 0.76) * 7) % 1;
+      const isSlot = cellU > 0.22 && cellU < 0.78 && cellV > 0.28 && cellV < 0.72;
+      if (isSlot) {
+        return {
+          r: 10 + fbm * 6,
+          g: 14 + fbm * 7,
+          b: 20 + fbm * 9,
+          h: 0.10,
+          rough: isWet ? 0.22 : 0.90,
+          ao: 0.40,
+        };
+      }
       return {
-        r: 38 + fbm * 18,
-        g: 46 + fbm * 20,
-        b: 56 + fbm * 22,
-        h: 0.84 + fbm * 0.1,
-        rough: wet + fbm * 0.14,
+        r: 42 + fbm * 14,
+        g: 50 + fbm * 16,
+        b: 62 + fbm * 18,
+        h: 0.86 + fbm * 0.08,
+        rough: isWet ? 0.12 : 0.34 + fbm * 0.14,
         ao: 0.92,
+      };
+    });
+  },
+
+  alienCatwalk(rx = 4, ry = 4): ProceduralPBRSet {
+    return buildPBRSet('pbr_alienCatwalk_v1', 256, rx, ry, 2.8, (u, v) => {
+      // Anti-Moiré Heavy Steel Catwalk Decking: wide chamfered deck ribs + dark recessed cross-channels!
+      const edge = u < 0.08 || u > 0.92 || v < 0.06 || v > 0.94;
+      const barV = ((v * 4) % 1);
+      const isChannel = !edge && barV > 0.38 && barV < 0.62 && u > 0.12 && u < 0.88;
+      const fbm = tileableFbm(u, v, 6, 3, 191);
+      if (isChannel) {
+        return { r: 16, g: 22, b: 30, h: 0.18, rough: 0.84, ao: 0.50 };
+      }
+      const lift = edge ? 1.16 : 1.0;
+      return {
+        r: (46 + fbm * 14) * lift,
+        g: (56 + fbm * 16) * lift,
+        b: (68 + fbm * 18) * lift,
+        h: edge ? 0.88 : 0.76 + fbm * 0.06,
+        rough: 0.38 + fbm * 0.20,
+        ao: 0.88,
       };
     });
   },
@@ -632,23 +757,70 @@ export const ProceduralPBR = {
   },
 
   freezerTilePbr(rx = 4, ry = 4): ProceduralPBRSet {
-    return buildPBRSet('pbr_freezerTile', 256, rx, ry, 2.8, (u, v) => {
-      const vor = tileableVoronoi(u, v, 7, 331);
-      const fbm = tileableFbm(u, v, 10, 4, 347);
-      const crack = vor > 0.42 ? Math.min(1, (vor - 0.42) * 5.2) : 0;
-      const border = u < 0.035 || u > 0.965 || v < 0.035 || v > 0.965;
+    // Walk-In Industrial Cryo Freezer Clean Brushed-Stainless Insulated Panels (ZERO noisy vertical streaks!)
+    return buildPBRSet('pbr_freezerTile_v4', 256, rx, ry, 2.2, (u, v) => {
+      const seamX = u < 0.016 || u > 0.984 || Math.abs(u - 0.5) < 0.012;
+      const seamY = v < 0.018 || v > 0.982 || Math.abs(v - 0.5) < 0.012;
+      const bumper = v > 0.10 && v < 0.18;
+      const rivet =
+        (Math.abs(u - 0.05) < 0.011 || Math.abs(u - 0.45) < 0.011 || Math.abs(u - 0.55) < 0.011 || Math.abs(u - 0.95) < 0.011) &&
+        (Math.abs(v - 0.05) < 0.011 || Math.abs(v - 0.45) < 0.011 || Math.abs(v - 0.55) < 0.011 || Math.abs(v - 0.95) < 0.011);
+      const fbm = tileableFbm(u, v, 6, 3, 347);
+      const fineBrush = tileableFbm(u * 1.4, v * 0.5, 10, 2, 353);
+      const dSeam = Math.min(u, 1 - u, Math.abs(u - 0.5), v, 1 - v, Math.abs(v - 0.5));
+      const frostDrift = Math.max(0, 1 - dSeam / 0.09) * (0.35 + fbm * 0.55);
 
-      if (border) {
-        return { r: 24, g: 58, b: 86, h: 0.15, rough: 0.58, ao: 0.65 };
+      if (seamX || seamY) {
+        return { r: 18, g: 26, b: 36, h: 0.10, rough: 0.84, ao: 0.44 };
+      }
+      if (bumper) {
+        return { r: 34, g: 46, b: 58, h: 0.90, rough: 0.34, ao: 0.92 };
+      }
+      if (rivet) {
+        return { r: 120, g: 144, b: 164, h: 0.94, rough: 0.24, ao: 1.0 };
       }
 
+      const r = 64 + fineBrush * 12 + frostDrift * 74;
+      const g = 78 + fineBrush * 14 + frostDrift * 88;
+      const b = 94 + fineBrush * 16 + frostDrift * 96;
       return {
-        r: 48 + crack * 115 + fbm * 22,
-        g: 132 + crack * 98 + fbm * 24,
-        b: 186 + crack * 62 + fbm * 18,
-        h: 0.58 + crack * 0.34 + fbm * 0.08,
-        rough: 0.14 + (1 - crack) * 0.22 + fbm * 0.12,
-        ao: 0.78 + crack * 0.22,
+        r: Math.min(220, r),
+        g: Math.min(236, g),
+        b: Math.min(248, b),
+        h: 0.64 + fineBrush * 0.06 + frostDrift * 0.18,
+        rough: Math.max(0.20, 0.36 - frostDrift * 0.10 + fbm * 0.18),
+        ao: 0.80 + Math.min(1, dSeam / 0.04) * 0.20,
+      };
+    });
+  },
+
+  freezerFloorPbr(rx = 6, ry = 6): ProceduralPBRSet {
+    // Dark Ice-Slicked Industrial Slate-Steel Freezer Decking (NO pastel baby-blue pool tiles!)
+    return buildPBRSet('pbr_freezerFloor_v2', 256, rx, ry, 2.4, (u, v) => {
+      const seamX = u < 0.016 || u > 0.984 || Math.abs(u - 0.5) < 0.011;
+      const seamY = v < 0.016 || v > 0.984 || Math.abs(v - 0.5) < 0.011;
+      const fbm = tileableFbm(u, v, 6, 4, 367);
+      const iceSlick = tileableFbm(u, v, 3, 3, 379);
+      const isIce = iceSlick > 0.50;
+
+      if (seamX || seamY) {
+        return { r: 14, g: 24, b: 34, h: 0.10, rough: 0.78, ao: 0.44 };
+      }
+      const dSeam = Math.min(u, 1 - u, Math.abs(u - 0.5), v, 1 - v, Math.abs(v - 0.5));
+      const edgeFrost = Math.max(0, 1 - dSeam / 0.075) * (0.4 + fbm * 0.55);
+      const patchFrost = Math.max(0, fbm - 0.66) * 2.1;
+      const frostAmt = Math.min(0.75, edgeFrost + patchFrost);
+
+      const baseR = (22 + fbm * 12) * (1 - frostAmt) + 148 * frostAmt;
+      const baseG = (34 + fbm * 14) * (1 - frostAmt) + 194 * frostAmt;
+      const baseB = (46 + fbm * 16) * (1 - frostAmt) + 216 * frostAmt;
+      return {
+        r: baseR,
+        g: baseG,
+        b: baseB,
+        h: 0.64 + frostAmt * 0.20 + (isIce ? 0.06 : 0),
+        rough: isIce ? 0.08 : frostAmt > 0.35 ? 0.56 : 0.32 + fbm * 0.16,
+        ao: 0.76 + Math.min(1, dSeam / 0.045) * 0.24,
       };
     });
   },
