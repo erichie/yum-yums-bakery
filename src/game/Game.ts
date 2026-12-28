@@ -4,6 +4,7 @@ import { PostProcessing } from '../engine/PostProcessing';
 import { InputManager } from '../engine/InputManager';
 import { AudioEngine } from '../engine/AudioEngine';
 import { createStylizedEnvMap } from '../engine/SpiderVerseShader';
+import { assignRenderLayers } from '../engine/SceneOptimizer';
 import { PlayerController } from './PlayerController';
 import { WeaponSystem, WeaponSpec, WeaponId, WEAPON_ORDER } from './WeaponSystem';
 import { prewarmSculptedHandTextures } from './SculptedChefHand';
@@ -151,12 +152,35 @@ export interface EnemyAuditAPI {
   renderNow: () => void;
 }
 
+export interface PerfAuditAPI {
+  loadBakery: (phase?: BakeryTimeOfDay) => { loadMs: number };
+  loadShip: () => { loadMs: number };
+  spawnBridgeBoss: () => void;
+  setView: (pos: [number, number, number], yaw: number, pitch?: number, weapon?: WeaponId | null) => void;
+  measureFrames: (count: number) => {
+    callsPerFrame: number;
+    trianglesPerFrame: number;
+    geometries: number;
+    textures: number;
+    programs: number;
+    visibleMeshes: number;
+    shadowCasters: number;
+    cpuUpdateMsAvg: number;
+    renderMsAvg: number;
+    totalMsP50: number;
+    totalMsP95: number;
+    fpsApprox: number;
+  };
+  setHudHidden: (hidden: boolean) => void;
+}
+
 declare global {
   interface Window {
     __YYB_GRAYBOX__?: GrayboxDebugAPI;
     __YYB_CAMPAIGN__?: CampaignDebugAPI;
     __YYB_ANIM__?: AnimDebugAPI;
     __YYB_ENEMY_AUDIT__?: EnemyAuditAPI;
+    __YYB_PERF__?: PerfAuditAPI;
   }
 }
 
@@ -198,21 +222,27 @@ export class Game {
   private wakeUpFade = 0;
   private animFreezeLoop = false;
   private warmEnvMap!: THREE.Texture;
-  private shipEnvMap!: THREE.Texture;
+  private shipEnvMap: THREE.Texture | null = null;
+  private bootTimings: Record<string, number> = {};
 
   constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
     this.canvas = canvas;
 
+    const tBoot0 = performance.now();
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.94;
+    this.bootTimings.rendererMs = Number((performance.now() - tBoot0).toFixed(1));
 
+    const tEnv0 = performance.now();
     this.warmEnvMap = createStylizedEnvMap(this.renderer, true);
-    this.shipEnvMap = createStylizedEnvMap(this.renderer, false);
+    this.bootTimings.warmEnvMs = Number((performance.now() - tEnv0).toFixed(1));
 
     this.scene = new THREE.Scene();
     this.scene.environment = this.warmEnvMap;
@@ -487,6 +517,7 @@ export class Game {
         return { finalDamage: damage, parried: false };
       },
       castWorldRay: (origin, dir, maxDist) => this.physics.castWorldRay(origin, dir, maxDist, this.player.collider),
+      isZoneVisible: (x, z) => (this.mode === 'ship' ? this.ship.isPointInVisibleZone(x, z) : true),
       onEnemyKilled: (e) => {
         this.kills++;
         this.player.addSuperCharge(e.type === 'boss' ? 100 : e.type === 'brute' ? 24 : 15);
@@ -816,6 +847,135 @@ export class Game {
         this.post.render();
       },
     };
+
+    window.__YYB_PERF__ = {
+      loadBakery: (phase: BakeryTimeOfDay = 'morning') => {
+        this.hud.hideAllMenus();
+        const t0 = performance.now();
+        this.loadBakeryWorld(false);
+        if (phase === 'daytime') {
+          this.bakery.debugShowcaseCustomer();
+        } else if (phase === 'night') {
+          this.bakery.debugShowcaseNightCleanup();
+        } else {
+          this.bakery.setTimeOfDay('morning', true);
+        }
+        const loadMs = performance.now() - t0;
+        this.animFreezeLoop = true;
+        return { loadMs: Number(loadMs.toFixed(2)) };
+      },
+      loadShip: () => {
+        this.hud.hideAllMenus();
+        const t0 = performance.now();
+        this.loadShipWorld('detention');
+        this.physics.step(0.016);
+        const loadMs = performance.now() - t0;
+        this.animFreezeLoop = true;
+        return { loadMs: Number(loadMs.toFixed(2)) };
+      },
+      spawnBridgeBoss: () => {
+        if (!this.ship.bossTriggered) {
+          this.ship.bossTriggered = true;
+          this.enemies.spawn('boss', new THREE.Vector3(0, 3.9, -230), 42);
+        }
+      },
+      setView: (pos, yaw, pitch = 0, weapon = null) => {
+        this.grayboxCameraOverride = false;
+        this.player.teleport(new THREE.Vector3(pos[0], pos[1], pos[2]), yaw);
+        this.player.pitch = pitch;
+        this.camera.position.copy(this.player.getEyePosition());
+        this.camera.rotation.order = 'YXZ';
+        this.camera.rotation.set(pitch, yaw, 0);
+        this.camera.updateMatrixWorld();
+        if (weapon) {
+          if (!this.weapons.unlocked.has(weapon)) this.weapons.unlockWeapon(weapon, true);
+          else this.weapons.equip(weapon);
+          this.weapons.setViewmodelVisible(true);
+        } else {
+          this.weapons.setViewmodelVisible(true);
+        }
+        assignRenderLayers(this.camera);
+        this.post.invalidateShadows();
+      },
+      setHudHidden: (hidden: boolean) => {
+        const hudRoot = document.getElementById('hud-root');
+        if (hudRoot) hudRoot.style.display = hidden ? 'none' : '';
+      },
+      measureFrames: (count: number) => {
+        const dt = 1 / 60;
+        const cpuTimes: number[] = [];
+        const renderTimes: number[] = [];
+        const totalTimes: number[] = [];
+        let lastCalls = 0;
+        let lastTris = 0;
+        const prevAutoReset = this.renderer.info.autoReset;
+        this.renderer.info.autoReset = false;
+
+        try {
+          for (let i = 0; i < count; i++) {
+            const t0 = performance.now();
+            if (this.mode === 'bakery') {
+              this.bakery.update(dt, this.player.position, this.player.yaw);
+            } else if (this.mode === 'ship') {
+              this.ship.update(dt, this.player.position);
+              this.enemies.update(dt, this.player.position);
+            }
+            this.weapons.debugStep(dt, this.player, false, false);
+            this.post.update(dt, {
+              speedlines: 0,
+              damageFlash: 0,
+              superGlow: 0,
+              vignette: this.mode === 'ship' ? 0.38 : 0.26,
+              bloomStrength: this.mode === 'bakery' ? 0.14 : 0.28,
+              isBakery: this.mode === 'bakery',
+            });
+            const t1 = performance.now();
+            this.renderer.info.reset();
+            this.post.render();
+            const t2 = performance.now();
+            // Skip first 3 warmup frames from timing averages
+            if (i >= 3) {
+              cpuTimes.push(t1 - t0);
+              renderTimes.push(t2 - t1);
+              totalTimes.push(t2 - t0);
+            }
+            lastCalls = this.renderer.info.render.calls;
+            lastTris = this.renderer.info.render.triangles;
+          }
+        } finally {
+          this.renderer.info.autoReset = prevAutoReset;
+        }
+
+        let visibleMeshes = 0;
+        let shadowCasters = 0;
+        this.scene.traverseVisible((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            visibleMeshes++;
+            if (obj.castShadow) shadowCasters++;
+          }
+        });
+
+        const sorted = [...totalTimes].sort((a, b) => a - b);
+        const avg = (arr: number[]) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+        const p50 = sorted.length ? sorted[Math.floor(sorted.length * 0.5)] : 0;
+        const p95 = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] : 0;
+
+        return {
+          callsPerFrame: lastCalls,
+          trianglesPerFrame: lastTris,
+          geometries: this.renderer.info.memory.geometries,
+          textures: this.renderer.info.memory.textures,
+          programs: this.renderer.info.programs?.length ?? 0,
+          visibleMeshes,
+          shadowCasters,
+          cpuUpdateMsAvg: Number(avg(cpuTimes).toFixed(3)),
+          renderMsAvg: Number(avg(renderTimes).toFixed(3)),
+          totalMsP50: Number(p50.toFixed(3)),
+          totalMsP95: Number(p95.toFixed(3)),
+          fpsApprox: p50 > 0 ? Number((1000 / p50).toFixed(1)) : 0,
+        };
+      },
+    };
   }
 
   private installGrayboxDebugApi(): void {
@@ -1064,6 +1224,8 @@ export class Game {
     this.weapons.setViewmodelVisible(true);
     this.weapons.clearAllUnlocked();
     this.bakery.build(this.scene, this.physics, devRange, devRange ? 'night' : 'morning');
+    assignRenderLayers(this.camera);
+    this.post.invalidateShadows();
     this.scene.environment = this.warmEnvMap;
     this.scene.background = new THREE.Color(devRange ? 0x182536 : 0x382824);
     this.scene.fog = null;
@@ -1089,7 +1251,12 @@ export class Game {
     this.weapons.clearAllUnlocked();
     this.ship.build(this.scene, this.physics);
     this.enemies.populateStrikeCampaign();
+    assignRenderLayers(this.camera);
+    this.post.invalidateShadows();
 
+    if (!this.shipEnvMap) {
+      this.shipEnvMap = createStylizedEnvMap(this.renderer, false);
+    }
     this.scene.environment = this.shipEnvMap;
     this.scene.background = new THREE.Color(0x050912);
     this.scene.fog = null;

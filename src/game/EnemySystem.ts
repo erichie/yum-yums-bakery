@@ -3,7 +3,8 @@ import { AudioEngine } from '../engine/AudioEngine';
 import { COMEDY_ALIEN_BARKS, BOSS_BARKS } from './NarrativeData';
 import { ModelFactory, type EnemyRig } from './ModelFactory';
 import { prewarmEnemyTextures } from './EnemyTextures';
-import type { EnemySubLimbs } from './EnemyModels';
+import { createCachedOptimizedEnemyRig, type EnemySubLimbs } from './EnemyModels';
+import { LAYER_SKIP_NORMAL } from '../engine/SceneOptimizer';
 import type { WeaponId } from './WeaponTypes';
 
 export type EnemyType = 'skitter' | 'trooper' | 'brute' | 'stalker' | 'scavenger' | 'boss';
@@ -117,6 +118,7 @@ export interface EnemySystemCallbacks {
     reflectDir?: THREE.Vector3;
   };
   castWorldRay?: (origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number) => { distance: number } | null;
+  isZoneVisible?: (x: number, z: number) => boolean;
   onEnemyKilled: (enemy: EnemyInstance) => void;
   onBossDefeated: (pos: THREE.Vector3) => void;
   onSubtitle: (speaker: string, text: string, duration?: number) => void;
@@ -157,6 +159,18 @@ export class EnemySystem {
   private prevPlayerPos = new THREE.Vector3();
   private playerVelEst = new THREE.Vector3();
   private hasPrevPlayerPos = false;
+  private cachedRaycastTargets: THREE.Object3D[] = [];
+  private raycastTargetsDirty = true;
+  // Zero-GC scratch vectors reused across hot update() loops
+  private readonly _toPlayer = new THREE.Vector3();
+  private readonly _dirToPlayer = new THREE.Vector3();
+  private readonly _rightPerp = new THREE.Vector3();
+  private readonly _desiredDir = new THREE.Vector3();
+  private readonly _sepDirA = new THREE.Vector3();
+  private readonly _sepDirB = new THREE.Vector3();
+  private readonly _rayOrigin = new THREE.Vector3();
+  private readonly _rayTarget = new THREE.Vector3();
+  private readonly _rayDiff = new THREE.Vector3();
   public telemetry = {
     telegraphCancelledByStaggerCount: 0,
     bruteFrontalShieldBlocks: 0,
@@ -167,25 +181,42 @@ export class EnemySystem {
     bossAttacksByPhase: { 1: 0, 2: 0, 3: 0 } as Record<number, number>,
   };
 
+  private enemyTexturesPrewarmed = false;
+
   constructor(scene: THREE.Scene, audio: AudioEngine, callbacks: EnemySystemCallbacks) {
     this.scene = scene;
     this.audio = audio;
     this.callbacks = callbacks;
-    prewarmEnemyTextures();
   }
 
   private disposeObjectTree(root: THREE.Object3D): void {
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
     root.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
-      if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
+      if (
+        mesh.geometry &&
+        !mesh.geometry.userData?.sharedCached &&
+        !disposedGeos.has(mesh.geometry) &&
+        typeof mesh.geometry.dispose === 'function'
+      ) {
+        disposedGeos.add(mesh.geometry);
         mesh.geometry.dispose();
       }
       if (mesh.material) {
         if (Array.isArray(mesh.material)) {
           for (const m of mesh.material) {
-            m.dispose();
+            if (m && !m.userData?.sharedCached && !disposedMats.has(m)) {
+              disposedMats.add(m);
+              m.dispose();
+            }
           }
-        } else if (typeof mesh.material.dispose === 'function') {
+        } else if (
+          !mesh.material.userData?.sharedCached &&
+          !disposedMats.has(mesh.material) &&
+          typeof mesh.material.dispose === 'function'
+        ) {
+          disposedMats.add(mesh.material);
           mesh.material.dispose();
         }
       }
@@ -218,6 +249,8 @@ export class EnemySystem {
     }
     this.deathBursts = [];
     this.hasPrevPlayerPos = false;
+    this.raycastTargetsDirty = true;
+    this.cachedRaycastTargets.length = 0;
     this.telemetry = {
       telegraphCancelledByStaggerCount: 0,
       bruteFrontalShieldBlocks: 0,
@@ -382,6 +415,10 @@ export class EnemySystem {
     aggroRange = 16,
     vignettePose?: VignettePose
   ): EnemyInstance {
+    if (!this.enemyTexturesPrewarmed) {
+      this.enemyTexturesPrewarmed = true;
+      prewarmEnemyTextures();
+    }
     let hp = 85;
     let speed = 4.2;
     let rig: EnemyRig;
@@ -389,11 +426,11 @@ export class EnemySystem {
     if (type === 'skitter') {
       hp = 60;
       speed = 6.8;
-      rig = ModelFactory.createSkitterModel();
+      rig = createCachedOptimizedEnemyRig('skitter', () => ModelFactory.createSkitterModel());
     } else if (type === 'trooper') {
       hp = 105;
       speed = 4.2;
-      rig = ModelFactory.createTrooperModel();
+      rig = createCachedOptimizedEnemyRig('trooper', () => ModelFactory.createTrooperModel());
     } else if (type === 'scavenger') {
       hp = 75;
       speed = 5.3;
@@ -403,19 +440,19 @@ export class EnemySystem {
           : vignettePose === 'mixer_panic' || vignettePose === 'cactus_frost'
             ? 'ladle'
             : 'whisk';
-      rig = ModelFactory.createScavengerModel(propType);
+      rig = createCachedOptimizedEnemyRig(`scavenger:${propType}`, () => ModelFactory.createScavengerModel(propType));
     } else if (type === 'brute') {
       hp = 210;
       speed = 3.2;
-      rig = ModelFactory.createBruteModel();
+      rig = createCachedOptimizedEnemyRig('brute', () => ModelFactory.createBruteModel());
     } else if (type === 'stalker') {
       hp = 125;
       speed = 6.2;
-      rig = ModelFactory.createStalkerModel();
+      rig = createCachedOptimizedEnemyRig('stalker', () => ModelFactory.createStalkerModel());
     } else {
       hp = 1450;
       speed = 4.6;
-      rig = ModelFactory.createBossGordonX9Model();
+      rig = createCachedOptimizedEnemyRig('boss', () => ModelFactory.createBossGordonX9Model());
     }
 
     rig.group.position.copy(pos);
@@ -442,6 +479,7 @@ export class EnemySystem {
       type === 'boss' ? 1.18 : type === 'brute' ? 0.56 : type === 'skitter' ? 0.08 : 0.36,
       type === 'skitter' ? -0.08 : 0
     );
+    bodyProxy.layers.set(LAYER_SKIP_NORMAL);
     bodyProxy.userData = { enemyId: id, part: 'body' };
     rig.torsoPivot.add(bodyProxy);
     hitMeshes.push(bodyProxy);
@@ -449,6 +487,7 @@ export class EnemySystem {
     const headProxyR = type === 'boss' ? 0.84 : type === 'brute' ? 0.46 : type === 'skitter' ? 0.34 : 0.32;
     const headProxy = new THREE.Mesh(new THREE.SphereGeometry(headProxyR, 8, 6), proxyMat);
     headProxy.position.set(0, type === 'boss' ? 0.14 : 0.04, 0);
+    headProxy.layers.set(LAYER_SKIP_NORMAL);
     headProxy.userData = { enemyId: id, part: 'head' };
     rig.headPivot.add(headProxy);
     hitMeshes.push(headProxy);
@@ -473,6 +512,7 @@ export class EnemySystem {
       );
       telegraphRing.rotation.x = -Math.PI / 2;
       telegraphRing.visible = false;
+      telegraphRing.layers.set(LAYER_SKIP_NORMAL);
       this.scene.add(telegraphRing);
     }
 
@@ -534,16 +574,20 @@ export class EnemySystem {
 
     this.scene.add(rig.group);
     this.enemies.push(inst);
+    this.raycastTargetsDirty = true;
     return inst;
   }
 
   public getRaycastTargets(): THREE.Object3D[] {
-    const out: THREE.Object3D[] = [];
-    for (const e of this.enemies) {
-      if (!e.alive) continue;
-      for (const m of e.hitMeshes) out.push(m);
+    if (this.raycastTargetsDirty) {
+      this.cachedRaycastTargets.length = 0;
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        for (const m of e.hitMeshes) this.cachedRaycastTargets.push(m);
+      }
+      this.raycastTargetsDirty = false;
     }
-    return out;
+    return this.cachedRaycastTargets;
   }
 
   public getBoss(): EnemyInstance | null {
@@ -872,19 +916,20 @@ export class EnemySystem {
 
   private isBlockedByWorld(pos: THREE.Vector3, dir: THREE.Vector3, maxDist: number): boolean {
     if (!this.callbacks.castWorldRay) return false;
-    const origin = new THREE.Vector3(pos.x, pos.y + 0.9, pos.z);
-    const hit = this.callbacks.castWorldRay(origin, dir, maxDist);
+    this._rayOrigin.set(pos.x, pos.y + 0.9, pos.z);
+    const hit = this.callbacks.castWorldRay(this._rayOrigin, dir, maxDist);
     return Boolean(hit && hit.distance < maxDist);
   }
 
   private hasLineOfSight(fromPos: THREE.Vector3, toPos: THREE.Vector3, eyeH = 1.2): boolean {
     if (!this.callbacks.castWorldRay) return true;
-    const origin = new THREE.Vector3(fromPos.x, fromPos.y + eyeH, fromPos.z);
-    const target = new THREE.Vector3(toPos.x, toPos.y + 1.1, toPos.z);
-    const diff = target.sub(origin);
-    const dist = diff.length();
+    this._rayOrigin.set(fromPos.x, fromPos.y + eyeH, fromPos.z);
+    this._rayTarget.set(toPos.x, toPos.y + 1.1, toPos.z);
+    this._rayDiff.subVectors(this._rayTarget, this._rayOrigin);
+    const dist = this._rayDiff.length();
     if (dist < 0.05) return true;
-    const hit = this.callbacks.castWorldRay(origin, diff.divideScalar(dist), dist);
+    this._rayDiff.divideScalar(dist);
+    const hit = this.callbacks.castWorldRay(this._rayOrigin, this._rayDiff, dist);
     return !(hit && hit.distance < dist - 0.35);
   }
 
@@ -963,6 +1008,7 @@ export class EnemySystem {
 
   private killEnemy(e: EnemyInstance, knockDir?: THREE.Vector3): void {
     e.alive = false;
+    this.raycastTargetsDirty = true;
     e.aiState = 'dying';
     e.deathTimer = 0.44;
     if (knockDir) e.deathDir.copy(knockDir);
@@ -1095,17 +1141,17 @@ export class EnemySystem {
             const overlap = (minDist - d) * 0.52;
             const nx = dx / d;
             const nz = dz / d;
-            const dirA = new THREE.Vector3(nx, 0, nz);
-            const dirB = new THREE.Vector3(-nx, 0, -nz);
+            this._sepDirA.set(nx, 0, nz);
+            this._sepDirB.set(-nx, 0, -nz);
             const aElevated = a.type === 'trooper' && a.homePos.y > 3.5;
             const bElevated = b.type === 'trooper' && b.homePos.y > 3.5;
-            if (!aElevated && !this.isBlockedByWorld(a.position, dirA, overlap + 0.55)) {
+            if (!aElevated && !this.isBlockedByWorld(a.position, this._sepDirA, overlap + 0.55)) {
               a.position.x += nx * overlap;
               a.position.z += nz * overlap;
               a.group.position.x = a.position.x;
               a.group.position.z = a.position.z;
             }
-            if (!bElevated && !this.isBlockedByWorld(b.position, dirB, overlap + 0.55)) {
+            if (!bElevated && !this.isBlockedByWorld(b.position, this._sepDirB, overlap + 0.55)) {
               b.position.x -= nx * overlap;
               b.position.z -= nz * overlap;
               b.group.position.x = b.position.x;
@@ -1673,11 +1719,22 @@ export class EnemySystem {
       }
       if (e.flinchTimer > 0) e.flinchTimer = Math.max(0, e.flinchTimer - dt);
 
-      this.updateEnemyVisualFeedback(e, dt);
-
-      const toPlayer = new THREE.Vector3(playerPos.x - e.position.x, 0, playerPos.z - e.position.z);
+      const toPlayer = this._toPlayer.set(playerPos.x - e.position.x, 0, playerPos.z - e.position.z);
       const dist = toPlayer.length();
       const verticalDiff = Math.abs(playerPos.y - e.position.y);
+
+      // Lossless Off-Wing Bulkhead & Distance Culling: hide & pause unalerted enemies in occluded zones or > 78m away!
+      const occludedZone =
+        !e.alerted &&
+        this.callbacks.isZoneVisible !== undefined &&
+        !this.callbacks.isZoneVisible(e.position.x, e.position.z);
+      if ((!e.alerted && dist > 78) || occludedZone) {
+        if (e.group.visible) e.group.visible = false;
+        continue;
+      }
+      if (!e.group.visible) e.group.visible = true;
+
+      this.updateEnemyVisualFeedback(e, dt);
 
       // Proximity Alert + Squad Alert Propagation!
       if (!e.alerted && dist < e.aggroRange && verticalDiff < 4.5) {
@@ -1716,8 +1773,8 @@ export class EnemySystem {
       const moveSpeed = e.speed * slowMult * (e.type === 'boss' && e.bossPhase === 3 ? 1.24 : 1.0);
       const isElevatedPerch = e.type === 'trooper' && (e.homePos.y > 3.5 || (e.homePos.y > 1.8 && e.homePos.z > -180));
       const leashDist = isElevatedPerch ? 2.4 : e.type === 'boss' ? 16.0 : 14.0;
-      const dirToPlayer = dist > 0.01 ? toPlayer.clone().divideScalar(dist) : new THREE.Vector3(0, 0, 1);
-      const rightPerp = new THREE.Vector3(-dirToPlayer.z, 0, dirToPlayer.x);
+      const dirToPlayer = dist > 0.01 ? this._dirToPlayer.copy(toPlayer).divideScalar(dist) : this._dirToPlayer.set(0, 0, 1);
+      const rightPerp = this._rightPerp.set(-dirToPlayer.z, 0, dirToPlayer.x);
 
       e.attackCooldown = Math.max(0, e.attackCooldown - dt * slowMult);
       e.moveSpeedRatio = 0;
@@ -1870,7 +1927,7 @@ export class EnemySystem {
           e.flankSign *= -1;
         }
 
-        const desiredDir = new THREE.Vector3();
+        const desiredDir = this._desiredDir.set(0, 0, 0);
 
         if (e.type === 'trooper') {
           e.aiState = 'strafe';

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LAYER_SKIP_NORMAL } from './SceneOptimizer';
 
 export interface StylizedMaterialOptions {
   color?: THREE.ColorRepresentation;
@@ -124,10 +125,6 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
       uniform vec3 uSssColor;
       uniform float uSssStrength;
       uniform float uHalftoneStrength;
-
-      float svHash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-      }
       ` + shader.fragmentShader;
 
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -145,35 +142,39 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
       float ratio = (luma > 0.004) ? (shaped / max(luma, 0.004)) : 1.0;
       vec3 celRgb = mix(baseRgb, baseRgb * clamp(ratio, 0.86, 1.16), 0.35);
 
-      // Delicate Directional Pen-Ink Cross-Hatching tucked ONLY in deep shadow terminators (zero noisy dots!)
-      vec2 frag = gl_FragCoord.xy;
-      float hatchA = sin((frag.x * 0.78 + frag.y * 0.62) * 1.25);
-      float hatchB = sin((frag.x * 0.62 - frag.y * 0.78) * 1.15);
-      float lineA = smoothstep(0.76, 0.94, hatchA);
-      float lineB = smoothstep(0.82, 0.96, hatchB);
-      float midShadow = smoothstep(0.26, 0.07, clampedLuma) * smoothstep(0.015, 0.06, clampedLuma);
-      float deepShadow = smoothstep(0.14, 0.03, clampedLuma) * smoothstep(0.008, 0.035, clampedLuma);
-      float hatchMask = clamp(lineA * midShadow * 0.55 + lineB * deepShadow * 0.48, 0.0, 1.0);
+      // Delicate Directional Pen-Ink Cross-Hatching tucked ONLY in deep shadow terminators (skip 2x sin() on ~75% lit pixels — bit-exact!)
+      if (uHalftoneStrength > 0.001 && clampedLuma < 0.26 && clampedLuma > 0.008) {
+        vec2 frag = gl_FragCoord.xy;
+        float hatchA = sin((frag.x * 0.78 + frag.y * 0.62) * 1.25);
+        float hatchB = sin((frag.x * 0.62 - frag.y * 0.78) * 1.15);
+        float lineA = smoothstep(0.76, 0.94, hatchA);
+        float lineB = smoothstep(0.82, 0.96, hatchB);
+        float midShadow = smoothstep(0.26, 0.07, clampedLuma) * smoothstep(0.015, 0.06, clampedLuma);
+        float deepShadow = smoothstep(0.14, 0.03, clampedLuma) * smoothstep(0.008, 0.035, clampedLuma);
+        float hatchMask = clamp(lineA * midShadow * 0.55 + lineB * deepShadow * 0.48, 0.0, 1.0);
 
-      vec3 inkTint = vec3(0.038, 0.028, 0.032);
-      celRgb = mix(celRgb, mix(celRgb * 0.68, inkTint, 0.38), hatchMask * uHalftoneStrength * 0.82);
-
-      // View-dependent Subsurface Scattering (SSS) wrap & grazing translucency (warm skin, pink buttercream, foliage)
-      vec3 N = normalize(normal);
-      vec3 V = normalize(vViewPosition);
-      float ndotv = max(dot(N, V), 0.0);
-      if (uSssStrength > 0.001) {
-        float wrapLight = smoothstep(0.04, 0.64, clampedLuma);
-        float sssEdge = pow(1.0 - ndotv, 1.75);
-        float sssThickness = (0.35 + 0.65 * sssEdge) * (0.28 + 0.72 * wrapLight);
-        celRgb += uSssColor * sssThickness * uSssStrength;
+        vec3 inkTint = vec3(0.038, 0.028, 0.032);
+        celRgb = mix(celRgb, mix(celRgb * 0.68, inkTint, 0.38), hatchMask * uHalftoneStrength * 0.82);
       }
 
-      // Physically-grounded Schlick Fresnel Rim Light (catches window twilight & neon corridor accents)
-      float fresnel = pow(1.0 - ndotv, uRimPower);
-      float rimBand = mix(fresnel, smoothstep(0.28, 0.76, fresnel), 0.32);
-      float rimVis = mix(0.36, 1.0, smoothstep(0.02, 0.26, clampedLuma));
-      celRgb += uRimColor * rimBand * uRimStrength * rimVis;
+      // View-dependent Subsurface Scattering (SSS) & Schlick Fresnel Rim Light (skip dot/pow when both disabled!)
+      if (uSssStrength > 0.001 || uRimStrength > 0.001) {
+        vec3 N = normalize(normal);
+        vec3 V = normalize(vViewPosition);
+        float ndotv = max(dot(N, V), 0.0);
+        if (uSssStrength > 0.001) {
+          float wrapLight = smoothstep(0.04, 0.64, clampedLuma);
+          float sssEdge = pow(1.0 - ndotv, 1.75);
+          float sssThickness = (0.35 + 0.65 * sssEdge) * (0.28 + 0.72 * wrapLight);
+          celRgb += uSssColor * sssThickness * uSssStrength;
+        }
+        if (uRimStrength > 0.001) {
+          float fresnel = pow(1.0 - ndotv, uRimPower);
+          float rimBand = mix(fresnel, smoothstep(0.28, 0.76, fresnel), 0.32);
+          float rimVis = mix(0.36, 1.0, smoothstep(0.02, 0.26, clampedLuma));
+          celRgb += uRimColor * rimBand * uRimStrength * rimVis;
+        }
+      }
 
       gl_FragColor.rgb = celRgb;
       #include <dithering_fragment>
@@ -187,6 +188,22 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
   return mat;
 }
 
+const inkOutlineMatCache = new Map<number, THREE.MeshBasicMaterial>();
+
+export function getSharedInkOutlineMaterial(color: THREE.ColorRepresentation = 0x160e0b): THREE.MeshBasicMaterial {
+  const hex = new THREE.Color(color).getHex();
+  let mat = inkOutlineMatCache.get(hex);
+  if (!mat) {
+    mat = new THREE.MeshBasicMaterial({
+      color: hex,
+      side: THREE.BackSide,
+    });
+    mat.userData.sharedCached = true;
+    inkOutlineMatCache.set(hex, mat);
+  }
+  return mat;
+}
+
 export function addInkOutline(
   mesh: THREE.Mesh,
   thickness = 1.014,
@@ -194,12 +211,10 @@ export function addInkOutline(
 ): THREE.Mesh {
   // Subtle silhouette helper — primary crisp comic linework now comes from the AAA Depth+Normal Sobel pass!
   const refined = 1 + (thickness - 1) * 0.36;
-  const outlineMat = new THREE.MeshBasicMaterial({
-    color,
-    side: THREE.BackSide,
-  });
+  const outlineMat = getSharedInkOutlineMaterial(color);
   const outline = new THREE.Mesh(mesh.geometry, outlineMat);
   outline.scale.setScalar(refined);
+  outline.layers.set(LAYER_SKIP_NORMAL);
   outline.raycast = () => {};
   mesh.add(outline);
   return outline;

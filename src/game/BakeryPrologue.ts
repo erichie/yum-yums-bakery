@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { createStylizedMaterial, addInkOutline, ProceduralTextures } from '../engine/SpiderVerseShader';
 import { ProceduralPBR } from '../engine/ProceduralPBR';
+import { optimizeStaticHierarchy, optimizeRigidBone, assignRenderLayers, wrapSmartReflector } from '../engine/SceneOptimizer';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { ModelFactory } from './ModelFactory';
 import { createStandMixer, createBrickHearthOven, createRecipePedestal } from './HeroProps';
@@ -1713,7 +1714,7 @@ export class BakeryPrologue {
       if (mesh.material) {
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         for (const m of mats) {
-          if (m && !disposedMats.has(m)) {
+          if (m && !m.userData?.sharedCached && !disposedMats.has(m)) {
             disposedMats.add(m);
             m.dispose();
           }
@@ -2736,6 +2737,7 @@ export class BakeryPrologue {
       textureWidth: 512,
       textureHeight: 512,
       color: 0x2a221d,
+      multisample: 0,
     });
     bakeryMirror.rotation.x = -Math.PI / 2;
     bakeryMirror.position.set(0, 0.0, 3.3);
@@ -3895,6 +3897,7 @@ export class BakeryPrologue {
     // Register Interactive Baking Stations
     if (devRange) {
       this.buildDevWeaponArmory();
+      this.optimizeStaticBakeryMeshes();
       scene.add(this.group);
       this.callbacks.onSubtitle(
         'DEV ARMORY',
@@ -4000,6 +4003,7 @@ export class BakeryPrologue {
         }
       );
 
+      this.optimizeStaticBakeryMeshes();
       scene.add(this.group);
 
       this.callbacks.onZoneChange?.("PART 1 • 6:00 AM MORNING PREP");
@@ -4459,6 +4463,106 @@ export class BakeryPrologue {
       this.group.add(ag);
       this.alienSilhouettes.push(ag);
     }
+  }
+
+  private optimizeStaticBakeryMeshes(): void {
+    if (this.bakeryMirror) {
+      wrapSmartReflector(this.bakeryMirror, 4, 2);
+    }
+    const excludeRoots: (THREE.Object3D | null | undefined)[] = [
+      this.cakeMesh,
+      ...this.bruleeMeshes,
+      ...this.devTargetMeshes,
+      ...this.devTargetRigs.map((r) => r.group),
+      ...this.devPedestalSpinners.map((s) => s.obj),
+      this.bakeryMirror,
+      ...this.tractorBeams,
+      ...this.floatingProps,
+      ...this.alienSilhouettes,
+      this.saucerGroup,
+      this.cookieTrayOnCounter,
+      this.cookieTrayInOven,
+      ...this.daySunbeamMeshes,
+      ...this.pendantHalos,
+      ...this.mirrorHiddenObjs,
+      ...this.extRainMeshes,
+      this.streetSaucerRef,
+      this.ufoPuddleRef,
+      ...this.streetLampGlowObjs,
+      this.frontCafeRig?.serviceBellMesh,
+      this.frontCafeRig?.openClosedSignPivot,
+      ...(this.frontCafeRig?.tableMessMeshes ?? []),
+      ...this.customers.map((c) => c.group),
+      // Exclude ONLY animated sub-pivots of StandMixer, BrickHearthOven & RecipePedestal so all ~110 static bricks/base/logs merge!
+      this.standMixerProp?.headPivot,
+      this.standMixerProp?.whiskPivot,
+      this.brickOvenProp?.doorPivot,
+      this.recipePedestalProp?.pageMesh,
+      this.recipePedestalProp?.ringMesh,
+      this.chefAvatar?.group,
+    ];
+    const mutableMaterials: (THREE.Material | null | undefined)[] = [
+      ...this.skyMats,
+      ...this.exteriorTintMats,
+      ...this.dayNightMatSwaps.map((x) => x.mat),
+      this.mirrorTintMat,
+      this.windowGlassMat,
+      this.brickOvenProp?.emberLightMat,
+    ];
+    optimizeStaticHierarchy(this.group, { excludeRoots, mutableMaterials });
+
+    // Lossless rigid-bone batching on complex dynamic hero props (collapses ~110 cake swirls + ~85 cookie/chip meshes + UFO into ~3–5 draw calls each!)
+    if (this.cakeMesh) optimizeRigidBone(this.cakeMesh);
+    if (this.cookieTrayOnCounter) optimizeRigidBone(this.cookieTrayOnCounter);
+    if (this.cookieTrayInOven) {
+      const wasVis = this.cookieTrayInOven.visible;
+      this.cookieTrayInOven.visible = true;
+      optimizeRigidBone(this.cookieTrayInOven);
+      this.cookieTrayInOven.visible = wasVis;
+    }
+    if (this.streetSaucerRef) {
+      const wasVis = this.streetSaucerRef.visible;
+      this.streetSaucerRef.visible = true;
+      optimizeRigidBone(this.streetSaucerRef);
+      this.streetSaucerRef.visible = wasVis;
+    }
+    if (this.saucerGroup) {
+      const wasVis = this.saucerGroup.visible;
+      this.saucerGroup.visible = true;
+      optimizeRigidBone(this.saucerGroup);
+      this.saucerGroup.visible = wasVis;
+    }
+    for (const fp of this.floatingProps) {
+      if (fp !== this.cakeMesh && fp !== this.cookieTrayOnCounter && fp !== this.standMixerProp?.group) {
+        const bruleeSet = new Set<THREE.Object3D>(this.bruleeMeshes);
+        optimizeRigidBone(fp, this.bruleeMeshes, bruleeSet);
+      }
+    }
+    for (const c of this.customers) {
+      const wasVis = c.group.visible;
+      c.group.visible = true;
+      const excl = new Set<THREE.Object3D>([
+        c.head,
+        c.leftArm,
+        c.rightArm,
+        c.leftElbow,
+        c.rightElbow,
+        c.leftLeg,
+        c.rightLeg,
+        c.heldBox,
+      ]);
+      optimizeRigidBone(c.group, excl);
+      optimizeRigidBone(c.head);
+      optimizeRigidBone(c.leftArm, [c.leftElbow, c.heldBox]);
+      optimizeRigidBone(c.rightArm, [c.rightElbow, c.heldBox]);
+      optimizeRigidBone(c.leftElbow, [c.heldBox]);
+      optimizeRigidBone(c.rightElbow, [c.heldBox]);
+      optimizeRigidBone(c.leftLeg);
+      optimizeRigidBone(c.rightLeg);
+      c.group.visible = wasVis;
+    }
+
+    assignRenderLayers(this.group);
   }
 
   public setTimeOfDay(phase: BakeryTimeOfDay, instant = false): void {

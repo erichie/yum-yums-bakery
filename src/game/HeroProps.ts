@@ -893,6 +893,8 @@ export function createBrickHearthOven(): {
     coal.userData.skipNormalOutline = true;
     g.add(coal);
   }
+  fireHaloFront.userData.dynamic = true;
+  fireHaloFront.material.userData.mutable = true;
   g.add(fireChamberGlow, fireHaloFront, emberFloorGlow);
 
   // Charred crossed oak firewood logs nestled LOW into the glowing coal mound (ZERO mid-flame depth-outline cliff!)
@@ -907,6 +909,7 @@ export function createBrickHearthOven(): {
     rimStrength: 0.35,
   });
   burningLogMat.emissiveMap = emberLogTex;
+  burningLogMat.userData.mutable = true;
   for (const [lx, ly, lz, ry, rz] of [
     [-0.28, 1.36, 0.44, 0.34, Math.PI / 2 - 0.08],
     [0.24, 1.365, 0.42, -0.44, Math.PI / 2 + 0.09],
@@ -930,7 +933,8 @@ export function createBrickHearthOven(): {
     [0.16, 1.72, 0.42, 1.06, 0.86, -0.34, 4.3, 0.88, false],
     [0.0, 1.66, 0.54, 1.12, 0.78, 0.06, 7.5, 0.85, true], // Crisp additive golden licking tongues wrapping over logs!
   ];
-  for (const [fx, fy, fz, fw, fh, ry, seed, inten, isAdd] of fireSpecs) {
+  const plumeSpecs = fireSpecs;
+  for (const [fx, fy, fz, fw, fh, ry, seed, inten, isAdd] of plumeSpecs) {
     const fMat = createVolumetricFireShaderMat(seed, inten, isAdd);
     fireShaderMats.push(fMat);
     const plume = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh, 6, 10), fMat);
@@ -938,6 +942,7 @@ export function createBrickHearthOven(): {
     plume.rotation.y = ry;
     plume.renderOrder = isAdd ? 7 : 6;
     plume.userData.skipNormalOutline = true;
+    plume.userData.dynamic = true;
     g.add(plume);
   }
 
@@ -950,10 +955,12 @@ export function createBrickHearthOven(): {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
+  hearthLipGlowMat.userData.mutable = true;
   const hearthLipGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), hearthLipGlowMat);
   hearthLipGlow.rotation.x = -Math.PI / 2;
   hearthLipGlow.position.set(0, 1.305, 0.84);
   hearthLipGlow.userData.skipNormalOutline = true;
+  hearthLipGlow.userData.dynamic = true;
   g.add(hearthLipGlow);
 
   // 64 REAL-TIME RISING GLOWING EMBER SPARKS swirling upward from the burning logs into the chimney flue!
@@ -1005,6 +1012,7 @@ export function createBrickHearthOven(): {
     sm.position.set(bx, 1.98 + (i % 2) * 0.1, 0.34);
     sm.renderOrder = 4;
     sm.userData.skipNormalOutline = true;
+    sm.userData.dynamic = true;
     g.add(sm);
     smokeWisps.push({ mesh: sm, baseX: bx, phase: i * 1.65 });
   }

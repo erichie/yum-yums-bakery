@@ -11,5 +11,13 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-three': ['three'],
+          'vendor-rapier': ['@dimforge/rapier3d-compat'],
+        },
+      },
+    },
   },
 });

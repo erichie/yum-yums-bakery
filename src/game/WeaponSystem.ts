@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createStylizedMaterial } from '../engine/SpiderVerseShader';
+import { assignRenderLayers } from '../engine/SceneOptimizer';
 import { AudioEngine } from '../engine/AudioEngine';
 import { PhysicsWorld, DynamicBodyRecord } from '../engine/PhysicsWorld';
 import { InputManager } from '../engine/InputManager';
@@ -499,25 +500,14 @@ export class WeaponSystem {
     vmRim.position.set(0.55, 0.16, -0.36);
     this.camera.add(vmRim);
 
-    // 4 Original Refined Earth Bakery Weapons
-    this.mountRig('knife', WeaponModels.createChefKnifeSword(), new THREE.Vector3(0.28, -0.22, -0.52));
-    this.mountRig('frosting', WeaponModels.createFrostingCannon(), new THREE.Vector3(0.26, -0.21, -0.52));
-    this.mountRig('torch', WeaponModels.createCremeBruleeTorch(), new THREE.Vector3(0.27, -0.21, -0.52));
-    this.mountRig('shotgun', WeaponModels.createFlourShotgun(), new THREE.Vector3(0.27, -0.2, -0.5));
-
-    // 7 Newly Concepted Retrofitted Bakery Weapons
-    this.mountRig('waffle', WeaponModelsExtended.createWaffleIronShield(), new THREE.Vector3(-0.22, -0.15, -0.44));
-    this.mountRig('steam', WeaponModelsExtended.createEspressoSteamWand(), new THREE.Vector3(0.24, -0.19, -0.48));
-    this.mountRig('boomerang', WeaponModelsExtended.createPieServerBoomerang(), new THREE.Vector3(0.26, -0.18, -0.48));
-    this.mountRig('mixer', WeaponModelsExtended.createRetroHandMixer(), new THREE.Vector3(0.24, -0.2, -0.48));
-    this.mountRig('cookie', WeaponModelsExtended.createCookiePressRailgun(), new THREE.Vector3(0.24, -0.19, -0.48));
-    this.mountRig('siphon', WeaponModelsExtended.createWhippedCreamSiphon(), new THREE.Vector3(0.25, -0.18, -0.46));
-    this.mountRig('rollingpin', WeaponModelsExtended.createHeavyRollingPin(), new THREE.Vector3(0.06, -0.21, -0.48));
+    // Lazy-on-first-equip weapon rigs: builds each sculpted weapon + SkinnedChefHands ONLY when first equipped
+    // (cuts cold boot startup time & initial GPU VRAM dramatically with zero gameplay difference!)
 
     // Unarmed Flour-Dusted Baking Hands (Act 1 Bakery & Holding Cell before picking up first weapon!)
     this.bareHandsRig = WeaponModels.createBareChefHandsRig();
     this.bareHandsGroup = this.bareHandsRig.root;
     this.bareHandsGroup.visible = true;
+    assignRenderLayers(this.bareHandsGroup);
     this.root.add(this.bareHandsGroup);
 
     // Delicate airy baker's flour dust puffs drifting gently ABOVE palms (zero opaque clipping pill!)
@@ -650,6 +640,49 @@ export class WeaponSystem {
     }
   }
 
+  private ensureRig(id: WeaponId): WeaponRig | undefined {
+    const existing = this.rigs.get(id);
+    if (existing) return existing;
+    switch (id) {
+      case 'knife':
+        this.mountRig('knife', WeaponModels.createChefKnifeSword(), new THREE.Vector3(0.28, -0.22, -0.52));
+        break;
+      case 'frosting':
+        this.mountRig('frosting', WeaponModels.createFrostingCannon(), new THREE.Vector3(0.26, -0.21, -0.52));
+        break;
+      case 'torch':
+        this.mountRig('torch', WeaponModels.createCremeBruleeTorch(), new THREE.Vector3(0.27, -0.21, -0.52));
+        break;
+      case 'shotgun':
+        this.mountRig('shotgun', WeaponModels.createFlourShotgun(), new THREE.Vector3(0.27, -0.2, -0.5));
+        break;
+      case 'waffle':
+        this.mountRig('waffle', WeaponModelsExtended.createWaffleIronShield(), new THREE.Vector3(-0.22, -0.15, -0.44));
+        break;
+      case 'steam':
+        this.mountRig('steam', WeaponModelsExtended.createEspressoSteamWand(), new THREE.Vector3(0.24, -0.19, -0.48));
+        break;
+      case 'boomerang':
+        this.mountRig('boomerang', WeaponModelsExtended.createPieServerBoomerang(), new THREE.Vector3(0.26, -0.18, -0.48));
+        break;
+      case 'mixer':
+        this.mountRig('mixer', WeaponModelsExtended.createRetroHandMixer(), new THREE.Vector3(0.24, -0.2, -0.48));
+        break;
+      case 'cookie':
+        this.mountRig('cookie', WeaponModelsExtended.createCookiePressRailgun(), new THREE.Vector3(0.24, -0.19, -0.48));
+        break;
+      case 'siphon':
+        this.mountRig('siphon', WeaponModelsExtended.createWhippedCreamSiphon(), new THREE.Vector3(0.25, -0.18, -0.46));
+        break;
+      case 'rollingpin':
+        this.mountRig('rollingpin', WeaponModelsExtended.createHeavyRollingPin(), new THREE.Vector3(0.06, -0.21, -0.48));
+        break;
+    }
+    const created = this.rigs.get(id);
+    if (created) assignRenderLayers(created.group);
+    return created;
+  }
+
   public equip(id: WeaponId): void {
     if (!this.unlocked.has(id)) return;
     this.currentId = id;
@@ -682,7 +715,7 @@ export class WeaponSystem {
     this.bareHandTimer = 0;
     this.bareFlourPuff.visible = false;
     this.hideAllModels();
-    const rig = this.rigs.get(id);
+    const rig = this.ensureRig(id);
     if (rig) {
       rig.group.visible = true;
       this.resetRigParts(id, rig);

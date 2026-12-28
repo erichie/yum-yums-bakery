@@ -16,24 +16,26 @@ function hash2(ix: number, iy: number, seed: number): number {
 }
 
 export function tileableValueNoise(x: number, y: number, period: number, seed = 1): number {
-  const gx = ((x % period) + period) % period;
-  const gy = ((y % period) + period) % period;
-  const ix = Math.floor(gx);
-  const iy = Math.floor(gy);
+  let gx = x % period;
+  if (gx < 0) gx += period;
+  let gy = y % period;
+  if (gy < 0) gy += period;
+  const ix = gx | 0;
+  const iy = gy | 0;
   const fx = gx - ix;
   const fy = gy - iy;
   const ux = fx * fx * (3 - 2 * fx);
   const uy = fy * fy * (3 - 2 * fy);
 
-  const ix1 = (ix + 1) % period;
-  const iy1 = (iy + 1) % period;
+  const ix1 = ix + 1 >= period ? 0 : ix + 1;
+  const iy1 = iy + 1 >= period ? 0 : iy + 1;
 
   const a = hash2(ix, iy, seed);
   const b = hash2(ix1, iy, seed);
   const c = hash2(ix, iy1, seed);
   const d = hash2(ix1, iy1, seed);
 
-  return (a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy;
+  return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy;
 }
 
 export function tileableFbm(u: number, v: number, basePeriod = 8, octaves = 4, seed = 1): number {
