@@ -31,22 +31,35 @@ let texPressureDial: THREE.CanvasTexture | null = null;
 function getCookieDoughTex(): THREE.CanvasTexture {
   if (texCookieDough) return texCookieDough;
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 256;
+  c.width = 256;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#e5be7e';
-  ctx.fillRect(0, 0, 128, 256);
-  // Stacked golden butter-cookie disc bands
-  for (let y = 0; y < 256; y += 26) {
-    ctx.fillStyle = '#b98645';
-    ctx.fillRect(0, y, 128, 4);
-    ctx.fillStyle = '#f2d094';
-    ctx.fillRect(0, y + 5, 128, 16);
+  ctx.fillRect(0, 0, 256, 512);
+  // Chunky stacked golden butter-cookie dough discs with rich dark chocolate chunks & warm sugar speckles!
+  for (let y = 0; y < 512; y += 52) {
+    ctx.fillStyle = '#a87436';
+    ctx.fillRect(0, y, 256, 7);
+    const dg = ctx.createLinearGradient(0, y + 7, 0, y + 48);
+    dg.addColorStop(0, '#f4d498');
+    dg.addColorStop(0.55, '#e2b672');
+    dg.addColorStop(1, '#c99752');
+    ctx.fillStyle = dg;
+    ctx.fillRect(0, y + 7, 256, 42);
   }
-  // Tiny vanilla bean / butter flecks
-  ctx.fillStyle = '#6e4722';
-  for (let i = 0; i < 38; i++) {
-    ctx.fillRect((i * 37) % 120, (i * 53) % 248, 3, 3);
+  // Sculpted chunky dark chocolate chips embedded across the cookie dough discs!
+  for (let i = 0; i < 64; i++) {
+    const cx = (i * 59 + 19) % 244;
+    const cy = (i * 83 + 11) % 496;
+    const r = 4.5 + (i % 4) * 2.2;
+    ctx.fillStyle = '#2d180e';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r * 1.15, r * 0.88, (i * 0.7) % 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(138, 88, 56, 0.6)';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.3, cy - r * 0.25, r * 0.32, 0, Math.PI * 2);
+    ctx.fill();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
@@ -59,34 +72,55 @@ function getCookieDoughTex(): THREE.CanvasTexture {
 function getPressureDialTex(): THREE.CanvasTexture {
   if (texPressureDial) return texPressureDial;
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
+  c.width = 256;
+  c.height = 256;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#f5f2ea';
+  const bg = ctx.createRadialGradient(116, 110, 12, 128, 128, 122);
+  bg.addColorStop(0, '#fffcf2');
+  bg.addColorStop(0.78, '#ede4ce');
+  bg.addColorStop(1, '#c8bca2');
+  ctx.fillStyle = bg;
   ctx.beginPath();
-  ctx.arc(64, 64, 60, 0, Math.PI * 2);
+  ctx.arc(128, 128, 120, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#1e222d';
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 10;
   ctx.stroke();
 
-  // Red danger zone arc on upper right
-  ctx.strokeStyle = '#e03131';
-  ctx.lineWidth = 8;
+  // Green safe arc & red overpressure danger zone arc
+  ctx.strokeStyle = '#2b9c72';
+  ctx.lineWidth = 12;
   ctx.beginPath();
-  ctx.arc(64, 64, 44, -Math.PI * 0.15, Math.PI * 0.35);
+  ctx.arc(128, 128, 92, Math.PI * 0.75, Math.PI * 1.55);
+  ctx.stroke();
+  ctx.strokeStyle = '#e03131';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(128, 128, 92, -Math.PI * 0.2, Math.PI * 0.28);
   ctx.stroke();
 
-  // Tick marks
-  ctx.strokeStyle = '#252936';
-  ctx.lineWidth = 3;
-  for (let i = 0; i <= 10; i++) {
-    const a = Math.PI * 0.75 + (i / 10) * Math.PI * 1.5;
+  // Crisp precision tick marks + "BAR" label
+  ctx.strokeStyle = '#222632';
+  for (let i = 0; i <= 16; i++) {
+    const a = Math.PI * 0.75 + (i / 16) * Math.PI * 1.5;
+    const major = i % 4 === 0;
+    ctx.lineWidth = major ? 5 : 2.5;
     ctx.beginPath();
-    ctx.moveTo(64 + Math.cos(a) * 36, 64 + Math.sin(a) * 36);
-    ctx.lineTo(64 + Math.cos(a) * 48, 64 + Math.sin(a) * 48);
+    ctx.moveTo(128 + Math.cos(a) * (major ? 66 : 78), 128 + Math.sin(a) * (major ? 66 : 78));
+    ctx.lineTo(128 + Math.cos(a) * 100, 128 + Math.sin(a) * 100);
     ctx.stroke();
   }
+  ctx.fillStyle = '#222632';
+  ctx.font = 'bold 26px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('BAR', 128, 186);
+
+  // Diagonal curved glass specular highlight across gauge face!
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(98, 86, 62, 24, -0.55, 0, Math.PI * 2);
+  ctx.fill();
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   texPressureDial = tex;
@@ -249,12 +283,28 @@ export const WeaponModelsExtended = {
     addBalancedInkOutline(rimTorus, 0.0018);
     shieldRoot.add(rimTorus);
 
-    // Rear forearm brace bar
-    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.024, 0.014), brassMat);
-    brace.position.set(0, 0.0, 0.036);
-    shieldRoot.add(brace);
+    // Permanent Armored Cast-Iron Rear Shield Backing Plate (player-facing side: bolted reinforcement cross-ribs, brass emblem hub & recessed warm heat-vent louvers — NEVER vanishes on clamshell open!)
+    const rearRing = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.008, 8, 28), seasonedIron);
+    rearRing.position.z = 0.020;
+    const rearHeatRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.128, 0.0032, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff8224 })
+    );
+    rearHeatRing.position.z = 0.021;
+    const rearRibH = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.016, 0.010), seasonedIron);
+    rearRibH.position.z = 0.021;
+    const rearRibV = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.285, 0.010), seasonedIron);
+    rearRibV.position.z = 0.021;
+    const rearHub = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.014, 18), brassMat);
+    rearHub.rotation.x = Math.PI / 2;
+    rearHub.position.z = 0.024;
+    addBalancedInkOutline(rearHub, 0.0014);
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.022, 0.012), brassMat);
+    brace.position.set(0, -0.056, 0.027);
+    addBalancedInkOutline(brace, 0.0012);
+    shieldRoot.add(rearRing, rearHeatRing, rearRibH, rearRibV, rearHub, brace);
 
-    // Clamshell hinged upper waffle plate (cracks open 0° -> 28° on vent/reload!)
+    // Clamshell hinged upper waffle plate (cracks open 0° -> 46° FORWARD on vent/reload!)
     const clamshellPivot = new THREE.Group();
     clamshellPivot.position.set(0, 0.168, 0.0);
     shieldRoot.add(clamshellPivot);
@@ -267,31 +317,42 @@ export const WeaponModelsExtended = {
 
     const frontDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.166, 0.016, 24), castIron);
     frontDisc.rotation.x = Math.PI / 2;
-    frontDisc.position.set(0, -0.168, -0.012);
+    frontDisc.position.set(0, -0.168, -0.014);
     addBalancedInkOutline(frontDisc, 0.002);
     clamshellPivot.add(frontDisc);
 
-    // Signature Deep 4-Quadrant Belgian Cast-Iron Waffle Grid Pockets (36 sculpted pockets matching turnaround!)
+    // Deep 4-Quadrant Belgian Cast-Iron Waffle Grid seated CLEANLY INSIDE/FRONT of frontDisc (z ∈ [-0.024, -0.008] — NEVER pokes through rear backPlate!)
     const gridGroup = new THREE.Group();
-    gridGroup.position.set(0, -0.168, 0);
-    const barH = new THREE.Mesh(new THREE.BoxGeometry(0.305, 0.014, 0.036), seasonedIron);
-    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.305, 0.036), seasonedIron);
-    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.008, 8, 28), seasonedIron);
-    gridGroup.add(barH, barV, innerRing);
-    const pocketMat = earthMat({ color: 0xe2e8f2, map: getCastIronWaffleTex(), roughness: 0.42, metalness: 0.42 });
-    const pocketCapMat = earthMat({ color: 0x8692ab, roughness: 0.28, metalness: 0.48, envMapIntensity: 0.52 });
+    gridGroup.position.set(0, -0.168, -0.014);
+    const barH = new THREE.Mesh(new THREE.BoxGeometry(0.304, 0.016, 0.016), seasonedIron);
+    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.304, 0.016), seasonedIron);
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.009, 10, 28), seasonedIron);
+    const heatRingInner = new THREE.Mesh(
+      new THREE.TorusGeometry(0.134, 0.0030, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff7b1c })
+    );
+    heatRingInner.position.z = 0.007;
+    gridGroup.add(barH, barV, innerRing, heatRingInner);
+    for (const coord of [-0.092, -0.048, 0.048, 0.092]) {
+      const span = Math.sqrt(Math.max(0.001, 0.140 * 0.140 - coord * coord)) * 2;
+      const wallH = new THREE.Mesh(new THREE.BoxGeometry(span, 0.007, 0.016), seasonedIron);
+      wallH.position.set(0, coord, 0);
+      const wallV = new THREE.Mesh(new THREE.BoxGeometry(0.007, span, 0.016), seasonedIron);
+      wallV.position.set(coord, 0, 0);
+      gridGroup.add(wallH, wallV);
+    }
+    const pocketMat = earthMat({ color: 0x3b414e, map: getCastIronWaffleTex(), roughness: 0.36, metalness: 0.48 });
     for (let gx = -3; gx <= 3; gx++) {
       for (let gy = -3; gy <= 3; gy++) {
         if (gx === 0 || gy === 0) continue;
         const px = gx * 0.036 + (gx > 0 ? 0.004 : -0.004);
         const py = gy * 0.036 + (gy > 0 ? 0.004 : -0.004);
-        if (Math.hypot(px, py) > 0.134) continue;
-        const nub = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 0.044), pocketMat);
-        nub.position.set(px, py, 0.0);
+        if (Math.hypot(px, py) > 0.126) continue;
+        const nub = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.016, 0.016, 4), pocketMat);
+        nub.rotation.x = Math.PI / 2;
+        nub.rotation.z = Math.PI / 4;
+        nub.position.set(px, py, 0);
         gridGroup.add(nub);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.017, 0.017, 0.049), pocketCapMat);
-        cap.position.set(px, py, 0.0);
-        gridGroup.add(cap);
       }
     }
     clamshellPivot.add(gridGroup);
@@ -337,14 +398,20 @@ export const WeaponModelsExtended = {
     lowerHandle.add(botStrutL, botStrutR, botWood);
     shieldRoot.add(lowerHandle);
 
-    // Left & right side walnut grip handles (compact proportions so tips seat cleanly inside curled fists with ZERO dorsal clip!)
+    // Twin Clean Cylindrical Rear-Mounted Insulated Walnut Tactical Shield Handles on Brass Stand-Off Brackets (zero club ends, zero bracket clipping!)
     for (const sx of [-1, 1]) {
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.024, 10), brassMat);
-      collar.rotation.z = Math.PI / 2;
-      collar.position.set(sx * 0.180, 0, 0);
-      const knob = buildWoodHandle(0.052);
-      knob.position.set(sx * 0.208, 0, 0);
-      shieldRoot.add(collar, knob);
+      const mountTop = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.044), brassMat);
+      mountTop.position.set(sx * 0.146, 0.052, 0.036);
+      const mountBot = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.044), brassMat);
+      mountBot.position.set(sx * 0.146, -0.052, 0.036);
+      const rearGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.104, 16), walnutMat);
+      rearGrip.position.set(sx * 0.146, 0, 0.056);
+      addBalancedInkOutline(rearGrip, 0.0014);
+      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0155, 0.010, 14), brassMat);
+      capTop.position.set(sx * 0.146, 0.052, 0.056);
+      const capBot = capTop.clone();
+      capBot.position.y = -0.052;
+      shieldRoot.add(mountTop, mountBot, rearGrip, capTop, capBot);
     }
 
     // Warm amber-orange heated seam coil peeking subtly around clamshell rim + 4 gleaming brass perimeter rivets
@@ -407,13 +474,13 @@ export const WeaponModelsExtended = {
     gauge.position.set(0, 0.142, 0.022);
     shieldRoot.add(gauge);
 
-    // Soft painterly white steam + glowing ember vent cloud escaping cracked clamshell grid during reload/parry!
+    // Saturated Superheated Amber-Gold & White Steam Plume venting cleanly behind waffle iron bash & clamshell reload!
     const steamVentFx = createPainterlyPuffCloud([
-      [-0.08, -0.03, -0.01, 0.16, 0xf2fbff],
-      [0.08, -0.04, -0.01, 0.15, 0xf2fbff],
-      [0.0, -0.1, -0.015, 0.19, 0xd4f7ff],
-      [-0.045, -0.07, -0.01, 0.09, 0xffae2b],
-      [0.045, -0.06, -0.01, 0.09, 0x3ef5ff],
+      [-0.08, 0.02, -0.01, 0.22, 0xffb838],
+      [0.08, 0.01, -0.01, 0.21, 0xffd268],
+      [0.0, -0.04, -0.015, 0.24, 0xff9c24],
+      [-0.05, 0.08, -0.01, 0.16, 0xfff4d6],
+      [0.05, 0.07, -0.01, 0.16, 0x3ef5ff],
     ]);
     steamVentFx.position.set(0, -0.02, -0.015);
     steamVentFx.visible = false;
@@ -421,8 +488,8 @@ export const WeaponModelsExtended = {
 
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.224, -0.016, 0.048],
-        rot: [0.12, -0.14, -1.48],
+        pos: [0.166, -0.010, 0.092],
+        rot: [0.10, -0.14, -1.48],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
@@ -431,12 +498,12 @@ export const WeaponModelsExtended = {
           [1.40, 1.60, 1.02, 0.0],
           [1.34, 1.54, 0.98, 0.02]
         ),
-        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.56, ipCurl: 0.58 },
+        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.52, ipCurl: 0.54 },
         visible: true,
       },
       left: {
-        pos: [-0.224, -0.016, 0.048],
-        rot: [0.12, 0.14, 1.48],
+        pos: [-0.166, -0.010, 0.092],
+        rot: [0.10, 0.14, 1.48],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
@@ -445,7 +512,7 @@ export const WeaponModelsExtended = {
           [1.40, 1.60, 1.02, 0.0],
           [1.34, 1.54, 0.98, 0.02]
         ),
-        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.56, ipCurl: 0.58 },
+        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.52, ipCurl: 0.54 },
         visible: false,
       },
     };
@@ -541,29 +608,31 @@ export const WeaponModelsExtended = {
     handleGroup.add(woodHandle, chromeFerrule, pommelCap, steamTrigger);
     g.add(handleGroup);
 
-    // 2. Heavy Machined Multi-Hex Brass Steam-Valve Manifold (steam_wand_keyframe_v2!)
-    const manifold = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.024, 0.078, 16), brassMat);
+    // 2. Gleaming Machined Espresso Brass Steam-Valve Manifold w/ Chamfered Collars & Chrome Socket Bolts (NO low-poly 6-sided hexagon blocks!)
+    const manifold = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.023, 0.078, 22), brassMat);
     manifold.position.set(0, 0.026, 0.016);
     addBalancedInkOutline(manifold, 0.0015);
-    const breechBlock = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.025, 0.105, 16), brassMat);
+    const breechBlock = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.024, 0.108, 22), brassMat);
     breechBlock.rotation.x = Math.PI / 2;
     breechBlock.position.set(0, 0.036, -0.020);
     addBalancedInkOutline(breechBlock, 0.0015);
-    const rearHexCap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.020, 6), brassMat);
+    const rearHexCap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.020, 18), brassMat);
     rearHexCap.rotation.x = Math.PI / 2;
     rearHexCap.position.set(0, 0.036, 0.042);
     addBalancedInkOutline(rearHexCap, 0.0013);
-    const midHexNut = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.016, 6), brassMat);
-    midHexNut.rotation.x = Math.PI / 2;
+    const rearChromeNut = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.012, 14), chromeMat);
+    rearChromeNut.rotation.x = Math.PI / 2;
+    rearChromeNut.position.set(0, 0.036, 0.053);
+    const midHexNut = new THREE.Mesh(new THREE.TorusGeometry(0.0255, 0.0042, 8, 22), chromeMat);
     midHexNut.position.set(0, 0.036, -0.026);
-    const crossTee = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.056, 12), brassMat);
+    const crossTee = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.056, 16), brassMat);
     crossTee.rotation.z = Math.PI / 2;
     crossTee.position.set(-0.018, 0.036, 0.008);
-    const frontHex = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 6), brassMat);
+    const frontHex = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.025, 0.022, 20), chromeMat);
     frontHex.rotation.x = Math.PI / 2;
     frontHex.position.set(0, 0.036, -0.072);
     addBalancedInkOutline(frontHex, 0.0013);
-    g.add(manifold, breechBlock, rearHexCap, midHexNut, crossTee, frontHex);
+    g.add(manifold, breechBlock, rearHexCap, rearChromeNut, midHexNut, crossTee, frontHex);
 
     // Scalloped 6-Lobe Black Bakelite Rotary Steam Valve Wheel (parts.valveKnob, steam_wand_keyframe_v2!)
     const valveKnob = new THREE.Group();
@@ -625,47 +694,62 @@ export const WeaponModelsExtended = {
     addBalancedInkOutline(frothingTip, 0.0015);
     wandBallJoint.add(frothingTip);
 
-    // Pressurized White-Cyan Cryo-Steam Muzzle Jet (1.8x bolder plume & cyan core glow — ZERO black outlines!)
+    // High-Velocity Elongated Directional Cryo-Steam Lance Beam (1.65m downrange) + 4 Staggered Shock-Pressure Rings + Linear Condensate Streaks!
     const muzzleFx = new THREE.Group();
     muzzleFx.position.set(0, 0, -0.352);
     const outerJet = new THREE.Mesh(
-      new THREE.ConeGeometry(0.088, 0.48, 16, 1, true),
+      new THREE.ConeGeometry(0.145, 1.65, 18, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0xe6fdff,
         transparent: true,
-        opacity: 0.56,
+        opacity: 0.62,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
     outerJet.rotation.x = Math.PI / 2;
-    outerJet.position.z = -0.22;
+    outerJet.position.z = -0.82;
     outerJet.userData.skipNormalOutline = true;
     const innerJet = new THREE.Mesh(
-      new THREE.ConeGeometry(0.038, 0.34, 14),
+      new THREE.ConeGeometry(0.048, 1.35, 16),
       new THREE.MeshBasicMaterial({
         color: 0x3ef5ff,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.94,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
     innerJet.rotation.x = Math.PI / 2;
-    innerJet.position.z = -0.15;
+    innerJet.position.z = -0.66;
     innerJet.userData.skipNormalOutline = true;
-    const steamJetPuffs = createPainterlyPuffCloud([
-      [0, 0, -0.06, 0.19, 0xe8feff],
-      [-0.03, 0.02, -0.16, 0.24, 0x9cf7ff],
-      [0.03, -0.018, -0.26, 0.28, 0xf2feff],
-    ]);
-    muzzleFx.add(outerJet, innerJet, steamJetPuffs);
+    for (const [rz, rr, col] of [
+      [-0.16, 0.048, 0x56f7ff],
+      [-0.42, 0.078, 0xe8feff],
+      [-0.74, 0.112, 0x56f7ff],
+      [-1.10, 0.146, 0xd8feff],
+    ] as const) {
+      const sRing = new THREE.Mesh(
+        new THREE.TorusGeometry(rr, 0.006, 8, 22),
+        new THREE.MeshBasicMaterial({
+          color: col,
+          transparent: true,
+          opacity: 0.88,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      sRing.position.z = rz;
+      sRing.userData.skipNormalOutline = true;
+      muzzleFx.add(sRing);
+    }
+    muzzleFx.add(outerJet, innerJet);
     muzzleFx.visible = false;
     wandBallJoint.add(muzzleFx);
     g.add(wandBallJoint);
 
-    // === SUBTLE ALIEN TECH (< 8%): Top horizontal bubbling cryo-condenser vial + twin copper pipes + top-mounted chrome gauge! ===
+    // === SUBTLE ALIEN TECH (< 8%): Top horizontal bubbling cryo-condenser vial w/ RIGHT-ROUTED copper loops & RIGHT-SIDE pressure gauge (100% open left breech!) ===
     const magazine = new THREE.Group();
     magazine.position.set(0.0, 0.084, -0.025);
     const glassShell = new THREE.Mesh(
@@ -679,19 +763,18 @@ export const WeaponModelsExtended = {
     addBalancedInkOutline(capFront, 0.0013);
     const capRear = capFront.clone();
     capRear.position.z = 0.054;
-    // Glowing bubbling teal cryo fluid column (diegetic gauge!)
     const gaugeGeo = new THREE.CylinderGeometry(0.0165, 0.0165, 0.088, 16);
     gaugeGeo.rotateX(Math.PI / 2);
     const gauge = new THREE.Mesh(gaugeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, map: getCryoBubbleTex() }));
 
-    // Twin sculpted copper pressure feed loops anchored to manifold (g) so they NEVER pierce left hand during vial swap!
+    // Both copper return loops tucked cleanly on the RIGHT side (+X) so left-hand reload path has ZERO metal intersection!
     const tubeFront = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, 0.084, -0.087),
-          new THREE.Vector3(-0.014, 0.086, -0.101),
-          new THREE.Vector3(-0.016, 0.060, -0.093),
-          new THREE.Vector3(0, 0.042, -0.067),
+          new THREE.Vector3(0.006, 0.080, -0.084),
+          new THREE.Vector3(0.024, 0.078, -0.096),
+          new THREE.Vector3(0.024, 0.054, -0.088),
+          new THREE.Vector3(0.006, 0.040, -0.066),
         ]),
         12,
         0.0038,
@@ -703,10 +786,10 @@ export const WeaponModelsExtended = {
     const tubeRear = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, 0.084, 0.037),
-          new THREE.Vector3(0.018, 0.078, 0.053),
-          new THREE.Vector3(0.022, 0.052, 0.027),
-          new THREE.Vector3(0.004, 0.040, -0.007),
+          new THREE.Vector3(0.006, 0.080, 0.036),
+          new THREE.Vector3(0.026, 0.074, 0.048),
+          new THREE.Vector3(0.026, 0.048, 0.024),
+          new THREE.Vector3(0.008, 0.038, -0.006),
         ]),
         12,
         0.0038,
@@ -742,16 +825,16 @@ export const WeaponModelsExtended = {
     steamVentFx.visible = false;
     g.add(steamVentFx);
 
-    // Top-Mounted Chrome Analog Pressure Gauge canted ~12° right so ADS sightline stays razor-clear!
+    // RIGHT-SIDE Mounted Chrome Analog Pressure Gauge (x = +0.064 -> 100% clear of BOTH ADS sightline AND left-hand vial reload!)
     const gaugeBracket = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0.0, 0.056, 0.018),
-          new THREE.Vector3(0.026, 0.088, 0.014),
-          new THREE.Vector3(0.016, 0.118, -0.006),
+          new THREE.Vector3(0.018, 0.044, 0.012),
+          new THREE.Vector3(0.056, 0.062, 0.006),
+          new THREE.Vector3(0.064, 0.088, -0.004),
         ]),
         10,
-        0.0048,
+        0.0046,
         8,
         false
       ),
@@ -759,46 +842,56 @@ export const WeaponModelsExtended = {
     );
     const dialCase = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.014, 20), chromeMat);
     dialCase.rotation.x = Math.PI / 2;
-    dialCase.position.set(0.016, 0.132, -0.008);
+    dialCase.position.set(0.064, 0.098, -0.006);
     addBalancedInkOutline(dialCase, 0.0013);
     const dialFace = new THREE.Mesh(new THREE.CircleGeometry(0.0185, 20), dialFaceMat);
-    dialFace.position.set(0.016, 0.132, 0.000);
+    dialFace.position.set(0.064, 0.098, 0.002);
     const needle = new THREE.Group();
-    needle.position.set(0.016, 0.132, 0.0015);
+    needle.position.set(0.064, 0.098, 0.0035);
     const needleBar = new THREE.Mesh(
       new THREE.BoxGeometry(0.0026, 0.014, 0.002),
       new THREE.MeshBasicMaterial({ color: 0xe03131 })
     );
     needleBar.position.y = 0.0052;
     needle.add(needleBar);
-    g.add(gaugeBracket, dialCase, dialFace, needle);
+    // Low-Profile Centered Brass Front Bead & Open U-Notch Rear Sight (leaves top breech 100% unobstructed for vertical drop-in vial reload!)
+    const steamFrontPost = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.026, 0.008), brassMat);
+    steamFrontPost.position.set(0, 0.056, -0.358);
+    const steamFrontBead = new THREE.Mesh(new THREE.SphereGeometry(0.0038, 8, 8), new THREE.MeshBasicMaterial({ color: 0x3ef5ff }));
+    steamFrontBead.position.set(0, 0.072, -0.358);
+    for (const sx of [-0.011, 0.011]) {
+      const notchPost = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.014, 0.006), brassMat);
+      notchPost.position.set(sx, 0.098, 0.052);
+      g.add(notchPost);
+    }
+    g.add(gaugeBracket, dialCase, dialFace, needle, steamFrontPost, steamFrontBead);
 
-    // Matches Ref C (06_fp_espresso_steam_wand.jpg): Left hand SUPINATED (palm-up, rot.z=2.22) cradling black rubber foregrip from underneath; Right hand raised squarely on walnut pistol grip!
+    // Firm natural right-hand wrap around walnut portafilter handle (zero finger splay!) + supinated left cradle
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.026, -0.040, 0.046],
+        pos: [0.024, -0.040, 0.044],
         rot: [0.16, 0.10, -1.46],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.64, 0.90, 0.56, 0.04], // index curled cleanly onto brass manifold trigger
-          [1.26, 1.50, 0.98, 0.0],
-          [1.28, 1.52, 0.98, 0.01],
-          [1.22, 1.44, 0.92, 0.03]
+          [0.74, 1.02, 0.64, 0.0], // index curled cleanly onto brass manifold trigger
+          [1.36, 1.58, 1.02, 0.0],
+          [1.38, 1.60, 1.02, 0.0],
+          [1.32, 1.54, 0.98, 0.01]
         ),
-        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.50, ipCurl: 0.52 },
+        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.52, ipCurl: 0.54 },
         visible: true,
       },
       left: {
-        pos: [-0.042, -0.022, -0.148],
-        rot: [0.16, -0.18, 2.08],
-        wristPitch: 0.04,
+        pos: [-0.044, -0.034, -0.156],
+        rot: [0.12, -0.14, 1.96],
+        wristPitch: 0.02,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [1.16, 1.40, 0.92, -0.02],
-          [1.22, 1.46, 0.96, 0.0],
-          [1.24, 1.46, 0.96, 0.01],
-          [1.18, 1.38, 0.90, 0.03]
+          [1.18, 1.42, 0.92, -0.02],
+          [1.24, 1.48, 0.96, 0.0],
+          [1.26, 1.48, 0.96, 0.01],
+          [1.20, 1.40, 0.90, 0.03]
         ),
         thumb: { cmcPitch: 0.22, cmcOppose: 0.34, mcpCurl: 0.42, ipCurl: 0.46 },
         visible: true,
@@ -939,30 +1032,89 @@ export const WeaponModelsExtended = {
       }
     }
 
-    // === SUBTLE ALIEN TECH (< 8%): Sleek forged brass/steel aerodynamic finger-ring gyro bolster ===
+    // Machined Brass Bolster, Pommel Cap & 2 Recessed Weight-Relief Aero Slots + Glowing Gyro Core on Offset Elbow!
+    const piePommel = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.020, 0.014), brassRivet);
+    piePommel.position.set(0, 0.01, 0.122);
+    const pieBolster = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.020, 0.016), brassRivet);
+    pieBolster.position.set(0, 0.01, -0.022);
+    bladePivot.add(piePommel, pieBolster);
+
+    // Aerodynamic recessed fuller weight-relief slots & glowing violet-cyan gyro core node on wedge blade!
+    for (const sx of [-0.022, 0.022]) {
+      const aeroSlot = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.0052, 0.088), slateTech);
+      aeroSlot.position.set(sx, -0.022, -0.156);
+      aeroSlot.rotation.y = sx < 0 ? -0.18 : 0.18;
+      bladeFlex.add(aeroSlot);
+    }
+    const elbowCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.014, 0.014, 0.009, 14),
+      slateTech
+    );
+    elbowCore.position.set(0, -0.016, -0.072);
+    const elbowGlow = new THREE.Mesh(
+      new THREE.TorusGeometry(0.013, 0.0028, 8, 18),
+      new THREE.MeshBasicMaterial({ color: 0xb068ff })
+    );
+    elbowGlow.rotation.x = Math.PI / 2;
+    elbowGlow.position.set(0, -0.012, -0.072);
+    bladeFlex.add(elbowCore, elbowGlow);
+
+    // === SUBTLE ALIEN TECH (< 8%): Tactile Knurled Brass Finger-Ring Gyro Bolster (nudged 4mm forward for crisp knuckle clearance!) ===
     const gyroRing = new THREE.Group();
-    gyroRing.position.set(0, 0.002, -0.038);
-    const ringHousing = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0044, 8, 22), brassRivet);
+    gyroRing.position.set(0, 0.004, -0.030);
+    const ringHousing = new THREE.Mesh(new THREE.TorusGeometry(0.029, 0.0048, 10, 24), brassRivet);
     const gauge = new THREE.Mesh(
-      new THREE.TorusGeometry(0.031, 0.0020, 6, 22),
+      new THREE.TorusGeometry(0.029, 0.0022, 6, 24),
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
     );
     gyroRing.add(ringHousing, gauge);
     bladePivot.add(gyroRing);
 
+    // Kinetic Purple-Cyan Spin Flourish Halo activated during reload finger-ring spin (zero detached-prop feel!)
+    const muzzleFx = new THREE.Group();
+    muzzleFx.position.set(0, 0.004, -0.030);
+    const spinHaloOuter = new THREE.Mesh(
+      new THREE.RingGeometry(0.095, 0.175, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0xb068ff,
+        transparent: true,
+        opacity: 0.48,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    spinHaloOuter.rotation.x = Math.PI / 2;
+    spinHaloOuter.userData.skipNormalOutline = true;
+    const spinHaloInner = new THREE.Mesh(
+      new THREE.TorusGeometry(0.135, 0.0055, 8, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0x4ef6ff,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    spinHaloInner.rotation.x = Math.PI / 2;
+    spinHaloInner.userData.skipNormalOutline = true;
+    muzzleFx.add(spinHaloOuter, spinHaloInner);
+    muzzleFx.visible = false;
+    bladePivot.add(muzzleFx);
+
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.030, -0.016, 0.114],
+        pos: [0.024, -0.012, 0.098],
         rot: [0.08, -0.12, -1.48],
         wristPitch: 0.04,
         wristYaw: -0.02,
         fingers: makeFingers(
-          [1.22, 1.44, 0.94, -0.02],
+          [1.14, 1.38, 0.90, -0.04], // index hooks snugly against brass gyro ring!
           [1.28, 1.50, 0.98, 0.0],
           [1.30, 1.50, 0.98, 0.01],
           [1.24, 1.42, 0.92, 0.03]
         ),
-        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.52, ipCurl: 0.56 },
+        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.44, ipCurl: 0.48 },
         visible: true,
       },
       left: {
@@ -1001,6 +1153,7 @@ export const WeaponModelsExtended = {
         bladeFlex,
         gyroRing,
         spinCore: gyroRing,
+        muzzleFx,
         defaultPoses,
       },
     };
@@ -1015,16 +1168,16 @@ export const WeaponModelsExtended = {
     const creamMat = earthMat({
       color: 0xffffff,
       map: getVintageCreamEnamelTex(),
-      roughness: 0.30,
-      metalness: 0.06,
-      envMapIntensity: 0.28,
+      roughness: 0.18,
+      metalness: 0.10,
+      envMapIntensity: 0.52,
     });
     const cherryRed = earthMat({
       color: 0xffffff,
       map: getCrimsonAnodizedTex(),
-      roughness: 0.26,
-      metalness: 0.16,
-      envMapIntensity: 0.32,
+      roughness: 0.18,
+      metalness: 0.24,
+      envMapIntensity: 0.48,
     });
     const chromeMat = earthMat({
       color: 0xffffff,
@@ -1156,22 +1309,31 @@ export const WeaponModelsExtended = {
     addBalancedInkOutline(ejectBtn, 0.0011);
     g.add(ejectBtn);
 
-    // 2. Heroic 1.7x Enlarged Twin Counter-Rotating Gleaming Chrome 4-Wire Egg Beaters (dominate front silhouette!)
+    // 2. Heavy-Gauge Twin Counter-Rotating Gleaming Chrome Turbo-Whisk Beaters w/ Machined Chuck Collars & Glowing Arc Coils!
     const buildBeater = (xPos: number) => {
       const beater = new THREE.Group();
       beater.position.set(xPos, -0.022, -0.092);
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.175, 10), chromeMat);
+      const chuckCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.018, 14), chromeMat);
+      chuckCollar.rotation.x = Math.PI / 2;
+      chuckCollar.position.z = -0.008;
+      addBalancedInkOutline(chuckCollar, 0.0011);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0056, 0.0056, 0.175, 10), chromeMat);
       shaft.rotation.x = Math.PI / 2;
       shaft.position.z = -0.088;
-      beater.add(shaft);
+      const arcCoil = new THREE.Mesh(
+        new THREE.TorusGeometry(0.016, 0.0028, 6, 16),
+        new THREE.MeshBasicMaterial({ color: 0x3ef5ff })
+      );
+      arcCoil.position.z = -0.186;
+      beater.add(chuckCollar, shaft, arcCoil);
 
       for (let w = 0; w < 2; w++) {
-        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0042, 8, 22), chromeMat);
+        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.0056, 8, 22), chromeMat);
         hoop.scale.set(0.84, 1.48, 1.0);
         hoop.rotation.x = Math.PI / 2;
         hoop.rotation.y = (w * Math.PI) / 2;
         hoop.position.z = -0.188;
-        addBalancedInkOutline(hoop, 0.0011);
+        addBalancedInkOutline(hoop, 0.0012);
         beater.add(hoop);
       }
       return beater;
@@ -1227,35 +1389,34 @@ export const WeaponModelsExtended = {
     muzzleFx.visible = false;
     g.add(muzzleFx);
 
-    // === SUBTLE ALIEN TECH (< 8%): Hose-clamped glowing bubbling cyan cryo-battery cell on LEFT-REAR FLANK (retro_hand_mixer_fps_keyframe_v2!) ===
+    // Pop-Up Brass & Cyan Top ADS Sighting Ring perched cleanly above front nose crest (unobstructed ADS sightline!)
+    const mixerSightPost = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.022, 0.008), chromeMat);
+    mixerSightPost.position.set(0, 0.106, -0.068);
+    const mixerSightRing = new THREE.Mesh(new THREE.TorusGeometry(0.015, 0.0030, 8, 20), chromeMat);
+    mixerSightRing.position.set(0, 0.124, -0.068);
+    const mixerSightDot = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 8, 8), new THREE.MeshBasicMaterial({ color: 0x3ef5ff }));
+    mixerSightDot.position.set(0, 0.124, -0.068);
+    // Ergonomic Rear Vertical Rubberized Pistol Grip Extension behind mixer heel (keeps right hand & forearm tucked DOWNWARD cleanly out of ADS sightline with ZERO housing clip & ZERO dangling cuff!)
+    const rearGripPost = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.095, 16), darkPlastic);
+    rearGripPost.rotation.x = 0.24;
+    rearGripPost.position.set(0, -0.024, 0.092);
+    addBalancedInkOutline(rearGripPost, 0.0014);
+    const foregripStub = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.013, 0.066, 14), darkPlastic);
+    foregripStub.rotation.set(0.28, 0, 0.32);
+    foregripStub.position.set(-0.022, -0.062, -0.026);
+    addBalancedInkOutline(foregripStub, 0.0013);
+    g.add(mixerSightPost, mixerSightRing, mixerSightDot, rearGripPost, foregripStub);
+
+    // === SUBTLE ALIEN TECH (< 8%): Heroic Mid-Flank Lateral Cryo-Battery Bay (z = -0.012 -> 100% centered in reload frame & locked into left fingertips!) ===
     const hoseStrap = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.0038, 8, 22), chromeMat);
     hoseStrap.scale.set(0.84, 0.92, 1.0);
-    hoseStrap.position.set(0, 0.004, 0.046);
-    g.add(hoseStrap);
-
-    const magazine = new THREE.Group();
-    magazine.position.set(-0.052, 0.008, 0.042);
-    magazine.rotation.set(-0.36, -0.35, 0.58);
-    const clampBand = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.014, 14), chromeMat);
-    const cellShell = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0145, 0.0145, 0.048, 16),
-      earthMat({ color: 0xb8fcff, transparent: true, opacity: 0.36, roughness: 0.12, depthWrite: false })
-    );
-    cellShell.position.y = 0.022;
-    const gauge = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0115, 0.0115, 0.040, 14),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, map: getCryoBubbleTex() })
-    );
-    gauge.position.y = 0.022;
-    const cellCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.009, 14), chromeMat);
-    cellCap.position.y = 0.046;
-    addBalancedInkOutline(cellCap, 0.0012);
+    hoseStrap.position.set(0, 0.004, -0.010);
     const coilWire = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0.015, 0.008, -0.01),
-          new THREE.Vector3(0.024, 0.004, -0.028),
-          new THREE.Vector3(0.014, -0.006, -0.048),
+          new THREE.Vector3(-0.044, 0.012, -0.012),
+          new THREE.Vector3(-0.042, 0.002, -0.042),
+          new THREE.Vector3(-0.034, -0.010, -0.068),
         ]),
         10,
         0.0028,
@@ -1264,51 +1425,72 @@ export const WeaponModelsExtended = {
       ),
       copperMat
     );
-    magazine.add(clampBand, cellShell, gauge, cellCap, coilWire);
+    const baySocket = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.020, 0.018, 16), chromeMat);
+    baySocket.rotation.z = Math.PI / 2;
+    baySocket.position.set(-0.046, 0.014, -0.012);
+    g.add(hoseStrap, coilWire, baySocket);
+
+    const magazine = new THREE.Group();
+    magazine.position.set(-0.056, 0.014, -0.012);
+    magazine.rotation.set(0, 0, Math.PI / 2);
+    const clampBand = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.012, 14), chromeMat);
+    const cellShell = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0155, 0.0155, 0.056, 16),
+      earthMat({ color: 0xb8fcff, transparent: true, opacity: 0.36, roughness: 0.12, depthWrite: false })
+    );
+    cellShell.position.y = 0.026;
+    const gauge = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0125, 0.0125, 0.048, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, map: getCryoBubbleTex() })
+    );
+    gauge.position.y = 0.026;
+    const cellCap = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.010, 14), chromeMat);
+    cellCap.position.y = 0.054;
+    addBalancedInkOutline(cellCap, 0.0012);
+    magazine.add(clampBand, cellShell, gauge, cellCap);
     g.add(magazine);
 
-    // Dedicated spent/drained dark cryo-battery cell (popped out & flicked away on reload!)
     const spentMagazine = new THREE.Group();
     spentMagazine.visible = false;
     const spentCellBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0145, 0.0145, 0.048, 14),
+      new THREE.CylinderGeometry(0.0155, 0.0155, 0.056, 14),
       earthMat({ color: 0x3b4150, roughness: 0.55, metalness: 0.18 })
     );
-    spentCellBody.position.y = 0.022;
+    spentCellBody.position.y = 0.026;
     addBalancedInkOutline(spentCellBody, 0.0012);
     const spentClamp = clampBand.clone();
     const spentCellCap = cellCap.clone();
     spentMagazine.add(spentClamp, spentCellBody, spentCellCap);
     g.add(spentMagazine);
 
-    // Right hand cleanly wrapped THROUGH the open arch handle cutout w/ thumb on speed switch; Left hand cradling underside!
+    // Right hand cleanly gripping rear pistol heel (standard downward forearm tuck -> ZERO ADS sleeve block, ZERO dangling cuff, ZERO housing clip!); Left hand on lower foregrip!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.026, 0.056, 0.060],
-        rot: [0.14, -0.18, -1.46],
+        pos: [0.028, -0.026, 0.106],
+        rot: [0.16, -0.10, -1.46],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [1.32, 1.54, 1.00, -0.02],
-          [1.36, 1.58, 1.02, 0.0],
-          [1.38, 1.58, 1.02, 0.01],
-          [1.32, 1.50, 0.96, 0.03]
+          [1.26, 1.50, 0.96, -0.02],
+          [1.32, 1.56, 1.00, 0.0],
+          [1.34, 1.56, 1.00, 0.01],
+          [1.28, 1.48, 0.94, 0.03]
         ),
-        thumb: { cmcPitch: 0.18, cmcOppose: 0.28, mcpCurl: 0.26, ipCurl: 0.28 },
+        thumb: { cmcPitch: 0.22, cmcOppose: 0.34, mcpCurl: 0.42, ipCurl: 0.46 },
         visible: true,
       },
       left: {
-        pos: [-0.048, -0.062, -0.016],
-        rot: [0.14, -0.20, 2.12],
+        pos: [-0.046, -0.082, -0.014],
+        rot: [0.16, -0.14, 1.98],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.92, 1.12, 0.74, -0.02],
-          [0.98, 1.18, 0.78, 0.0],
-          [1.02, 1.20, 0.80, 0.01],
-          [0.96, 1.12, 0.74, 0.03]
+          [1.14, 1.38, 0.90, -0.02],
+          [1.20, 1.44, 0.94, 0.0],
+          [1.22, 1.44, 0.94, 0.01],
+          [1.16, 1.38, 0.88, 0.03]
         ),
-        thumb: { cmcPitch: 0.22, cmcOppose: 0.34, mcpCurl: 0.42, ipCurl: 0.46 },
+        thumb: { cmcPitch: 0.22, cmcOppose: 0.34, mcpCurl: 0.44, ipCurl: 0.48 },
         visible: true,
       },
     };
@@ -1494,6 +1676,18 @@ export const WeaponModelsExtended = {
     acrylicTube.renderOrder = 2;
     addBalancedInkOutline(acrylicTube, 0.0015);
     g.add(acrylicTube);
+    // 3 External Brushed-Steel Barrel Tie-Rods + Brass Barrel Clamp Ring (pro mechanical pastry press hardware!)
+    const brassAccent = earthMat({ color: 0xffffff, map: getWeatheredBrassTex(), metalness: 0.46, roughness: 0.22, envMapIntensity: 0.48 });
+    for (const deg of [35, 145, 270]) {
+      const a = (deg * Math.PI) / 180;
+      const tieRod = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.24, 8), brushedAlum);
+      tieRod.rotation.x = Math.PI / 2;
+      tieRod.position.set(Math.cos(a) * 0.039, 0.025 + Math.sin(a) * 0.039, -0.17);
+      g.add(tieRod);
+    }
+    const midBrassBand = new THREE.Mesh(new THREE.TorusGeometry(0.0395, 0.0038, 8, 24), brassAccent);
+    midBrassBand.position.set(0, 0.025, -0.17);
+    g.add(midBrassBand);
 
     // Visible Stack of Sculpted Golden Butter-Cookie Dough Discs + Internal Plunger Shaft inside Clear Barrel!
     const magazine = new THREE.Group();
@@ -1546,10 +1740,18 @@ export const WeaponModelsExtended = {
       new THREE.MeshBasicMaterial({ color: 0x161421 })
     );
     starBore.rotation.x = Math.PI / 2;
-    hopperLid.add(capRing, starBore);
+    // Chunky Brass Star-Die Extruder Turret Collar + Glowing Thermal Oven-Coil Muzzle Ring!
+    const brassTurret = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0046, 8, 24), brassAccent);
+    brassTurret.position.z = -0.008;
+    const ovenCoil = new THREE.Mesh(
+      new THREE.TorusGeometry(0.028, 0.0032, 8, 20),
+      new THREE.MeshBasicMaterial({ color: 0xff62b4 })
+    );
+    ovenCoil.position.z = -0.017;
+    hopperLid.add(capRing, starBore, brassTurret, ovenCoil);
     g.add(hopperLid);
 
-    // === SUBTLE ALIEN TECH (< 8%): Sleek Brushed-Steel Arched Top Rail Bridge + Violet-Cyan Accelerator Sight Node ===
+    // === SUBTLE ALIEN TECH (< 8%): Sleek Brushed-Steel Arched Top Rail Bridge + Flip-Up Glowing Sight + Accelerator Coils ===
     const bridgeCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0.056, 0.016),
       new THREE.Vector3(0, 0.076, -0.036),
@@ -1558,6 +1760,8 @@ export const WeaponModelsExtended = {
     ]);
     const railBar = new THREE.Mesh(new THREE.TubeGeometry(bridgeCurve, 16, 0.0072, 8, false), brushedAlum);
     addBalancedInkOutline(railBar, 0.0012);
+    const frontSightRing = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0028, 8, 18), brassAccent);
+    frontSightRing.position.set(0, 0.089, -0.280);
     const coilMagenta = new THREE.Mesh(
       new THREE.TorusGeometry(0.011, 0.0036, 8, 16),
       new THREE.MeshBasicMaterial({ color: 0xb068ff })
@@ -1568,22 +1772,51 @@ export const WeaponModelsExtended = {
       new THREE.MeshBasicMaterial({ color: 0x2cf4e6 })
     );
     coilCyan.position.set(0, 0.072, -0.284);
-    g.add(railBar, coilMagenta, coilCyan);
+    g.add(railBar, frontSightRing, coilMagenta, coilCyan);
 
-    // Railgun Magenta-Cyan Star Muzzle Flash VFX (soft painterly flash + golden crumb sparks — ZERO black outlines!)
+    // Signature Golden-Amber Buttery Cookie Artillery Muzzle Pop + Crisp Flying Cookie-Disc Projectile + Toasted Crumb Sparks (NO pink frosting glow!)
     const muzzleFx = new THREE.Group();
-    muzzleFx.position.set(0, 0.025, -0.325);
+    muzzleFx.position.set(0, 0.025, -0.33);
+    const cookieBlastCone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.042, 0.38, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0xffb838,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    cookieBlastCone.rotation.x = -Math.PI / 2;
+    cookieBlastCone.position.z = -0.17;
+    cookieBlastCone.userData.skipNormalOutline = true;
+    const flyingCookie = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.011, 16), doughMat);
+    flyingCookie.rotation.x = Math.PI / 2 + 0.36;
+    flyingCookie.position.set(0, 0.014, -0.36);
+    addBalancedInkOutline(flyingCookie, 0.0014);
+    const cookieShock = new THREE.Mesh(
+      new THREE.TorusGeometry(0.056, 0.0055, 8, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe084,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    cookieShock.position.z = -0.09;
+    cookieShock.userData.skipNormalOutline = true;
     const railPuff = createPainterlyPuffCloud([
-      [0, 0, -0.02, 0.14, 0xff78ba],
-      [0, 0, -0.045, 0.11, 0x56f7ff],
-      [-0.02, 0.015, -0.035, 0.085, 0xffd78c],
-      [0.02, -0.015, -0.035, 0.085, 0xffd78c],
+      [0, 0, -0.02, 0.22, 0xffd268],
+      [-0.045, 0.028, -0.08, 0.14, 0xffa632],
+      [0.045, -0.024, -0.08, 0.14, 0xffe8a6],
+      [0.0, 0.036, -0.14, 0.12, 0x8f5222],
     ]);
-    muzzleFx.add(railPuff);
+    muzzleFx.add(cookieBlastCone, flyingCookie, cookieShock, railPuff);
     muzzleFx.visible = false;
     g.add(muzzleFx);
 
-    // Right palm seated cleanly behind pistol backstrap w/ fingers wrapping front grip; Left hand SUPINATED palm-up (rot.z=2.24) cradling clear acrylic barrel!
+    // Right palm seated cleanly behind pistol backstrap; Left palm cradled 1.2cm lower beneath acrylic tube (ZERO fingertips poking into barrel!)
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
         pos: [0.022, -0.056, 0.052],
@@ -1600,17 +1833,17 @@ export const WeaponModelsExtended = {
         visible: true,
       },
       left: {
-        pos: [-0.048, -0.044, -0.125],
-        rot: [0.16, -0.24, 2.12],
+        pos: [-0.050, -0.058, -0.118],
+        rot: [0.16, -0.22, 2.08],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.64, 0.80, 0.52, -0.03],
-          [0.70, 0.86, 0.56, 0.0],
-          [0.74, 0.88, 0.58, 0.02],
-          [0.72, 0.84, 0.54, 0.04]
+          [0.62, 0.78, 0.50, -0.03],
+          [0.68, 0.84, 0.54, 0.0],
+          [0.72, 0.86, 0.56, 0.02],
+          [0.70, 0.82, 0.52, 0.04]
         ),
-        thumb: { cmcPitch: 0.20, cmcOppose: 0.30, mcpCurl: 0.32, ipCurl: 0.34 },
+        thumb: { cmcPitch: 0.20, cmcOppose: 0.30, mcpCurl: 0.30, ipCurl: 0.32 },
         visible: true,
       },
     };
@@ -1653,20 +1886,21 @@ export const WeaponModelsExtended = {
     const cherryAluminum = earthMat({
       color: 0xffffff,
       map: getCrimsonAnodizedTex(),
-      metalness: 0.36,
-      roughness: 0.24,
-      envMapIntensity: 0.38,
+      metalness: 0.44,
+      roughness: 0.16,
+      envMapIntensity: 0.56,
     });
     const chromeMat = earthMat({
       color: 0xffffff,
       map: getBrushedSteelTex(),
-      metalness: 0.40,
-      roughness: 0.16,
-      envMapIntensity: 0.40,
+      metalness: 0.46,
+      roughness: 0.14,
+      envMapIntensity: 0.48,
     });
-    const dialFaceMat = earthMat({ color: 0xffffff, map: getPressureDialTex(), roughness: 0.35, metalness: 0.05 });
+    const rubberBandMat = earthMat({ color: 0x20222a, roughness: 0.72, metalness: 0.06 });
+    const dialFaceMat = earthMat({ color: 0xffffff, map: getPressureDialTex(), roughness: 0.25, metalness: 0.08 });
 
-    // 1. Anodized Brushed Crimson Café Siphon Canister Body (siphon_keyframe_v3!)
+    // 1. Glossy Anodized Brushed Crimson Café Siphon Canister Body + Twin Chrome Accent Rings & Tactile Grip Band!
     const { geo: bodyGeo } = makeCenteredLathe(
       [
         [0.001, 0.0],
@@ -1681,7 +1915,14 @@ export const WeaponModelsExtended = {
     const bodyMesh = new THREE.Mesh(bodyGeo, cherryAluminum);
     bodyMesh.position.set(0, -0.095, 0);
     addBalancedInkOutline(bodyMesh, 0.0018);
-    g.add(bodyMesh);
+    const gripBand = new THREE.Mesh(new THREE.CylinderGeometry(0.0552, 0.0552, 0.054, 28), rubberBandMat);
+    gripBand.position.set(0, -0.092, 0);
+    const stripeTop = new THREE.Mesh(new THREE.TorusGeometry(0.0546, 0.0026, 8, 28), chromeMat);
+    stripeTop.rotation.x = Math.PI / 2;
+    stripeTop.position.set(0, -0.058, 0);
+    const stripeBot = stripeTop.clone();
+    stripeBot.position.y = -0.126;
+    g.add(bodyMesh, gripBand, stripeTop, stripeBot);
 
     // Real 32-Rib Knurled Chrome Screw Head Collar + Sculpted Dome Cap + Top Valve Piston
     const { geo: collarGeo } = makeCenteredLathe(
@@ -1714,16 +1955,28 @@ export const WeaponModelsExtended = {
     addBalancedInkOutline(valvePiston, 0.0012);
     g.add(collar, headDome, valvePiston);
 
-    // Fluted Stainless Tulip Dispensing Nozzle (angled forward toward -Z)
+    // 12-Point Fluted Chrome Tulip Decorator Star Nozzle + Exploding Pressurized Cryo-Whipped-Cream Muzzle Blast!
     const { geo: nozzleGeo } = makeCenteredLathe(
       [
         [0.014, 0.0],
         [0.012, 0.045],
-        [0.016, 0.078],
-        [0.022, 0.105],
+        [0.018, 0.082],
+        [0.025, 0.108],
       ],
-      16
+      24
     );
+    const nPos = nozzleGeo.attributes.position;
+    for (let i = 0; i < nPos.count; i++) {
+      const nx = nPos.getX(i);
+      const ny = nPos.getY(i);
+      const nz = nPos.getZ(i);
+      const th = Math.atan2(nz, nx);
+      const tipW = THREE.MathUtils.clamp((ny + 0.054) / 0.108, 0, 1);
+      const flute = 1 + Math.cos(th * 12) * 0.14 * tipW;
+      nPos.setX(i, nx * flute);
+      nPos.setZ(i, nz * flute);
+    }
+    nozzleGeo.computeVertexNormals();
     const nozzle = new THREE.Mesh(nozzleGeo, chromeMat);
     nozzle.rotation.x = -Math.PI * 0.42;
     nozzle.position.set(0, 0.072, -0.052);
@@ -1794,16 +2047,53 @@ export const WeaponModelsExtended = {
     needle.add(needleBar);
     g.add(dialCase, dialFace, needle);
 
-    // Soft painterly Cryo-Foam Tulip Nozzle Launch Burst VFX (ZERO hard torus rings!) + Side N2O Unscrew Hiss Puff
+    // Flip-Up Chrome & Cyan Sight Ring atop Dispenser Head for crisp ADS alignment!
+    const siphonSightStem = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.024, 0.006), chromeMat);
+    siphonSightStem.position.set(0, 0.098, -0.026);
+    const siphonSightRing = new THREE.Mesh(new THREE.TorusGeometry(0.015, 0.0028, 8, 20), chromeMat);
+    siphonSightRing.position.set(0, 0.116, -0.026);
+    const siphonSightDot = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 8, 8), new THREE.MeshBasicMaterial({ color: 0x3ef5ff }));
+    siphonSightDot.position.set(0, 0.116, -0.026);
+    g.add(siphonSightStem, siphonSightRing, siphonSightDot);
+
+    // Tight Directional Helical Cryo-Foam Tulip Nozzle Launch Jet + Frothy Cream Rings (ZERO screen-washout square fog!)
     const muzzleFx = new THREE.Group();
     muzzleFx.position.set(0, 0.095, -0.115);
+    const foamCone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.056, 0.42, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xc2fcff,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    foamCone.rotation.x = Math.PI / 2;
+    foamCone.position.z = -0.20;
+    foamCone.userData.skipNormalOutline = true;
+    for (const [rz, rr, col] of [[-0.08, 0.048, 0xffffff], [-0.20, 0.074, 0x56f7ff], [-0.32, 0.096, 0xd8feff]] as const) {
+      const fRing = new THREE.Mesh(
+        new THREE.TorusGeometry(rr, 0.0065, 8, 22),
+        new THREE.MeshBasicMaterial({
+          color: col,
+          transparent: true,
+          opacity: 0.86,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      fRing.position.z = rz;
+      fRing.userData.skipNormalOutline = true;
+      muzzleFx.add(fRing);
+    }
     const foamBurst = createPainterlyPuffCloud([
-      [0.0, 0.012, -0.02, 0.17, 0xd8feff],
-      [-0.032, 0.022, -0.032, 0.13, 0x7ef7ff],
-      [0.03, -0.01, -0.03, 0.13, 0xf2feff],
-      [0.0, 0.032, -0.04, 0.11, 0x56f5ff],
+      [0.0, 0.008, -0.04, 0.14, 0xf2feff],
+      [-0.032, 0.020, -0.12, 0.12, 0x7ef7ff],
+      [0.032, -0.016, -0.16, 0.12, 0xf6feff],
     ]);
-    muzzleFx.add(foamBurst);
+    muzzleFx.add(foamCone, foamBurst);
     muzzleFx.visible = false;
     g.add(muzzleFx);
 
@@ -1816,11 +2106,11 @@ export const WeaponModelsExtended = {
     steamVentFx.visible = false;
     g.add(steamVentFx);
 
-    // Right hand cleanly OUTSIDE silver trigger lever w/ thumb pressing ON TOP of lever (Matches siphon_keyframe_v3!); Left palm cradling lower-left red bottle curve!
+    // Right hand cleanly OUTSIDE silver trigger lever w/ thumb resting atop lever (zero neck sink); Left palm gripping knurled rubber band!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.038, -0.004, 0.070],
-        rot: [0.16, -0.16, -1.38],
+        pos: [0.044, -0.008, 0.076],
+        rot: [0.16, -0.16, -1.36],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
@@ -1829,11 +2119,11 @@ export const WeaponModelsExtended = {
           [1.24, 1.48, 0.96, 0.01],
           [1.18, 1.40, 0.90, 0.03]
         ),
-        thumb: { cmcPitch: 0.22, cmcOppose: 0.34, mcpCurl: 0.46, ipCurl: 0.50 },
+        thumb: { cmcPitch: 0.22, cmcOppose: 0.34, mcpCurl: 0.42, ipCurl: 0.44 },
         visible: true,
       },
       left: {
-        pos: [-0.054, -0.094, 0.040],
+        pos: [-0.056, -0.074, 0.036],
         rot: [0.12, 0.22, 1.24],
         wristPitch: 0.04,
         wristYaw: 0.0,
@@ -1928,11 +2218,31 @@ export const WeaponModelsExtended = {
     barrel.rotation.z = Math.PI / 2;
     addBalancedInkOutline(barrel, 0.0018);
     spinCore.add(barrel);
+    // Bolted Forged-Iron End-Ferrule Collars + 4 Lengthwise Recessed Violet Gravity Energy Inlays along Hardwood Barrel!
+    for (const fx of [-0.138, 0.138]) {
+      const endFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.046, 0.018, 22), slateTech);
+      endFerrule.rotation.z = Math.PI / 2;
+      endFerrule.position.x = fx;
+      const ferruleBrass = new THREE.Mesh(new THREE.TorusGeometry(0.049, 0.003, 8, 22), brassMat);
+      ferruleBrass.rotation.y = Math.PI / 2;
+      ferruleBrass.position.x = fx > 0 ? fx - 0.009 : fx + 0.009;
+      spinCore.add(endFerrule, ferruleBrass);
+    }
+    for (let ci = 0; ci < 4; ci++) {
+      const ca = (ci / 4) * Math.PI * 2;
+      const channel = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.0055, 0.0055),
+        new THREE.MeshBasicMaterial({ color: 0xa664ff })
+      );
+      channel.position.set(0, Math.cos(ca) * 0.0495, Math.sin(ca) * 0.0495);
+      spinCore.add(channel);
+    }
     g.add(spinCore);
 
-    // Tarnished Knurled Brass Bearings & Worn Cherry-Red Rotating End Handles
+    // Longer Contoured Turned Handles w/ Dark Leather Grip Wraps & Hammered Brass Pommel Caps (ZERO wrist jamming!)
+    const leatherMat = earthMat({ color: 0x3b2218, roughness: 0.78, metalness: 0.04 });
     for (const sx of [-1, 1]) {
-      const bearing = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.022, 0.026, 14), brassMat);
+      const bearing = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.023, 0.026, 16), brassMat);
       bearing.rotation.z = Math.PI / 2;
       bearing.position.set(sx * 0.158, 0, 0);
       addBalancedInkOutline(bearing, 0.0014);
@@ -1941,47 +2251,59 @@ export const WeaponModelsExtended = {
       const { geo: hGeo } = makeCenteredLathe(
         [
           [0.015, 0.0],
-          [0.021, 0.024],
-          [0.016, 0.056],
-          [0.022, 0.092],
-          [0.012, 0.112],
+          [0.022, 0.028],
+          [0.017, 0.068],
+          [0.023, 0.110],
+          [0.014, 0.132],
         ],
-        14
+        16
       );
       const handle = new THREE.Mesh(hGeo, redHandleMat);
       handle.rotation.z = sx === 1 ? -Math.PI / 2 : Math.PI / 2;
-      handle.position.set(sx * 0.226, 0, 0);
+      handle.position.set(sx * 0.236, 0, 0);
       addBalancedInkOutline(handle, 0.0015);
-      g.add(handle);
+      const gripWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.0205, 0.0205, 0.056, 14), leatherMat);
+      gripWrap.rotation.z = Math.PI / 2;
+      gripWrap.position.set(sx * 0.236, 0, 0);
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), brassMat);
+      pommel.position.set(sx * 0.304, 0, 0);
+      g.add(handle, gripWrap, pommel);
     }
 
-    // === SUBTLE ALIEN TECH (< 8%): Chamfered forged-iron & brass gravity gyro collar + 4 sleek micro-fins ===
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.048, 22), slateTech);
+    // === EXOTIC GRAVITY CORE: Heavy Bolted Singularity Collar w/ 4 Armored Cage Struts & Pulsing Recessed Violet Core ===
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.056, 24), slateTech);
     collar.rotation.z = Math.PI / 2;
     addBalancedInkOutline(collar, 0.0016);
     g.add(collar);
-    for (const fx of [-0.025, 0.025]) {
-      const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.0575, 0.0575, 0.0065, 22), brassMat);
+    for (const fx of [-0.028, 0.028]) {
+      const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.060, 0.008, 24), brassMat);
       flange.rotation.z = Math.PI / 2;
       flange.position.x = fx;
       addBalancedInkOutline(flange, 0.0012);
       g.add(flange);
+      for (let bi = 0; bi < 6; bi++) {
+        const ba = (bi / 6) * Math.PI * 2;
+        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0036, 0.0036, 0.012, 6), steelAxle);
+        bolt.rotation.z = Math.PI / 2;
+        bolt.position.set(fx, Math.cos(ba) * 0.054, Math.sin(ba) * 0.054);
+        g.add(bolt);
+      }
     }
 
-    // Recessed Violet Gravity Energy Vents (gauge)
+    // Recessed Violet Gravity Energy Vents (gauge) + 4 Armored Cage Bars
     const gauge = new THREE.Mesh(
-      new THREE.TorusGeometry(0.0565, 0.0040, 8, 24),
-      new THREE.MeshBasicMaterial({ color: 0xb678ff })
+      new THREE.TorusGeometry(0.0585, 0.0052, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xc280ff })
     );
     gauge.rotation.y = Math.PI / 2;
     g.add(gauge);
 
-    // 4 Sleek Hinged Flare-Out Shockwave Micro-Fins (parts.shellPips)
+    // 4 Hinged Flare-Out Armored Brass Shockwave Fins (parts.shellPips)
     const shellPips: THREE.Mesh[] = [];
     for (let i = 0; i < 4; i++) {
       const ang = (i * Math.PI) / 2 + Math.PI / 4;
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.009, 0.012), brassMat);
-      const r = 0.057;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.011, 0.014), brassMat);
+      const r = 0.061;
       fin.position.set(0, Math.cos(ang) * r, Math.sin(ang) * r);
       fin.rotation.x = ang;
       fin.userData.baseAngle = ang;
@@ -1989,10 +2311,10 @@ export const WeaponModelsExtended = {
       shellPips.push(fin);
     }
 
-    // Both hands gripping over-top of the horizontal X-axis red rotating handles w/ forearms angled cleanly DOWN toward bottom corners!
+    // Symmetrical mirrored grips squarely over both leather-wrapped handles (zero twisted off-edge right hand!)
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.232, 0.008, 0.044],
+        pos: [0.236, 0.008, 0.044],
         rot: [0.18, -0.06, -0.14],
         wristPitch: -0.06,
         wristYaw: 0.0,
@@ -2006,7 +2328,7 @@ export const WeaponModelsExtended = {
         visible: true,
       },
       left: {
-        pos: [-0.232, 0.008, 0.044],
+        pos: [-0.236, 0.008, 0.044],
         rot: [0.18, 0.06, 0.14],
         wristPitch: -0.06,
         wristYaw: 0.0,
