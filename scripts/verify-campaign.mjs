@@ -405,7 +405,149 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
     await waitFrames(page, 6);
     const shipEntry = await getCampaignState(page);
     assert(shipEntry.mode === 'ship', `Expected transition to 'ship', got '${shipEntry.mode}'`);
-    console.log('  [A] Full 3-Part Act 1 Bakery (Morning Prep -> Daytime Service x3 -> Night Cleanup & UFO) -> Ship Zone 1 verified.');
+    assert(
+      shipEntry.raw.cellCutsceneActive === true,
+      `Expected Holding Cell #4 Gordon-X9 boss cutscene to start automatically on Ship entry, got ${shipEntry.raw.cellCutsceneActive}`
+    );
+    console.log('  [A] Full 3-Part Act 1 Bakery -> Ship Zone 1 + Gordon-X9 Holding Cell Cutscene verified.');
+
+    // -------------------------------------------------------------------------
+    // A2. HOLDING CELL #4 ESCAPE PUZZLE (Cutscene Skip -> Sealed Check -> 3-Part Knife Forge -> Dual Escape!)
+    // -------------------------------------------------------------------------
+    console.log('  [A2] Verifying Holding Cell #4 Boss Cutscene Skip, 3-Part Knife Crafting & Dual Escape Paths...');
+
+    // Skip cutscene via Space key (verifies user skip works!)
+    await page.keyboard.press('Space');
+    await waitFrames(page, 6);
+    const postCutscene = await getCampaignState(page);
+    assert(
+      postCutscene.raw.cellCutsceneActive === false,
+      `Expected Space to skip Holding Cell cutscene, still active=${postCutscene.raw.cellCutsceneActive}`
+    );
+    assert(postCutscene.raw.cellBroken === false, 'Expected front force-field barrier intact before crafting knife');
+    assert(postCutscene.raw.ventCut === false, 'Expected West Vent Grate bolted shut before crafting knife');
+    assert(postCutscene.raw.knifeAssembled === false, 'Expected Chef Knife not yet assembled before scavenging');
+
+    // Bare-handed check: West Vent Grate physically blocks crouching out West!
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-3.8, 0.2, 11.0], Math.PI / 2));
+    await waitFrames(page, 6);
+    await page.keyboard.down('ControlLeft');
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(550);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.up('ControlLeft');
+    await waitFrames(page, 4);
+    const blockedVent = await getCampaignState(page);
+    assert(
+      blockedVent.position[0] > -5.1,
+      `Expected bolted West Vent Grate to block bare-handed escape (x > -5.1), got x=${blockedVent.position[0].toFixed(2)}`
+    );
+
+    // Bare-handed check: Power Cell cannot be opened without Chef's Knife
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([2.4, 0.2, 7.6], 0));
+    await waitFrames(page, 4);
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+    await waitFrames(page, 4);
+    const blockedLock = await getCampaignState(page);
+    assert(
+      blockedLock.raw.cellBroken === false,
+      'Expected bare-handed Power Cell interact to keep cellBroken=false until Chef Knife is forged'
+    );
+
+    // Scavenge all 3 Chef's Knife parts inside Holding Cell #4!
+    // 1. Snapped Steel Blade on cell floor (0.35, 0.14, 8.85)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0.35, 0.2, 9.6], 0));
+    await waitFrames(page, 4);
+    assert(await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract()), 'Failed to pick up Snapped Steel Blade');
+    await waitFrames(page, 3);
+
+    // 2. Walnut Knife Handle on SW prison bunk (-3.35, 0.84, 14.48)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-2.6, 0.2, 13.6], Math.PI * 0.75));
+    await waitFrames(page, 4);
+    assert(await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract()), 'Failed to pick up Walnut Knife Handle');
+    await waitFrames(page, 3);
+
+    // 3. Alien Plasma Capacitor Core in East wall junction box (4.24, 1.15, 13.2)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([3.4, 0.2, 13.2], -Math.PI / 2));
+    await waitFrames(page, 4);
+    assert(await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract()), 'Failed to pick up Plasma Capacitor Core');
+    await waitFrames(page, 3);
+
+    const threeParts = await getCampaignState(page);
+    assert(
+      threeParts.raw.knifePartsFound === 3,
+      `Expected knifePartsFound === 3 after scavenging all 3 parts, got ${threeParts.raw.knifePartsFound}`
+    );
+
+    // Reforge Plasma Chef's Knife at the South Wall Scrap Workbench (0.3, 0.92, 15.1)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0.3, 0.2, 14.1], Math.PI));
+    await waitFrames(page, 4);
+    assert(await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract()), 'Failed to reforge Chef Knife at Workbench');
+    await waitFrames(page, 4);
+
+    const afterCraft = await getCampaignState(page);
+    assert(afterCraft.raw.knifeAssembled === true, 'Expected knifeAssembled === true after forging at Cell Workbench');
+    assert(afterCraft.weapon === 'knife', `Expected reforging to auto-equip 'knife', got '${afterCraft.weapon}'`);
+
+    // Escape Path B (Stealth): Slice open the bolted West Vent Grate with the reforged Plasma Chef's Knife & crouch through!
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-3.8, 0.2, 11.0], Math.PI / 2));
+    await waitFrames(page, 4);
+    // Test direct LMB melee knife swings (2 slashes shear top welds then breach grate!)
+    await page.mouse.down({ button: 'left' });
+    await page.waitForTimeout(100);
+    await page.mouse.up({ button: 'left' });
+    await page.waitForTimeout(420);
+    await page.mouse.down({ button: 'left' });
+    await page.waitForTimeout(100);
+    await page.mouse.up({ button: 'left' });
+    await waitFrames(page, 6);
+    const afterSliceVent = await getCampaignState(page);
+    assert(
+      afterSliceVent.raw.ventCut === true,
+      `Expected 2 Plasma Chef Knife slashes to slice open West Vent Grate (ventCut=true), got ${afterSliceVent.raw.ventCut}`
+    );
+
+    // Crouch cleanly through the breached West Vent into the Flank Alley (x < -6.0)!
+    await page.keyboard.down('ControlLeft');
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(950);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.up('ControlLeft');
+    await waitFrames(page, 4);
+    const afterVentCrouch = await getCampaignState(page);
+    assert(
+      afterVentCrouch.position[0] < -6.0,
+      `Expected breached West Vent crouch path to pass West through X=-5 (x < -6.0), got x=${afterVentCrouch.position[0].toFixed(2)}`
+    );
+
+    // Closed Cell #4 Barrier Melee & Shot Occlusion check (front barrier is still sealed while vent was cut!)
+    {
+      const preBarrier = await getCampaignState(page);
+      assert(preBarrier.raw.cellBroken === false, 'Expected front Cell #4 barrier still intact before stabbing Power Cell');
+      const startVitalTotal = (preBarrier.raw.shield ?? 100) + (preBarrier.raw.health ?? 100);
+      await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0, 0.2, 7.2], 0));
+      await page.waitForTimeout(1200);
+      const postBarrier = await getCampaignState(page);
+      const endVitalTotal = (postBarrier.raw.shield ?? 100) + (postBarrier.raw.health ?? 100);
+      assert(
+        endVitalTotal >= startVitalTotal,
+        `Expected closed Cell #4 barrier to block enemy shots/melee (before=${startVitalTotal}, after=${endVitalTotal})`
+      );
+    }
+
+    // Escape Path A (Loud): Stab the Laser Lock Power Cell with the Plasma Chef's Knife (or [E]) -> collapses front cyan barrier!
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([2.85, 0.2, 7.55], -0.22));
+    await waitFrames(page, 4);
+    await page.mouse.down({ button: 'right' }); // Heavy dash-stab breaks the Power Cell in 1 dramatic strike!
+    await page.waitForTimeout(120);
+    await page.mouse.up({ button: 'right' });
+    await waitFrames(page, 6);
+    const afterCellLock = await getCampaignState(page);
+    assert(
+      afterCellLock.raw.cellBroken === true,
+      `Expected heavy Chef Knife stab on Power Cell to collapse barrier (cellBroken=true), got ${afterCellLock.raw.cellBroken}`
+    );
+    console.log('  [A2] Holding Cell #4 Cutscene Skip, 3-Part Knife Forge, West Vent Slicing & Power Cell Stabbing ALL verified!');
 
     // -------------------------------------------------------------------------
     // B. ALL 11 WEAPONS VERIFICATION
@@ -460,46 +602,6 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
     // C. 6-ZONE STRIKE SHIP (168m x 264m) & GORDON-X9 + ESCAPE SHUTTLE VICTORY
     // -------------------------------------------------------------------------
     console.log('  [C] Verifying 6-Zone Strike Ship traversal, doors, couplings, boss & escape shuttle...');
-
-    // Regression: Closed Cell #4 Barrier Melee & Shot Occlusion (cellBroken === false)
-    {
-      const preBarrier = await getCampaignState(page);
-      assert(preBarrier.raw.cellBroken === false, 'Expected Cell #4 barrier intact on initial Ship Zone 1 entry');
-      const startVitalTotal = (preBarrier.raw.shield ?? 100) + (preBarrier.raw.health ?? 100);
-      await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0, 0.2, 7.2], 0));
-      await page.waitForTimeout(1500);
-      const postBarrier = await getCampaignState(page);
-      const endVitalTotal = (postBarrier.raw.shield ?? 100) + (postBarrier.raw.health ?? 100);
-      assert(
-        endVitalTotal >= startVitalTotal,
-        `Expected closed Cell #4 barrier to block enemy shots/melee (before=${startVitalTotal}, after=${endVitalTotal})`
-      );
-    }
-
-    // Zone 1 Detention: West Vent crouch bypass (-5, 0.2, 10.5) leading West (-X) into flank alley
-    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-3.8, 0.2, 10.5], Math.PI / 2));
-    await waitFrames(page, 8);
-    await page.keyboard.down('ControlLeft');
-    await page.keyboard.down('KeyW');
-    await page.waitForTimeout(950);
-    await page.keyboard.up('KeyW');
-    await page.keyboard.up('ControlLeft');
-    await waitFrames(page, 4);
-    const afterVent = await getCampaignState(page);
-    assert(
-      afterVent.position[0] < -6.0,
-      `Expected West Vent crouch bypass to pass West through X=-5 (x < -6.0), got x=${afterVent.position[0].toFixed(2)}`
-    );
-
-    // Zone 1 Detention: Cell #4 Holding Cell Laser Lock (2.4, 1.35, 6.6)
-    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([2.0, 0.2, 7.6], 0));
-    await waitFrames(page, 4);
-    await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
-    await waitFrames(page, 4);
-    const afterCellLock = await getCampaignState(page);
-    if (afterCellLock.raw.cellBroken !== undefined) {
-      assert(afterCellLock.raw.cellBroken === true, 'Expected Cell #4 laser lock breakout to set cellBroken=true');
-    }
 
     // Zone 2 Cryo-Cargo Trench & Mid-Trench Crane Gantry (0, 5.2, -54)
     await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0, 5.2, -54], 0));
@@ -929,6 +1031,16 @@ async function runMobileTouchSuite(browser, baseUrl, runtimeErrors) {
     await shipBtn.waitFor({ state: 'visible', timeout: 10000 });
     await shipBtn.tap();
     await page.waitForFunction(() => window.__YYB_CAMPAIGN__?.getMode() === 'ship', { timeout: 10000 });
+    // Verify mobile users see the Skip Cutscene button during the Gordon-X9 cell cutscene & can tap it cleanly!
+    const skipBtn = page.locator('#btn-skip-cutscene');
+    await skipBtn.waitFor({ state: 'visible', timeout: 8000 });
+    await skipBtn.tap();
+    await waitFrames(page, 6);
+    const mobileAfterSkip = await getCampaignState(page);
+    assert(
+      mobileAfterSkip.raw.cellCutsceneActive === false,
+      'Expected tapping #btn-skip-cutscene on mobile to exit Holding Cell cutscene'
+    );
     await page.evaluate(() => {
       window.__YYB_CAMPAIGN__.unlockAllWeapons();
       window.__YYB_CAMPAIGN__.equipWeapon('knife');

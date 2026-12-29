@@ -59,13 +59,20 @@ export interface CampaignDebugAPI {
     unlockedWeapons: WeaponId[];
     currentWeapon: WeaponId | null;
     kills: number;
+    cellCutsceneActive: boolean;
+    knifePartsFound: number;
+    knifeAssembled: boolean;
     cellBroken: boolean;
+    ventCut: boolean;
+    cellEscaped: boolean;
     westCouplingActive: boolean;
     eastCouplingActive: boolean;
     northDoorOpen: boolean;
     bossTriggered: boolean;
     escapeUnlocked: boolean;
   };
+  skipCellCutscene: () => void;
+  setCellCutsceneTime: (t: number) => void;
   teleportPlayer: (pos: [number, number, number], yaw?: number) => void;
   unlockAllWeapons: () => void;
   equipWeapon: (id: WeaponId) => boolean;
@@ -220,6 +227,11 @@ export class Game {
   private hitstopTimer = 0;
   private titleOrbitAngle = 0;
   private wakeUpFade = 0;
+  private cellCutsceneActive = false;
+  private cellCutsceneTimer = 0;
+  private cellCutsceneBeat = 0;
+  private cellCutsceneClangPlayed = false;
+  private readonly cellCutsceneDuration = 10.8;
   private animFreezeLoop = false;
   private warmEnvMap!: THREE.Texture;
   private shipEnvMap: THREE.Texture | null = null;
@@ -282,7 +294,8 @@ export class Game {
           if (!enabled) this.input.touchActive = false;
           this.hud.setTouchLayout(enabled);
           this.touchControls.setVisible(
-            this.mode === 'bakery' || this.mode === 'ship' || this.mode === 'graybox'
+            !this.cellCutsceneActive &&
+              (this.mode === 'bakery' || this.mode === 'ship' || this.mode === 'graybox')
           );
         },
         onSensitivityChange: (sens) => {
@@ -291,6 +304,7 @@ export class Game {
         onVolumeChange: (vol) => {
           this.audio.setVolume(vol);
         },
+        onSkipCutscene: () => this.endCellCutscene(false),
       },
       this.input.touchMode
     );
@@ -403,15 +417,58 @@ export class Game {
         this.audio.playPickup(false);
         this.hud.showToast('FRESH CROISSANT! +45 HP');
       },
-      onCellBreakout: () => {
+      onCellBreakout: (method) => {
         this.audio.playDoorOpen();
-        this.hud.showToast('CELL FORCE-FIELD OVERLOADED!');
+        if (method === 'vent') {
+          this.hud.showToast('WEST VENT GRATE BREACHED! CROUCH TO FLANK!');
+          this.hud.showSubtitle(
+            'CHEF',
+            'Clean slice! Now crouch through this maintenance vent and ambush the Detention guards from the flank!',
+            5.4
+          );
+        } else {
+          this.hud.showToast('CELL FORCE-FIELD OVERLOADED!');
+          this.hud.showSubtitle(
+            'CHEF',
+            'Force-field fried! Plasma Chef Knife in hand — let’s go get my recipes back!',
+            5.2
+          );
+        }
+        this.updateShipObjective();
+      },
+      onKnifePartCollected: (_part, count) => {
+        this.audio.playPickup(false);
+        if (count >= 3) {
+          this.hud.showToast('ALL 3 KNIFE PARTS FOUND! REFORGE AT WORKBENCH!');
+        }
+        this.updateShipObjective();
+      },
+      onCraftChefKnife: () => {
+        this.audio.playKnifeForge();
+        this.weapons.unlockWeapon('knife', true);
+        this.hud.showToast("REFORGED: PLASMA CHEF'S KNIFE! [1]");
         this.hud.showSubtitle(
           'CHEF',
-          'Hah! They kept my Chef Knife right outside the cell. Let’s go get my recipes back!',
-          5.2
+          "Back in business! Now STAB the sparking Power Cell by the barrier OR SLICE the welded West Vent Grate to escape!",
+          5.8
         );
         this.updateShipObjective();
+      },
+      onCellHitEffect: (kind, isFinal, worldPos) => {
+        this.audio.playPlasmaCut(isFinal);
+        if (kind === 'vent' && isFinal) {
+          this.audio.playMetalClang();
+        }
+        this.player.screenShake = Math.min(0.32, this.player.screenShake + (isFinal ? 0.16 : 0.08));
+        this.hud.showHitmarker(isFinal, isFinal);
+        if (!isFinal) {
+          this.hud.spawnComicPopup(
+            kind === 'lock' ? 'ZAP!' : 'SPARK!',
+            worldPos.clone().add(new THREE.Vector3(0, 0.55, 0)),
+            this.camera,
+            '#ffae2b'
+          );
+        }
       },
       onCouplingActivated: (side, total) => {
         this.audio.playPickup(true);
@@ -603,13 +660,26 @@ export class Game {
         unlockedWeapons: WEAPON_ORDER.filter((w) => this.weapons.unlocked.has(w)),
         currentWeapon: this.weapons.currentId,
         kills: this.kills,
+        cellCutsceneActive: this.cellCutsceneActive,
+        knifePartsFound: this.ship.knifePartsCollected.size,
+        knifeAssembled: this.ship.knifeAssembled,
         cellBroken: this.ship.cellBroken,
+        ventCut: this.ship.ventCut,
+        cellEscaped: this.ship.cellEscaped,
         westCouplingActive: this.ship.westCouplingActive,
         eastCouplingActive: this.ship.eastCouplingActive,
         northDoorOpen: this.ship.northDoorOpen,
         bossTriggered: this.ship.bossTriggered,
         escapeUnlocked: this.ship.escapeUnlocked,
       }),
+      skipCellCutscene: () => this.endCellCutscene(true),
+      setCellCutsceneTime: (t: number) => {
+        if (!this.cellCutsceneActive) {
+          this.startCellCutscene();
+        }
+        this.cellCutsceneTimer = Math.max(0, Math.min(this.cellCutsceneDuration - 0.05, t));
+        this.updateCellCutsceneFrame(0);
+      },
       teleportPlayer: (pos: [number, number, number], yaw = 0) => {
         this.player.teleport(new THREE.Vector3(pos[0], pos[1], pos[2]), yaw);
         this.camera.position.set(pos[0], pos[1] + 1.62, pos[2]);
@@ -712,6 +782,7 @@ export class Game {
       enterShip: () => {
         this.hud.hideAllMenus();
         this.loadShipWorld('detention');
+        this.endCellCutscene(true);
         // Step Rapier once so all static wall/pillar colliders populate the query pipeline BVH for LoS raycasts!
         this.physics.step(0.016);
         const hudRoot = document.getElementById('hud-root');
@@ -868,6 +939,7 @@ export class Game {
         this.hud.hideAllMenus();
         const t0 = performance.now();
         this.loadShipWorld('detention');
+        this.endCellCutscene(true);
         this.physics.step(0.016);
         const loadMs = performance.now() - t0;
         this.animFreezeLoop = true;
@@ -1072,6 +1144,11 @@ export class Game {
   }
 
   private clearActiveWorlds(): void {
+    this.cellCutsceneActive = false;
+    this.cellCutsceneTimer = 0;
+    this.cellCutsceneBeat = 0;
+    this.cellCutsceneClangPlayed = false;
+    this.hud.setCutsceneMode(false);
     this.physicsAccum = 0;
     this.boomerangPassHits.clear();
     this.scene.remove(this.bakery.group);
@@ -1215,7 +1292,7 @@ export class Game {
     }
 
     this.input.requestLock();
-    this.touchControls.setVisible(true);
+    this.touchControls.setVisible(!this.cellCutsceneActive);
   }
 
   /**
@@ -1314,17 +1391,19 @@ export class Game {
       this.hud.setScreenFlash('#ffffff', 0);
     }
 
-    // Pre-build & pre-compile all 11 weapon rigs + enemy shaders once on ship load -> 0ms weapon pickup/equip/combat hitches!
-    this.precompileWorld([...WEAPON_ORDER]);
+    // Pre-build & pre-compile all 11 weapon rigs + cutscene boss rig + enemy shaders once on ship load -> 0ms hitches!
+    this.precompileWorld([...WEAPON_ORDER], this.ship.getPrecompileObjects());
 
     this.player.isInBakery = false;
     this.player.resetVitals();
 
-    let spawnPos = new THREE.Vector3(0, 0.2, 12.0);
+    let spawnPos = new THREE.Vector3(0, 0.2, 10.6);
     let spawnYaw = 0;
 
     if (startWing === 'messhall') {
+      this.ship.assembleChefKnife(true);
       this.ship.openHoldingCell(true);
+      this.ship.openVentGrate(true);
       this.weapons.unlockWeapon('knife', false);
       this.weapons.unlockWeapon('frosting', true);
       this.weapons.unlockWeapon('mixer', false);
@@ -1337,7 +1416,9 @@ export class Game {
       spawnYaw = Math.PI / 2;
       this.hud.showSubtitle('CHEF', 'Mess Hall ahead — I hear my Stand Mixer screaming at Speed 10!', 5);
     } else if (startWing === 'hydroponics') {
+      this.ship.assembleChefKnife(true);
       this.ship.openHoldingCell(true);
+      this.ship.openVentGrate(true);
       this.weapons.unlockWeapon('knife', false);
       this.weapons.unlockWeapon('frosting', false);
       this.weapons.unlockWeapon('mixer', false);
@@ -1350,7 +1431,9 @@ export class Game {
       spawnPos = new THREE.Vector3(26, 0.2, -104);
       spawnYaw = -Math.PI / 2;
     } else if (startWing === 'bridge') {
+      this.ship.assembleChefKnife(true);
       this.ship.openHoldingCell(true);
+      this.ship.openVentGrate(true);
       this.ship.unlockNorthDoor(true);
       for (const w of WEAPON_ORDER) {
         this.weapons.unlockWeapon(w, w === 'frosting');
@@ -1360,13 +1443,6 @@ export class Game {
       spawnPos = new THREE.Vector3(0, 3.2, -189.2);
       spawnYaw = 0;
       this.hud.showSubtitle('CHEF', 'The Grand Galley Bridge... time to settle the score with Overlord Gordon-X9!', 5);
-    } else {
-      // Detention Holding Cell #4 start!
-      this.hud.showSubtitle(
-        'CHEF',
-        'Ugh... my head. Am I in Holding Cell #4?! Wait — that power panel by the barrier is sparking (or check that West vent)!',
-        6.0
-      );
     }
 
     this.lastCheckpoint.copy(spawnPos);
@@ -1379,7 +1455,114 @@ export class Game {
     this.hud.setZone('M.V. EPICUREAN • Z1: DETENTION BLOCK');
     this.hud.setCollectedPages(this.collectedPages);
     this.audio.setMood('horror');
-    this.updateShipObjective();
+
+    if (startWing === 'detention') {
+      this.startCellCutscene();
+    } else {
+      this.updateShipObjective();
+    }
+  }
+
+  private startCellCutscene(): void {
+    this.cellCutsceneActive = true;
+    this.cellCutsceneTimer = 0;
+    this.cellCutsceneBeat = 0;
+    this.cellCutsceneClangPlayed = false;
+    this.weapons.setViewmodelVisible(false);
+    this.touchControls.setVisible(false);
+    this.hud.setInteractPrompt(false);
+    this.hud.setCutsceneMode(true, 'OVERLORD GORDON-X9', 'GALACTIC HEAD CHEF • M.V. EPICUREAN');
+    this.hud.setObjective('HOLDING CELL #4 • Listen to Overlord Gordon-X9 (Press SPACE to skip)');
+    this.audio.playBossTauntSting();
+    this.updateCellCutsceneFrame(0);
+  }
+
+  private updateCellCutsceneFrame(dt: number): void {
+    this.cellCutsceneTimer += dt;
+    const t = this.cellCutsceneTimer;
+    this.ship.setCellCutsceneProgress(t);
+
+    // Dialogue & SFX beats synchronized to Gordon-X9's performance
+    if (this.cellCutsceneBeat === 0 && t >= 0.15) {
+      this.cellCutsceneBeat = 1;
+      this.hud.showSubtitle(
+        'OVERLORD GORDON-X9',
+        'Ah, the legendary Earth baker awakens! Your sourdough recipe is RAW — and now it belongs to the M.V. Epicurean!',
+        3.5
+      );
+    } else if (this.cellCutsceneBeat === 1 && t >= 3.65) {
+      this.cellCutsceneBeat = 2;
+      this.hud.showSubtitle(
+        'OVERLORD GORDON-X9',
+        'We snapped your pathetic Earth knife in pieces! Good luck chewing through a titanium force-field or a welded vent!',
+        3.5
+      );
+    } else if (this.cellCutsceneBeat === 2 && t >= 7.2) {
+      this.cellCutsceneBeat = 3;
+      this.audio.playBossTauntSting();
+      this.hud.showSubtitle(
+        'OVERLORD GORDON-X9',
+        'Guards! Bring me their frosting bag — I have a seven-course conquest to plate on the Bridge! HAHAHAHA!',
+        3.6
+      );
+    }
+
+    if (!this.cellCutsceneClangPlayed && t >= 4.92) {
+      this.cellCutsceneClangPlayed = true;
+      this.audio.playMetalClang();
+    }
+
+    // Smooth cinematic first-person wake-up camera rising from the cell floor toward Gordon-X9 outside the cyan glass!
+    const riseU = Math.min(1, t / 2.4);
+    const riseEase = 1 - Math.pow(1 - riseU, 3);
+    const camY = THREE.MathUtils.lerp(0.84, 1.62, riseEase);
+    const camZ = THREE.MathUtils.lerp(11.9, 11.15, riseEase);
+    const camX = THREE.MathUtils.lerp(-0.15, -0.35, riseEase) + Math.sin(t * 0.7) * 0.06;
+    const bossPos = this.ship.getCellCutsceneBossPosition();
+    const lookX = bossPos ? bossPos.x : -1.05;
+    const lookZ = bossPos ? bossPos.z : 2.55;
+    // Subtle glance toward the spinning blade arcing onto the floor while keeping Gordon-X9 framed above!
+    const bladeGlance = t > 4.35 && t < 5.55 ? Math.sin(((t - 4.35) / 1.2) * Math.PI) : 0;
+    const targetX = THREE.MathUtils.lerp(lookX, 0.05, bladeGlance * 0.32);
+    const targetY = THREE.MathUtils.lerp(2.05, 1.15, bladeGlance * 0.45);
+    const targetZ = THREE.MathUtils.lerp(lookZ, 7.6, bladeGlance * 0.25);
+
+    this.camera.position.set(camX, camY, camZ);
+    this.camera.up.set(0, 1, 0);
+    this.camera.rotation.order = 'XYZ';
+    this.camera.lookAt(targetX, targetY, targetZ);
+    // Subtle groggy wake-up head tilt that levels out as the Chef stands up
+    this.camera.rotation.z += (1 - riseEase) * 0.12;
+    this.camera.updateMatrixWorld();
+
+    if (t >= this.cellCutsceneDuration) {
+      this.endCellCutscene(false);
+    }
+  }
+
+  private endCellCutscene(silent = false): void {
+    const wasActive = this.cellCutsceneActive;
+    this.cellCutsceneActive = false;
+    this.cellCutsceneTimer = 0;
+    this.hud.setCutsceneMode(false);
+    this.hud.clearSubtitle();
+    this.ship.finishCellCutscene();
+    if (!wasActive) return;
+
+    this.camera.rotation.order = 'YXZ';
+    this.player.teleport(new THREE.Vector3(0, 0.2, 10.6), 0);
+    this.weapons.setViewmodelVisible(true);
+    if (this.mode === 'ship') {
+      this.touchControls.setVisible(true);
+      if (!silent) {
+        this.hud.showSubtitle(
+          'CHEF',
+          'Snapped my knife in pieces, huh? Let’s scavenge all 3 parts in this cell, reforge my blade at the bench, and cut my way out!',
+          5.8
+        );
+      }
+      this.updateShipObjective();
+    }
   }
 
   private handleWeaponPickup(id: WeaponId): void {
@@ -1450,19 +1633,32 @@ export class Game {
 
   private updateShipObjective(): void {
     if (this.mode !== 'ship') return;
-    if (!this.ship.cellBroken && this.player.position.z > 6.2) {
-      this.hud.setObjective(
-        'Break out of Cell #4 [E] or flank through the West Vent!',
-        new THREE.Vector3(2.4, 1.4, 6.6),
-        'CELL LOCK'
-      );
+    if (this.cellCutsceneActive) {
+      this.hud.setObjective('HOLDING CELL #4 • Listen to Overlord Gordon-X9 (Press SPACE to skip)');
       return;
     }
-    if (!this.weapons.unlocked.has('knife')) {
+    if (!this.ship.knifeAssembled) {
+      const nextPart = this.ship.getNextCellPartObjective();
+      if (nextPart) {
+        this.hud.setObjective(
+          `Holding Cell #4: Scavenge Knife Parts (${this.ship.knifePartsCollected.size}/3) — ${nextPart.label} [E]`,
+          nextPart.pos,
+          nextPart.label
+        );
+      } else {
+        this.hud.setObjective(
+          "Reforge Plasma Chef's Knife at the South Cell Workbench [E]",
+          new THREE.Vector3(0.3, 1.05, 15.1),
+          'REFORGE KNIFE'
+        );
+      }
+      return;
+    }
+    if (!this.ship.cellEscaped && this.player.position.z > 6.2 && this.player.position.x > -5.1) {
       this.hud.setObjective(
-        'Reclaim your Chef Knife from the Detention Evidence Cart',
-        new THREE.Vector3(-3.5, 1.35, 1.5),
-        'CHEF KNIFE'
+        "Escape Cell #4: STAB the Laser Lock Power Cell [LMB / E] OR SLICE the West Vent Grate!",
+        new THREE.Vector3(3.25, 1.45, 6.5),
+        'POWER CELL / VENT'
       );
       return;
     }
@@ -1565,7 +1761,42 @@ export class Game {
       }
     }
 
-    // 2. Raycast World Geometry via Rapier
+    // 2. Raycast Holding Cell #4 Destructible Targets (Stab Power Cell OR Slice Bolted West Vent Grate with Chef's Knife!)
+    if (this.mode === 'ship' && spec.id === 'knife' && this.ship.knifeAssembled) {
+      const cellTargets = this.ship.getCellMeleeTargets();
+      if (cellTargets.length > 0) {
+        this.raycaster.set(origin, dir);
+        this.raycaster.far = spec.range + (isHeavyAlt ? 1.15 : 0.75);
+        const cellHits = this.raycaster.intersectObjects(cellTargets, false);
+        let hitKind: 'lock' | 'vent' | null =
+          cellHits.length > 0 ? ((cellHits[0].object.userData.cellTarget as 'lock' | 'vent') ?? null) : null;
+        if (!hitKind) {
+          // Forgiving melee arc check so slashing/stabbing close to the Power Cell or West Vent always connects!
+          for (const obj of cellTargets) {
+            const worldCenter = obj.getWorldPosition(new THREE.Vector3());
+            const toTarget = worldCenter.clone().sub(origin);
+            const dist = toTarget.length();
+            if (dist < spec.range + (isHeavyAlt ? 1.25 : 0.85)) {
+              const dot = toTarget.divideScalar(Math.max(1e-5, dist)).dot(dir);
+              if (dot > 0.58) {
+                hitKind = (obj.userData.cellTarget as 'lock' | 'vent') ?? null;
+                break;
+              }
+            }
+          }
+        }
+        if (hitKind === 'lock') {
+          this.ship.hitCellPowerCell(isHeavyAlt ? 2 : 1);
+          return;
+        }
+        if (hitKind === 'vent') {
+          this.ship.hitCellVentGrate(isHeavyAlt ? 2 : 1);
+          return;
+        }
+      }
+    }
+
+    // 2b. Raycast World Geometry via Rapier
     const worldHit = this.physics.castWorldRay(origin, dir, spec.range, this.player.collider);
     const maxHitDist = worldHit ? worldHit.distance : spec.range;
     let endPoint = worldHit ? worldHit.point : origin.clone().addScaledVector(dir, spec.range);
@@ -1681,7 +1912,7 @@ export class Game {
     this.hud.showPause(false);
     this.hud.setRecipeBookOpen(false);
     this.input.requestLock();
-    this.touchControls.setVisible(true);
+    this.touchControls.setVisible(!this.cellCutsceneActive);
   }
 
   private toggleRecipeBook(): void {
@@ -1864,10 +2095,21 @@ export class Game {
         shortcutConsumed = true;
       }
 
-      const frozen = this.mode === 'bakery' && this.bakery.stage === 'abduction';
-      skipGrayboxPhysics = (this.mode === 'graybox' || this.mode === 'bakery') && this.grayboxCameraOverride;
+      if (this.mode === 'ship' && this.cellCutsceneActive) {
+        if (this.input.wasPressed('Space') || this.input.wasPressed('Enter')) {
+          this.endCellCutscene(false);
+          shortcutConsumed = true;
+        }
+      }
 
-      const strikeCombatActive = this.mode === 'ship' || (this.mode === 'graybox' && this.grayboxWing === 'ship' && !this.grayboxCameraOverride);
+      const frozen = (this.mode === 'bakery' && this.bakery.stage === 'abduction') || (this.mode === 'ship' && this.cellCutsceneActive);
+      skipGrayboxPhysics =
+        ((this.mode === 'graybox' || this.mode === 'bakery') && this.grayboxCameraOverride) ||
+        (this.mode === 'ship' && this.cellCutsceneActive);
+
+      const strikeCombatActive =
+        (this.mode === 'ship' && !this.cellCutsceneActive) ||
+        (this.mode === 'graybox' && this.grayboxWing === 'ship' && !this.grayboxCameraOverride);
 
       // Oven-Timer Super Activation (F)
       if (strikeCombatActive && this.input.wasPressed('KeyF')) {
@@ -2002,28 +2244,33 @@ export class Game {
           this.hud.setScreenFlash('#e8d6ff', 0);
         }
         const shipFx = this.ship.update(dt, this.player.position);
-        if (shipFx.jumpPadBoost > 0 && this.player.velocity.y < 12) {
-          this.player.velocity.y = shipFx.jumpPadBoost * 1.15;
-          this.audio.playJump(true);
-          this.hud.spawnComicPopup('BOOST!', this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), this.camera, '#2cf4e6');
-        }
-        this.enemies.update(dt, this.player.position);
-        this.updateShipZoneAndTriggers();
-
-        // Adaptive horror <-> combat <-> boss music!
-        const boss = this.enemies.getBoss();
-        if (boss) {
+        if (this.cellCutsceneActive) {
+          this.updateCellCutsceneFrame(dt);
           this.audio.setMood('boss');
-        } else if (this.enemies.getActiveCombatCount() > 0) {
-          this.audio.setMood('combat');
         } else {
-          this.audio.setMood('horror');
+          if (shipFx.jumpPadBoost > 0 && this.player.velocity.y < 12) {
+            this.player.velocity.y = shipFx.jumpPadBoost * 1.15;
+            this.audio.playJump(true);
+            this.hud.spawnComicPopup('BOOST!', this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), this.camera, '#2cf4e6');
+          }
+          this.enemies.update(dt, this.player.position);
+          this.updateShipZoneAndTriggers();
+
+          // Adaptive horror <-> combat <-> boss music!
+          const boss = this.enemies.getBoss();
+          if (boss) {
+            this.audio.setMood('boss');
+          } else if (this.enemies.getActiveCombatCount() > 0) {
+            this.audio.setMood('combat');
+          } else {
+            this.audio.setMood('horror');
+          }
         }
       }
 
       // Update Touch Controls button hints
       this.touchControls.updateState({
-        showInteract: Boolean(closest),
+        showInteract: !this.cellCutsceneActive && Boolean(closest),
         interactLabel: closest?.label,
         superReady: this.player.superCharge >= 100,
         grenadeReady: this.player.grenadeCooldown <= 0,

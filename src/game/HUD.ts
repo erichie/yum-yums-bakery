@@ -16,6 +16,7 @@ export interface HudCallbacks {
   onToggleTouch: (enabled: boolean) => void;
   onSensitivityChange: (sens: number) => void;
   onVolumeChange: (vol: number) => void;
+  onSkipCutscene?: () => void;
 }
 
 /**
@@ -62,6 +63,12 @@ export class HUD {
   private waypointLabelEl!: HTMLDivElement;
   private worldBubblesLayer!: HTMLDivElement;
   private comicPopsLayer!: HTMLDivElement;
+  private cutsceneTopBar!: HTMLDivElement;
+  private cutsceneBotBar!: HTMLDivElement;
+  private cutsceneTitleCard!: HTMLDivElement;
+  private cutsceneTitleMain!: HTMLDivElement;
+  private cutsceneTitleSub!: HTMLDivElement;
+  private skipCutsceneBtn!: HTMLButtonElement;
 
   private subtitleTimer = 0;
   private toastTimer = 0;
@@ -105,6 +112,13 @@ export class HUD {
 
     this.root.innerHTML = `
       <div id="screen-fx"></div>
+      <div class="cutscene-bar top" id="cutscene-bar-top"></div>
+      <div class="cutscene-bar bottom" id="cutscene-bar-bot"></div>
+      <div id="cutscene-title-card">
+        <div class="ct-main" id="cutscene-title-main">OVERLORD GORDON-X9</div>
+        <div class="ct-sub" id="cutscene-title-sub">GALACTIC HEAD CHEF • M.V. EPICUREAN</div>
+      </div>
+      <button type="button" id="btn-skip-cutscene">SKIP CUTSCENE <span class="kbd">SPACE</span></button>
       <div id="world-bubbles-layer"></div>
       <div id="comic-pops-layer"></div>
 
@@ -347,6 +361,17 @@ export class HUD {
     this.waypointLabelEl = this.root.querySelector('#waypoint-label')!;
     this.worldBubblesLayer = this.root.querySelector('#world-bubbles-layer')!;
     this.comicPopsLayer = this.root.querySelector('#comic-pops-layer')!;
+    this.cutsceneTopBar = this.root.querySelector('#cutscene-bar-top')!;
+    this.cutsceneBotBar = this.root.querySelector('#cutscene-bar-bot')!;
+    this.cutsceneTitleCard = this.root.querySelector('#cutscene-title-card')!;
+    this.cutsceneTitleMain = this.root.querySelector('#cutscene-title-main')!;
+    this.cutsceneTitleSub = this.root.querySelector('#cutscene-title-sub')!;
+    this.skipCutsceneBtn = this.root.querySelector('#btn-skip-cutscene')!;
+
+    this.skipCutsceneBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.callbacks.onSkipCutscene?.();
+    });
 
     // Event bindings
     this.root.querySelector('#btn-play-campaign')!.addEventListener('click', () => {
@@ -458,6 +483,21 @@ export class HUD {
     this.victoryOverlay.classList.remove('hidden');
   }
 
+  public setCutsceneMode(active: boolean, titleMain?: string, titleSub?: string): void {
+    this.root.classList.toggle('cutscene-active', active);
+    this.cutsceneTopBar.classList.toggle('active', active);
+    this.cutsceneBotBar.classList.toggle('active', active);
+    this.skipCutsceneBtn.classList.toggle('visible', active);
+    if (active && titleMain) {
+      this.cutsceneTitleMain.textContent = titleMain;
+      this.cutsceneTitleSub.textContent = titleSub ?? '';
+      this.cutsceneTitleCard.classList.add('visible');
+    } else {
+      this.cutsceneTitleCard.classList.remove('visible');
+    }
+    this.crosshairEl.style.opacity = active ? '0' : '1';
+  }
+
   public setZone(zone: string): void {
     if (this.lastZoneText === zone) return;
     this.lastZoneText = zone;
@@ -549,6 +589,11 @@ export class HUD {
     this.toastBanner.textContent = msg;
     this.toastBanner.classList.add('visible');
     this.toastTimer = duration;
+  }
+
+  public clearSubtitle(): void {
+    this.subtitleTimer = 0;
+    this.subtitleBox.classList.remove('visible');
   }
 
   public showHitmarker(crit: boolean, kill: boolean): void {
@@ -697,6 +742,10 @@ export class HUD {
       this.weaponAmmoEl.textContent = wAmmo;
     }
 
+    const slotsParent = this.slotPips[0]?.parentElement;
+    if (slotsParent) {
+      slotsParent.style.display = state.unlockedWeapons.size > 0 ? '' : 'none';
+    }
     this.slotPips.forEach((pip, i) => {
       const id = WEAPON_ORDER[i];
       if (!id) return;
@@ -750,8 +799,9 @@ export class HUD {
       const wp = this.currentWaypoint.pos.clone().project(camera);
       const dist = Math.round(state.playerPos.distanceTo(this.currentWaypoint.pos));
       if (wp.z < 1) {
-        const x = Math.max(46, Math.min(window.innerWidth - 46, (wp.x * 0.5 + 0.5) * window.innerWidth));
-        const y = Math.max(46, Math.min(window.innerHeight - 66, (-wp.y * 0.5 + 0.5) * window.innerHeight));
+        const padX = Math.max(122, window.innerWidth * 0.1);
+        const x = Math.max(padX, Math.min(window.innerWidth - padX, (wp.x * 0.5 + 0.5) * window.innerWidth));
+        const y = Math.max(54, Math.min(window.innerHeight - 72, (-wp.y * 0.5 + 0.5) * window.innerHeight));
         this.waypointEl.style.display = 'block';
         this.waypointEl.style.left = `${x}px`;
         this.waypointEl.style.top = `${y}px`;

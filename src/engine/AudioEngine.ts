@@ -625,6 +625,60 @@ export class AudioEngine {
     osc.stop(time + 0.17);
   }
 
+  public playBossTauntSting(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Deep ominous sci-fi brass growl + metallic resonance for Gordon-X9's Holding Cell arrival!
+    this.playKick(t, 0.72, this.sfxGain);
+    this.tone(72, t, 0.75, 'sawtooth', 0.24, this.sfxGain, 340);
+    this.tone(108, t + 0.04, 0.65, 'sawtooth', 0.16, this.sfxGain, 480);
+    this.tone(146, t + 0.12, 0.45, 'triangle', 0.14, this.sfxGain, 700);
+    this.noiseBurst(t + 0.02, 0.22, 900, 'bandpass', 0.22);
+  }
+
+  public playMetalClang(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Crisp metallic blade / steel vent grate clang!
+    this.noiseBurst(t, 0.14, 2400, 'bandpass', 0.36);
+    this.tone(920, t, 0.28, 'triangle', 0.22, this.sfxGain);
+    this.tone(1480, t + 0.01, 0.24, 'sine', 0.16, this.sfxGain);
+    this.tone(410, t + 0.02, 0.18, 'square', 0.10, this.sfxGain, 900);
+  }
+
+  public playKnifeForge(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Iconic mechanical snap + plasma capacitor charge + razor-steel SHING!
+    this.noiseBurst(t, 0.09, 1800, 'bandpass', 0.34);
+    this.tone(360, t, 0.16, 'sawtooth', 0.18, this.sfxGain, 1200);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(980, t + 0.08);
+    osc.frequency.exponentialRampToValueAtTime(2480, t + 0.36);
+    g.gain.setValueAtTime(0.24, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(t + 0.08);
+    osc.stop(t + 0.5);
+    this.tone(1760, t + 0.14, 0.36, 'triangle', 0.16, this.sfxGain);
+  }
+
+  public playPlasmaCut(isFinal = false): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Plasma-edge sizzle + titanium weld snap (or big electrical short-circuit explosion on final hit!)
+    this.noiseBurst(t, isFinal ? 0.42 : 0.18, isFinal ? 1600 : 2800, 'bandpass', isFinal ? 0.56 : 0.36);
+    this.tone(isFinal ? 140 : 620, t, isFinal ? 0.45 : 0.16, 'sawtooth', isFinal ? 0.34 : 0.20, this.sfxGain, 1800);
+    if (isFinal) {
+      this.playKick(t, 0.85, this.sfxGain);
+      this.tone(880, t + 0.03, 0.32, 'square', 0.16, this.sfxGain, 2100);
+      this.tone(1320, t + 0.08, 0.28, 'triangle', 0.18, this.sfxGain);
+    }
+  }
+
   private tone(
     freq: number,
     time: number,

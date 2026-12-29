@@ -1768,8 +1768,13 @@ export class EnemySystem {
 
       this.updateEnemyVisualFeedback(e, dt);
 
-      // Proximity Alert + Squad Alert Propagation!
-      if (!e.alerted && dist < e.aggroRange && verticalDiff < 4.5) {
+      // Proximity Alert + Squad Alert Propagation (requires true Line of Sight for non-bosses so enemies never aggro through sealed Cell #4!)
+      if (
+        !e.alerted &&
+        dist < e.aggroRange &&
+        verticalDiff < 4.5 &&
+        (e.type === 'boss' || this.hasLineOfSight(e.position, playerPos))
+      ) {
         e.alerted = true;
         e.aiState = 'alert';
         e.stateTimer = 0.34;

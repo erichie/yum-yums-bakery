@@ -1142,3 +1142,111 @@ body,
     font-size: 0.84rem;
   }
 }
+
+/* Cinematic Cutscene Letterbox & Skip Control */
+.cutscene-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #06070d;
+  z-index: 26;
+  pointer-events: none;
+  transition: height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  border-color: var(--cyan);
+}
+.cutscene-bar.top {
+  top: 0;
+  border-bottom: 0 solid rgba(44, 244, 230, 0.45);
+}
+.cutscene-bar.bottom {
+  bottom: 0;
+  border-top: 0 solid rgba(44, 244, 230, 0.45);
+}
+.cutscene-bar.active {
+  height: 9.5vh;
+}
+.cutscene-bar.top.active {
+  border-bottom-width: 2px;
+}
+.cutscene-bar.bottom.active {
+  border-top-width: 2px;
+}
+
+/* Hide gameplay HUD panels during cinema cutscenes so letterbox framing stays 100% pure! */
+#hud-root.cutscene-active .hud-top-left,
+#hud-root.cutscene-active .hud-top-right,
+#hud-root.cutscene-active .hud-bottom-left,
+#hud-root.cutscene-active .hud-bottom-right,
+#hud-root.cutscene-active #crosshair,
+#hud-root.cutscene-active #waypoint-marker,
+#hud-root.cutscene-active #interact-prompt {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.25s ease;
+}
+#hud-root.cutscene-active #subtitle-box {
+  bottom: 11.4vh;
+  z-index: 29;
+}
+
+#cutscene-title-card {
+  position: fixed;
+  left: 26px;
+  top: 11.4vh;
+  transform: translateX(-14px) scale(0.94);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 28;
+  background: rgba(14, 10, 26, 0.92);
+  border: 3px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--frosting), -3px -3px 0 var(--cyan);
+  padding: 8px 18px;
+  text-align: left;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+#cutscene-title-card.visible {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
+#cutscene-title-card .ct-main {
+  font-family: 'Bangers', cursive;
+  font-size: clamp(1.35rem, 2.8vw, 2.1rem);
+  letter-spacing: 0.09em;
+  color: var(--amber);
+  line-height: 1.05;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+#cutscene-title-card .ct-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+#btn-skip-cutscene {
+  position: fixed;
+  right: 18px;
+  bottom: 2.2vh;
+  z-index: 30;
+  display: none;
+  pointer-events: auto;
+  background: rgba(16, 13, 30, 0.9);
+  color: var(--cream);
+  border: 2px solid var(--cyan);
+  box-shadow: 3px 3px 0 var(--ink);
+  padding: 6px 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  user-select: none;
+}
+#btn-skip-cutscene.visible {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

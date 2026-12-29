@@ -2036,3 +2036,248 @@ export function createVolumetricMistBank(
   }
   return g;
 }
+
+/**
+ * Holding Cell #4 Armored Prison Bunk Shelf (bolted to the SW cell wall with ribbed cryo-foam pad & dented meal tray!)
+ */
+export function createHoldingCellBunk(mats: ShipPaletteMats): THREE.Group {
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.14, 1.05), mats.gunmetalRib);
+  frame.position.y = 0.58;
+  frame.castShadow = true;
+  frame.receiveShadow = true;
+  addInkOutline(frame, 1.02);
+  const padMat = createStylizedMaterial({ color: 0x3b4859, roughness: 0.78, rimColor: 0x62c6e8, rimStrength: 0.22 });
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.12, 0.88), padMat);
+  pad.position.set(0, 0.70, 0.02);
+  addInkOutline(pad, 1.02);
+  // 2 heavy angled wall-support gusset brackets
+  for (const sx of [-0.95, 0.95]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.16), mats.gunmetalTrim);
+    leg.position.set(sx, 0.29, 0.38);
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.76, 0.12), mats.gunmetalTrim);
+    brace.position.set(sx, 0.34, 0.02);
+    brace.rotation.x = 0.72;
+    g.add(leg, brace);
+  }
+  // Small dented stainless alien ration tray resting at right end of bunk
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.03, 0.34), mats.stainlessSteel);
+  tray.position.set(0.76, 0.78, 0.08);
+  tray.rotation.y = 0.18;
+  g.add(frame, pad, tray);
+  return g;
+}
+
+/**
+ * Holding Cell #4 Scrap Assembly Workbench on South Wall (lights up bright cyan blueprint glow once all 3 knife parts are found!)
+ */
+export function createCellWorkbench(mats: ShipPaletteMats): {
+  group: THREE.Group;
+  holoPadMat: THREE.MeshBasicMaterial;
+  setReady: (ready: boolean) => void;
+} {
+  const g = new THREE.Group();
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.92), mats.stainlessSteel);
+  slab.position.y = 0.92;
+  slab.castShadow = true;
+  slab.receiveShadow = true;
+  addInkOutline(slab, 1.02);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.86, 0.78), mats.gunmetalRib);
+  body.position.y = 0.45;
+  addInkOutline(body, 1.02);
+  const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.26), mats.gunmetalTrim);
+  clamp.position.set(-0.78, 1.06, 0.16);
+  addInkOutline(clamp, 1.03);
+  const holoPadMat = new THREE.MeshBasicMaterial({
+    color: 0xffa838,
+    transparent: true,
+    opacity: 0.48,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const holoPad = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.56), holoPadMat);
+  holoPad.rotation.x = -Math.PI / 2;
+  holoPad.position.set(0.18, 0.99, 0.02);
+  holoPad.userData.skipNormalOutline = true;
+  holoPad.layers.set(LAYER_SKIP_NORMAL);
+  // Subtle silhouette guide slots on the assembly mat
+  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x4ef6ff, transparent: true, opacity: 0.65 });
+  const guideBar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.015, 0.08), outlineMat);
+  guideBar.position.set(0.18, 0.995, 0.02);
+  // Overhead industrial gooseneck worklamp illuminating the Cell Workbench & South cell wall!
+  const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.92, 8), mats.gunmetalTrim);
+  lampPost.position.set(0.88, 1.38, -0.34);
+  const lampHood = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 0.24), mats.gunmetalRib);
+  lampHood.position.set(0.18, 1.84, -0.18);
+  addInkOutline(lampHood, 1.03);
+  const lampTube = new THREE.Mesh(
+    new THREE.BoxGeometry(1.02, 0.055, 0.14),
+    new THREE.MeshBasicMaterial({ color: 0xffe4a0 })
+  );
+  lampTube.position.set(0.18, 1.77, -0.16);
+  lampTube.userData.skipNormalOutline = true;
+  g.add(slab, body, clamp, holoPad, guideBar, lampPost, lampHood, lampTube);
+
+  const setReady = (ready: boolean) => {
+    holoPadMat.color.setHex(ready ? 0x4ef6ff : 0xffa838);
+    holoPadMat.opacity = ready ? 0.82 : 0.42;
+  };
+  return { group: g, holoPadMat, setReady };
+}
+
+/**
+ * 3 Distinct Scavengeable Chef's Knife Parts inside Holding Cell #4:
+ * - 'handle': Contoured Walnut Knife Handle & Brass Full-Tang Spine (on Cell Bunk)
+ * - 'blade': Snapped Forged Japanese Santoku Steel Blade (tossed by Gordon-X9 onto cell floor!)
+ * - 'capacitor': Sparking Alien Plasma Capacitor Core (wedged in East wall junction box!)
+ */
+export function createKnifePartProp(part: 'handle' | 'blade' | 'capacitor'): THREE.Group {
+  const g = new THREE.Group();
+  const steelMat = createStylizedMaterial({ color: 0xe2ecf6, metalness: 0.86, roughness: 0.14, rimColor: 0xffffff, rimStrength: 0.6 });
+  const woodMat = createStylizedMaterial({ color: 0x7c4622, roughness: 0.52, rimColor: 0xffd296, rimStrength: 0.42 });
+  const brassMat = createStylizedMaterial({ color: 0xdca84a, metalness: 0.78, roughness: 0.24, rimColor: 0xfff0b8 });
+  const cyanMat = new THREE.MeshBasicMaterial({ color: 0x52f6ff });
+
+  if (part === 'handle') {
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.068, 0.085), woodMat);
+    addInkOutline(grip, 1.05);
+    const tang = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.042, 0.036), steelMat);
+    tang.position.x = 0.24;
+    const bolster = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.085, 0.092), brassMat);
+    bolster.position.x = 0.16;
+    for (const rx of [-0.10, 0.0, 0.08]) {
+      const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.092, 8), brassMat);
+      rivet.rotation.x = Math.PI / 2;
+      rivet.position.x = rx;
+      g.add(rivet);
+    }
+    g.add(grip, tang, bolster);
+  } else if (part === 'blade') {
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(-0.34, -0.065);
+    bladeShape.lineTo(0.28, -0.052);
+    bladeShape.quadraticCurveTo(0.40, -0.01, 0.42, 0.058);
+    bladeShape.lineTo(-0.32, 0.062);
+    bladeShape.lineTo(-0.36, 0.01);
+    bladeShape.closePath();
+    const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 1 });
+    bladeGeo.center();
+    const blade = new THREE.Mesh(bladeGeo, steelMat);
+    blade.rotation.x = -Math.PI / 2;
+    blade.scale.setScalar(1.38);
+    addInkOutline(blade, 1.06);
+    const edgeGlow = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.018, 0.024), new THREE.MeshBasicMaterial({ color: 0xffd258 }));
+    edgeGlow.position.set(0.02, 0.018, 0.088);
+    g.add(blade, edgeGlow);
+  } else {
+    // Glowing Alien Plasma Capacitor Core (glass vial + brass end-caps + electric cyan core!)
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.34, 12), cyanMat);
+    core.rotation.z = Math.PI / 2;
+    const shell = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.092, 0.092, 0.30, 12),
+      createStylizedMaterial({ color: 0x3ef4ff, transparent: true, opacity: 0.36, roughness: 0.1, rimColor: 0xffffff })
+    );
+    shell.rotation.z = Math.PI / 2;
+    shell.userData.skipNormalOutline = true;
+    for (const sx of [-0.18, 0.18]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.096, 0.06, 12), brassMat);
+      cap.rotation.z = Math.PI / 2;
+      cap.position.x = sx;
+      addInkOutline(cap, 1.05);
+      g.add(cap);
+    }
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 6, 14), brassMat);
+    coil.rotation.y = Math.PI / 2;
+    g.add(core, shell, coil);
+  }
+
+  // Diegetic pulsing floor/shelf beacon halo so every part reads effortlessly inside the dark cell!
+  const halo = new THREE.Mesh(
+    new THREE.RingGeometry(0.32, 0.44, 24),
+    new THREE.MeshBasicMaterial({
+      color: part === 'capacitor' ? 0x52f6ff : 0xffbe48,
+      transparent: true,
+      opacity: 0.84,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.y = -0.06;
+  halo.userData.skipNormalOutline = true;
+  halo.layers.set(LAYER_SKIP_NORMAL);
+  g.add(halo);
+  return g;
+}
+
+/**
+ * Heavy Bolted Industrial West Vent Grate sealing the Holding Cell #4 Flank Vent!
+ * Features 4 glowing red titanium weld-bolts that shear off as the player slices it with their Plasma Chef's Knife!
+ */
+export function createBoltedVentGrate(mats: ShipPaletteMats): {
+  group: THREE.Group;
+  bolts: THREE.Mesh[];
+  hitMeshes: THREE.Object3D[];
+} {
+  const g = new THREE.Group();
+  const w = 2.94;
+  const h = 2.12;
+  const hitMeshes: THREE.Object3D[] = [];
+
+  // Heavy outer riveted steel grate frame (faces +X into Holding Cell #4 when placed at x = -5.0!)
+  const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, w), mats.gunmetalTrim);
+  frameTop.position.set(0, h * 0.5 - 0.09, 0);
+  const frameBot = frameTop.clone();
+  frameBot.position.set(0, -h * 0.5 + 0.09, 0);
+  const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.16, h, 0.18), mats.gunmetalTrim);
+  frameL.position.set(0, 0, -w * 0.5 + 0.09);
+  const frameR = frameL.clone();
+  frameR.position.set(0, 0, w * 0.5 - 0.09);
+  addInkOutline(frameTop, 1.02);
+  addInkOutline(frameBot, 1.02);
+  g.add(frameTop, frameBot, frameL, frameR);
+
+  // 7 Angled Heavy Gunmetal Ventilation Louver Slats + Central Vertical Spine Bar
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.14, h - 0.2, 0.14), mats.gunmetalRib);
+  g.add(spine);
+  for (let i = 0; i < 7; i++) {
+    const sy = -h * 0.36 + (i / 6) * (h * 0.72);
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.10, w - 0.24), mats.gunmetalRib);
+    slat.position.set(0, sy, 0);
+    slat.rotation.z = 0.36;
+    slat.userData.cellTarget = 'vent';
+    hitMeshes.push(slat);
+    g.add(slat);
+  }
+  // Invisible easy-raycast melee hit proxy covering the whole grate face
+  const proxy = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, h, w),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  proxy.userData.cellTarget = 'vent';
+  hitMeshes.push(proxy);
+  g.add(proxy);
+
+  // 4 Glowing Red Plasma-Welded Corner Titanium Bolts (top 2 pop on Hit 1, bottom 2 shear off on Hit 2!)
+  const boltMat = new THREE.MeshBasicMaterial({ color: 0xff3b52 });
+  const boltCoords: [number, number][] = [
+    [h * 0.42, -w * 0.42],
+    [h * 0.42, w * 0.42],
+    [-h * 0.42, -w * 0.42],
+    [-h * 0.42, w * 0.42],
+  ];
+  const bolts: THREE.Mesh[] = [];
+  for (const [by, bz] of boltCoords) {
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.24, 8), boltMat);
+    bolt.rotation.z = Math.PI / 2;
+    bolt.position.set(0.04, by, bz);
+    addInkOutline(bolt, 1.06);
+    bolt.userData.cellTarget = 'vent';
+    bolts.push(bolt);
+    hitMeshes.push(bolt);
+    g.add(bolt);
+  }
+
+  return { group: g, bolts, hitMeshes };
+}

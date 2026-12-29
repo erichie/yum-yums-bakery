@@ -9,13 +9,16 @@ import { Interactable } from './BakeryPrologue';
 import { WEAPON_SPECS, WeaponId } from './WeaponTypes';
 import { RECIPE_PAGES } from './NarrativeData';
 import { ModelFactory } from './ModelFactory';
+import type { EnemyRig } from './EnemyModels';
 import { createHoldingCellLaserLock, createRecipePedestal, createStandMixer } from './HeroProps';
 import {
   createAtriumReactorCore,
   createBioSpiceVat,
+  createBoltedVentGrate,
   createBridgeSideBalconyBay,
   createCathedralBulkheadArch,
   createCatwalkSupportGirder,
+  createCellWorkbench,
   createConveyorDeckSpine,
   createDiegeticWeaponPickup,
   createEvidenceCart,
@@ -25,7 +28,9 @@ import {
   createFreightContainer,
   createFrostedBioCactus,
   createHangingPotHookRack,
+  createHoldingCellBunk,
   createIndustrialPrepTable,
+  createKnifePartProp,
   createLowGroundMistPlane,
   createOctagonalPortalFrame,
   createShatteredCellBarrier,
@@ -189,11 +194,16 @@ export interface ShipPickup {
   collected: boolean;
 }
 
+export type KnifePartId = 'handle' | 'blade' | 'capacitor';
+
 export interface AlienShipCallbacks {
   onPickupWeapon: (id: WeaponId) => void;
   onPickupPage: (pageId: number) => void;
   onPickupMedkit: () => void;
-  onCellBreakout: () => void;
+  onCellBreakout: (method: 'lock' | 'vent') => void;
+  onKnifePartCollected?: (part: KnifePartId, count: number) => void;
+  onCraftChefKnife?: () => void;
+  onCellHitEffect?: (kind: 'lock' | 'vent', isFinal: boolean, worldPos: THREE.Vector3) => void;
   onCouplingActivated: (side: 'west' | 'east', total: number) => void;
   onNorthDoorOpen: () => void;
   onEscapeShip: () => void;
@@ -226,14 +236,28 @@ export class AlienShipBuilder {
   public jumpPads: { position: THREE.Vector3; boostY: number; radius: number }[] = [];
 
   public cellBroken = false;
+  public ventCut = false;
+  public knifeAssembled = false;
+  public knifePartsCollected = new Set<KnifePartId>();
+  public ventHits = 0;
+  public lockHits = 0;
   public westCouplingActive = false;
   public eastCouplingActive = false;
   public northDoorOpen = false;
   public bossTriggered = false;
   public escapeUnlocked = false;
 
+  public get cellEscaped(): boolean {
+    return this.cellBroken || this.ventCut;
+  }
+
   private cellBarrierMeshes: THREE.Object3D[] = [];
   private cellLaserLock: ReturnType<typeof createHoldingCellLaserLock> | null = null;
+  private cellLockHitProxy: THREE.Mesh | null = null;
+  private ventGrate: ReturnType<typeof createBoltedVentGrate> | null = null;
+  private cellWorkbench: ReturnType<typeof createCellWorkbench> | null = null;
+  private knifePartMeshes: Partial<Record<KnifePartId, THREE.Group>> = {};
+  private cellCutsceneBossRig: EnemyRig | null = null;
   private northDoorMesh: THREE.Object3D | null = null;
   private westCouplingMesh: THREE.Mesh | null = null;
   private eastCouplingMesh: THREE.Mesh | null = null;
@@ -327,6 +351,11 @@ export class AlienShipBuilder {
     this.jumpPads = [];
     this.cellBarrierMeshes = [];
     this.cellLaserLock = null;
+    this.cellLockHitProxy = null;
+    this.ventGrate = null;
+    this.cellWorkbench = null;
+    this.knifePartMeshes = {};
+    this.cellCutsceneBossRig = null;
     this.northDoorMesh = null;
     this.westCouplingMesh = null;
     this.eastCouplingMesh = null;
@@ -344,6 +373,11 @@ export class AlienShipBuilder {
     this.dispose();
     this.physicsRef = physics;
     this.cellBroken = false;
+    this.ventCut = false;
+    this.knifeAssembled = false;
+    this.knifePartsCollected.clear();
+    this.ventHits = 0;
+    this.lockHits = 0;
     this.westCouplingActive = false;
     this.eastCouplingActive = false;
     this.northDoorOpen = false;
@@ -758,7 +792,8 @@ export class AlienShipBuilder {
     addBox(-5, 2.25, 7.75, 0.6, 4.5, 3.5, hullMat, true);
     addBox(-5, 2.25, 14.25, 0.6, 4.5, 3.5, hullMat, true);
     addBox(-5, 3.35, 11, 0.6, 2.3, 3.0, hullMat, true);
-    addBox(-5, 2.22, 11, 0.72, 0.16, 3.0, amberVentMat, false);
+    const ventLintl = addBox(-5, 2.22, 11, 0.72, 0.18, 3.04, hazardMat, false);
+    addInkOutline(ventLintl, 1.02);
 
     // West Secret Flank Vent Alley (X: -13..-5, Z: +6..+13, H: 3.6m)
     addBox(-9, -0.25, 9.5, 8, 0.5, 7, floorMat, true);
@@ -780,9 +815,9 @@ export class AlienShipBuilder {
       this.cellBarrierMeshes.push(bm);
     }
 
-    // Holding Cell Interior Rib + Ceiling Pipes + Wet Cryo Caustic Floor Accent + Warm Amber Door Glow!
+    // Holding Cell Interior Rib (placed cleanly at Z=14.3 so the West Vent at Z=11.0 is 100% unobstructed!) + Wet Cryo Caustic Floor Accent!
     const cellRib = createCathedralBulkheadArch(9.6, 4.35, 'corridor', shipMats, 4.5);
-    cellRib.position.set(0, 0, 11.2);
+    cellRib.position.set(0, 0, 14.3);
     this.group.add(cellRib);
     const cellCausticMat = createWaterCausticsMaterial({
       baseColor: 0x04121c,
@@ -821,14 +856,137 @@ export class AlienShipBuilder {
     this.cellLaserLock.group.position.set(3.25, 1.45, 6.46);
     this.group.add(this.cellLaserLock.group);
     physics.addStaticBox(3.25, 1.45, 6.46, 0.62, 0.78, 0.28);
+    // Invisible melee/stab hit proxy right over the Laser Lock Power Cell so swinging/stabbing it with the Chef's Knife registers cleanly!
+    this.cellLockHitProxy = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 1.15, 0.65),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    this.cellLockHitProxy.position.set(3.25, 1.45, 6.56);
+    this.cellLockHitProxy.userData.cellTarget = 'lock';
+    this.group.add(this.cellLockHitProxy);
     this.interactables.push({
       id: 'cell_override',
-      label: 'OVERLOAD CELL FORCE-FIELD [E]',
+      label: 'POWER CELL LOCKED — NEED PLASMA CHEF KNIFE',
       position: new THREE.Vector3(2.8, 1.45, 6.6),
       radius: 3.4,
       active: true,
-      onInteract: () => this.openHoldingCell(),
+      onInteract: () => {
+        if (!this.knifeAssembled) {
+          this.callbacks.onToast(`NEED CHEF'S KNIFE! (${this.knifePartsCollected.size}/3 PARTS)`);
+          this.callbacks.onSubtitle(
+            'CHEF',
+            `Armored power cell is fused shut! I need to piece together my Plasma Chef's Knife (${this.knifePartsCollected.size}/3 parts) to jam straight into it!`,
+            4.5
+          );
+          return;
+        }
+        this.hitCellPowerCell(2);
+      },
     });
+
+    // =========================================================================
+    // HOLDING CELL #4 ESCAPE PUZZLE PROPS:
+    // Bolted West Vent Grate + Cell Bunk + Scrap Assembly Workbench + 3 Scattered Knife Parts!
+    // =========================================================================
+    // 1. Heavy Bolted West Vent Grate physically sealing X = -5.0, Z = 11.0 until sliced with the Plasma Chef's Knife!
+    this.ventGrate = createBoltedVentGrate(shipMats);
+    this.ventGrate.group.position.set(-4.92, 1.09, 11.0);
+    this.group.add(this.ventGrate.group);
+    physics.addStaticBox(-5.0, 1.1, 11.0, 0.45, 2.2, 3.0, 'vent_grate');
+    this.interactables.push({
+      id: 'cell_vent_grate',
+      label: 'BOLTED VENT GRATE — NEED PLASMA CHEF KNIFE',
+      position: new THREE.Vector3(-4.5, 1.1, 11.0),
+      radius: 2.8,
+      active: true,
+      onInteract: () => {
+        if (!this.knifeAssembled) {
+          this.callbacks.onToast(`WELDED SHUT! NEED CHEF'S KNIFE (${this.knifePartsCollected.size}/3 PARTS)`);
+          this.callbacks.onSubtitle(
+            'CHEF',
+            `Heavy titanium weld-bolts! Once I reforge my Plasma Chef's Knife (${this.knifePartsCollected.size}/3 parts), I can slice straight through this grate!`,
+            4.5
+          );
+          return;
+        }
+        this.hitCellVentGrate(2);
+      },
+    });
+
+    // 2. Armored Steel Prison Bunk (SW corner) + Walnut Knife Handle & Brass Tang (Part 1/3)
+    const cellBunk = createHoldingCellBunk(shipMats);
+    cellBunk.position.set(-3.2, 0, 14.55);
+    this.group.add(cellBunk);
+    physics.addStaticBox(-3.2, 0.38, 14.55, 2.35, 0.76, 1.05);
+
+    const handleProp = createKnifePartProp('handle');
+    handleProp.position.set(-3.35, 0.84, 14.48);
+    handleProp.rotation.y = 0.42;
+    this.group.add(handleProp);
+    this.knifePartMeshes.handle = handleProp;
+    this.interactables.push({
+      id: 'knife_part_handle',
+      label: 'SCAVENGE WALNUT KNIFE HANDLE',
+      position: new THREE.Vector3(-3.35, 0.9, 14.48),
+      radius: 2.6,
+      active: true,
+      onInteract: () => this.collectKnifePart('handle'),
+    });
+
+    // 3. Snapped Forged Steel Blade resting on floor tray where Overlord Gordon-X9 tosses it! (Part 2/3)
+    const bladeProp = createKnifePartProp('blade');
+    bladeProp.position.set(0.35, 0.14, 8.85);
+    bladeProp.rotation.y = -0.65;
+    this.group.add(bladeProp);
+    this.knifePartMeshes.blade = bladeProp;
+    this.interactables.push({
+      id: 'knife_part_blade',
+      label: 'SCAVENGE SNAPPED STEEL BLADE',
+      position: new THREE.Vector3(0.35, 0.45, 8.85),
+      radius: 2.6,
+      active: true,
+      onInteract: () => this.collectKnifePart('blade'),
+    });
+
+    // 4. Cracked East Wall Conduit Junction Box + Glowing Alien Plasma Capacitor Core! (Part 3/3)
+    const eastJunction = addBox(4.56, 1.15, 13.2, 0.34, 0.72, 0.62, shipMats.gunmetalTrim, false);
+    addInkOutline(eastJunction, 1.03);
+    const capProp = createKnifePartProp('capacitor');
+    capProp.position.set(4.24, 1.15, 13.2);
+    capProp.rotation.y = Math.PI / 2;
+    this.group.add(capProp);
+    this.knifePartMeshes.capacitor = capProp;
+    this.interactables.push({
+      id: 'knife_part_capacitor',
+      label: 'PRY LOOSE ALIEN PLASMA CAPACITOR',
+      position: new THREE.Vector3(4.1, 1.15, 13.2),
+      radius: 2.8,
+      active: true,
+      onInteract: () => this.collectKnifePart('capacitor'),
+    });
+
+    // 5. South Wall Scrap Assembly Workbench — Reforge all 3 parts into the Plasma Chef's Knife!
+    this.cellWorkbench = createCellWorkbench(shipMats);
+    this.cellWorkbench.group.position.set(0.3, 0, 15.1);
+    this.group.add(this.cellWorkbench.group);
+    physics.addStaticBox(0.3, 0.48, 15.1, 2.2, 0.96, 0.92);
+    this.interactables.push({
+      id: 'cell_assemble_knife',
+      label: 'CELL WORKBENCH — SCAVENGE KNIFE PARTS (0/3)',
+      position: new THREE.Vector3(0.3, 1.05, 14.8),
+      radius: 2.8,
+      active: true,
+      onInteract: () => this.assembleChefKnife(),
+    });
+    // Warm tungsten overhead worklight illuminating the Cell Bunk, Workbench, & 3 scavengeable knife parts!
+    addLightAnchor(0.1, 3.15, 13.8, 0xffd28c, 30, 16, false);
+
+    // 6. In-Engine Cutscene Overlord Gordon-X9 Actor (stands right outside Cell #4 glass during Act 2 opening taunt!)
+    this.cellCutsceneBossRig = ModelFactory.createBossGordonX9Model();
+    this.cellCutsceneBossRig.group.position.set(-1.05, 0.0, 2.55);
+    this.cellCutsceneBossRig.group.scale.setScalar(0.95);
+    this.cellCutsceneBossRig.group.visible = false;
+    this.group.add(this.cellCutsceneBossRig.group);
 
     // Main 2-Tier Cellblock Arena (X: -14..+14, Z: +6..-16, H: 8.0m)
     addBox(0, -0.25, -5, 28, 0.5, 22, floorMat, true);
@@ -843,13 +1001,13 @@ export class AlienShipBuilder {
     addBox(9.5, 4.0, -16, 9, 8.0, 0.6, hullMat, true);
     addBox(0, 6.3, -16, 10, 3.4, 0.6, hullMat, true);
 
-    // Wheeled Stainless-Steel Culinary Evidence Cart right beside Cell #4 + Real 3D Chef's Knife on its Top Tray!
+    // Wheeled Stainless-Steel Culinary Evidence Cart parked left of Cell #4 (clean cutscene silhouette + bonus Cryo-Medkit!)
     const evidenceCart = createEvidenceCart(shipMats);
-    evidenceCart.position.set(-2.35, 0, 3.6);
-    evidenceCart.rotation.y = 0.22;
+    evidenceCart.position.set(-4.35, 0, 2.2);
+    evidenceCart.rotation.y = 0.34;
     this.group.add(evidenceCart);
-    physics.addStaticBox(-2.35, 0.5, 3.6, 1.8, 1.0, 1.2);
-    this.spawnWeaponPickup('knife', new THREE.Vector3(-2.35, 1.14, 3.6));
+    physics.addStaticBox(-4.35, 0.5, 2.2, 1.8, 1.0, 1.2);
+    this.spawnMedkit(new THREE.Vector3(-4.35, 1.28, 2.2));
     const detCrate1 = createFreightContainer(2.2, 1.4, 1.8, 'hazard', shipMats);
     detCrate1.position.set(3.6, 0.7, -3.5);
     this.group.add(detCrate1);
@@ -863,10 +1021,13 @@ export class AlienShipBuilder {
     addPagePedestalBase(1, 11.2, 0.0, -7.5, 0xffae2b);
     this.spawnPagePickup(1, new THREE.Vector3(11.2, 1.2, -7.5));
 
-    // Upper Security Catwalk (Y = 3.8m) + Industrial Handrails + West Stepped Ramp + East Jump Pad
+    // Upper Security Catwalk (Y = 3.8m) + Bright Edge Trim + Industrial Handrails + West Stepped Ramp + East Jump Pad
     addBox(0, 3.8, -14, 28, 0.42, 4.0, catwalkMat, true);
+    addBox(0, 3.82, -11.98, 28, 0.14, 0.12, cyanHoloMat, false);
     addBox(-11.75, 3.8, -8, 4.5, 0.42, 8.0, catwalkMat, true);
+    addBox(-9.52, 3.82, -8, 0.12, 0.14, 8.0, cyanHoloMat, false);
     addBox(11.75, 3.8, -5.5, 4.5, 0.42, 13.0, catwalkMat, true);
+    addBox(9.52, 3.82, -5.5, 0.12, 0.14, 13.0, cyanHoloMat, false);
     addHandrail(-9.6, -12.05, 9.6, -12.05, 4.01);
     addHandrail(-9.55, -12.05, -9.55, -4.1, 4.01);
     addHandrail(9.55, -12.05, 9.55, 0.9, 4.01);
@@ -2114,6 +2275,13 @@ export class AlienShipBuilder {
     const excludeRoots: (THREE.Object3D | null | undefined)[] = [
       ...this.cellBarrierMeshes,
       this.cellLaserLock?.group,
+      this.cellLockHitProxy,
+      this.ventGrate?.group,
+      this.cellWorkbench?.group,
+      this.knifePartMeshes.handle,
+      this.knifePartMeshes.blade,
+      this.knifePartMeshes.capacitor,
+      this.cellCutsceneBossRig?.group,
       this.northDoorMesh,
       this.westCouplingMesh,
       this.eastCouplingMesh,
@@ -2390,6 +2558,157 @@ export class AlienShipBuilder {
     });
   }
 
+  public getCellMeleeTargets(): THREE.Object3D[] {
+    const out: THREE.Object3D[] = [];
+    if (!this.cellBroken && this.cellLockHitProxy) {
+      out.push(this.cellLockHitProxy);
+    }
+    if (!this.ventCut && this.ventGrate) {
+      out.push(...this.ventGrate.hitMeshes);
+    }
+    return out;
+  }
+
+  public getNextCellPartObjective(): { pos: THREE.Vector3; label: string } | null {
+    if (!this.knifePartsCollected.has('blade')) {
+      return { pos: new THREE.Vector3(0.35, 0.5, 8.85), label: 'BROKEN BLADE' };
+    }
+    if (!this.knifePartsCollected.has('handle')) {
+      return { pos: new THREE.Vector3(-3.35, 0.9, 14.48), label: 'KNIFE HANDLE' };
+    }
+    if (!this.knifePartsCollected.has('capacitor')) {
+      return { pos: new THREE.Vector3(4.1, 1.15, 13.2), label: 'PLASMA CORE' };
+    }
+    return null;
+  }
+
+  public collectKnifePart(part: KnifePartId): void {
+    if (this.knifePartsCollected.has(part)) return;
+    this.knifePartsCollected.add(part);
+    const mesh = this.knifePartMeshes[part];
+    if (mesh) mesh.visible = false;
+    const inter = this.interactables.find((i) => i.id === `knife_part_${part}`);
+    if (inter) inter.active = false;
+
+    const count = this.knifePartsCollected.size;
+    const benchInter = this.interactables.find((i) => i.id === 'cell_assemble_knife');
+    if (benchInter) {
+      benchInter.label =
+        count >= 3
+          ? 'REFORGE PLASMA CHEF KNIFE AT BENCH'
+          : `CELL WORKBENCH — SCAVENGE KNIFE PARTS (${count}/3)`;
+    }
+    if (count >= 3) {
+      this.cellWorkbench?.setReady(true);
+    }
+    const partNames: Record<KnifePartId, string> = {
+      handle: 'Walnut Handle & Brass Tang',
+      blade: 'Snapped Forged Steel Blade',
+      capacitor: 'Alien Plasma Capacitor Core',
+    };
+    this.callbacks.onToast(`KNIFE PART (${count}/3): ${partNames[part].toUpperCase()}`);
+    if (count < 3) {
+      this.callbacks.onSubtitle(
+        'CHEF',
+        `Got the ${partNames[part]} (${count}/3)! Search Cell #4 for the remaining pieces.`,
+        4.0
+      );
+    } else {
+      this.callbacks.onSubtitle(
+        'CHEF',
+        "All 3 pieces! Now get to the Cell Workbench on the back wall to reforge my Plasma Chef's Knife!",
+        4.8
+      );
+    }
+    this.callbacks.onKnifePartCollected?.(part, count);
+  }
+
+  public assembleChefKnife(silent = false): boolean {
+    if (this.knifeAssembled) return true;
+    if (this.knifePartsCollected.size < 3 && !silent) {
+      const missing: string[] = [];
+      if (!this.knifePartsCollected.has('blade')) missing.push('Snapped Blade (front floor)');
+      if (!this.knifePartsCollected.has('handle')) missing.push('Walnut Handle (SW bunk)');
+      if (!this.knifePartsCollected.has('capacitor')) missing.push('Plasma Core (East wall box)');
+      this.callbacks.onToast(`NEED ALL 3 PARTS (${this.knifePartsCollected.size}/3)`);
+      this.callbacks.onSubtitle('CHEF', `Still missing: ${missing.join(', ')}!`, 4.4);
+      return false;
+    }
+    this.knifeAssembled = true;
+    for (const part of ['handle', 'blade', 'capacitor'] as KnifePartId[]) {
+      this.knifePartsCollected.add(part);
+      const m = this.knifePartMeshes[part];
+      if (m) m.visible = false;
+      const pInter = this.interactables.find((i) => i.id === `knife_part_${part}`);
+      if (pInter) pInter.active = false;
+    }
+    const benchInter = this.interactables.find((i) => i.id === 'cell_assemble_knife');
+    if (benchInter) benchInter.active = false;
+    this.cellWorkbench?.setReady(false);
+
+    // Upgrade both exit interact prompts now that the player wields the Plasma Chef's Knife!
+    const lockInter = this.interactables.find((i) => i.id === 'cell_override');
+    if (lockInter && !this.cellBroken) lockInter.label = 'STAB POWER CELL WITH CHEF KNIFE [LMB / E]';
+    const ventInter = this.interactables.find((i) => i.id === 'cell_vent_grate');
+    if (ventInter && !this.ventCut) ventInter.label = 'SLICE OPEN BOLTED WEST VENT GRATE [LMB / E]';
+
+    if (!silent) {
+      this.callbacks.onCraftChefKnife?.();
+    }
+    return true;
+  }
+
+  public hitCellPowerCell(hits = 1): boolean {
+    if (this.cellBroken || !this.knifeAssembled) return false;
+    this.lockHits = Math.min(2, this.lockHits + hits);
+    const isFinal = this.lockHits >= 2;
+    this.callbacks.onCellHitEffect?.('lock', isFinal, new THREE.Vector3(3.25, 1.45, 6.5));
+    if (!isFinal) {
+      // Pop open the glass safety cover on Hit 1!
+      if (this.cellLaserLock) this.cellLaserLock.coverPivot.rotation.x = -0.85;
+      this.callbacks.onToast('POWER CELL CRACKED! STAB AGAIN TO SHORT-CIRCUIT!');
+      return true;
+    }
+    this.openHoldingCell(false);
+    return true;
+  }
+
+  public hitCellVentGrate(hits = 1): boolean {
+    if (this.ventCut || !this.knifeAssembled) return false;
+    this.ventHits = Math.min(2, this.ventHits + hits);
+    const isFinal = this.ventHits >= 2;
+    this.callbacks.onCellHitEffect?.('vent', isFinal, new THREE.Vector3(-4.85, 1.1, 11.0));
+    if (!isFinal) {
+      // Shear off top 2 glowing red titanium weld-bolts on Hit 1!
+      if (this.ventGrate) {
+        if (this.ventGrate.bolts[0]) this.ventGrate.bolts[0].visible = false;
+        if (this.ventGrate.bolts[1]) this.ventGrate.bolts[1].visible = false;
+        this.ventGrate.group.rotation.z = 0.06;
+      }
+      this.callbacks.onToast('TOP WELDS SLICED! SLASH AGAIN TO BREACH VENT!');
+      return true;
+    }
+    this.openVentGrate(false);
+    return true;
+  }
+
+  public openVentGrate(silent = false): void {
+    if (this.ventCut) return;
+    this.ventCut = true;
+    this.physicsRef?.removeTaggedCollider('vent_grate');
+    if (this.ventGrate) {
+      for (const b of this.ventGrate.bolts) b.visible = false;
+      // Topple the heavy sheared steel vent grate dramatically onto the flank alley floor!
+      this.ventGrate.group.position.set(-6.45, 0.12, 11.0);
+      this.ventGrate.group.rotation.set(0, 0.14, Math.PI / 2);
+    }
+    const inter = this.interactables.find((i) => i.id === 'cell_vent_grate');
+    if (inter) inter.active = false;
+    if (!silent) {
+      this.callbacks.onCellBreakout('vent');
+    }
+  }
+
   public openHoldingCell(silent = false): void {
     if (this.cellBroken) return;
     this.cellBroken = true;
@@ -2399,7 +2718,128 @@ export class AlienShipBuilder {
     const inter = this.interactables.find((i) => i.id === 'cell_override');
     if (inter) inter.active = false;
     if (!silent) {
-      this.callbacks.onCellBreakout();
+      this.callbacks.onCellBreakout('lock');
+    }
+  }
+
+  public getPrecompileObjects(): THREE.Object3D[] {
+    const out: THREE.Object3D[] = [];
+    if (this.cellCutsceneBossRig) out.push(this.cellCutsceneBossRig.group);
+    return out;
+  }
+
+  public getCellCutsceneBossPosition(): THREE.Vector3 | null {
+    return this.cellCutsceneBossRig ? this.cellCutsceneBossRig.group.position : null;
+  }
+
+  public setCellCutsceneProgress(t: number): void {
+    const rig = this.cellCutsceneBossRig;
+    if (!rig) return;
+    rig.group.visible = true;
+    const g = rig.group;
+    // Exact EnemyModels createSculptedBossGordonX9Rig() limbs order:
+    // [0] = Left Leg (-X), [1] = Left Arm (-X, Plasma Butcher's Cleaver), [2] = Right Leg (+X), [3] = Right Arm (+X, Plasma Whisk)
+    const legL = rig.limbs[0];
+    const armL = rig.limbs[1];
+    const legR = rig.limbs[2];
+    const armR = rig.limbs[3];
+    const torso = rig.torsoPivot;
+    const head = rig.headPivot;
+    const jaw = rig.jaw;
+    const spinner = rig.subLimbs?.weaponSpinner;
+    const halo = rig.subLimbs?.toqueHalo;
+    if (spinner) spinner.rotation.z = t * 5.2;
+    if (halo) halo.rotation.z = t * 1.4;
+
+    // Phase A (0..2.4s): Gordon-X9 strides from z=-2.4 right up to Holding Cell #4 cyan force-field (z=2.55) facing player (+Z)!
+    if (t < 2.4) {
+      const u = Math.min(1, t / 2.2);
+      const ease = 1 - Math.pow(1 - u, 3);
+      g.position.set(-1.05, 0.0, THREE.MathUtils.lerp(-2.6, 2.55, ease));
+      g.rotation.y = 0.08;
+      const walk = u < 0.96 ? Math.sin(t * 7.5) * 0.42 : 0;
+      if (legL) legL.rotation.x = walk;
+      if (legR) legR.rotation.x = -walk;
+      if (armL) armL.rotation.x = -0.35 - Math.sin(t * 3.5) * 0.16;
+      if (armR) armR.rotation.x = -0.25 + walk * 0.35;
+      if (torso) torso.rotation.z = Math.sin(t * 7.5) * 0.04 * (1 - u * 0.6);
+      if (head) head.rotation.set(0.05, Math.sin(t * 2.0) * 0.08, 0);
+      if (jaw) jaw.rotation.x = Math.max(0, Math.sin(t * 9.0) * 0.12);
+      if (this.knifePartMeshes.blade) this.knifePartMeshes.blade.visible = false;
+    } else if (t < 6.4) {
+      // Phase B (2.4..6.4s): Gordon looms at the cyan barrier, mocks the Chef, & tosses the snapped steel blade onto the cell floor at t=4.2s!
+      g.position.set(-1.05, 0.0, 2.55);
+      g.rotation.y = 0.08 + Math.sin(t * 1.4) * 0.07;
+      if (legL) legL.rotation.x = 0;
+      if (legR) legR.rotation.x = 0;
+      if (torso) torso.rotation.z = Math.sin(t * 2.2) * 0.04;
+      if (head) head.rotation.set(0.08 + Math.sin(t * 4.5) * 0.05, Math.sin(t * 1.8) * 0.12, 0);
+      if (jaw) jaw.rotation.x = 0.08 + Math.abs(Math.sin(t * 11.0)) * 0.22;
+      if (t < 4.2) {
+        // Raises Plasma Cleaver menacingly while pointing right whisk cannon at the glass
+        if (armL) armL.rotation.x = -0.95 - Math.sin(t * 4.5) * 0.22;
+        if (armR) armR.rotation.x = -0.55 + Math.sin(t * 3.2) * 0.16;
+        if (this.knifePartMeshes.blade) this.knifePartMeshes.blade.visible = false;
+      } else {
+        // High-contrast parabolic toss of the snapped forged steel blade right across the camera sightline onto the cell floor!
+        const tossU = Math.min(1, (t - 4.2) / 0.72);
+        if (armR) armR.rotation.x = THREE.MathUtils.lerp(-1.35, 0.35, tossU);
+        if (armL) armL.rotation.x = -0.65 - Math.sin(t * 5.0) * 0.14;
+        if (this.knifePartMeshes.blade && !this.knifePartsCollected.has('blade')) {
+          this.knifePartMeshes.blade.visible = true;
+          const bx = THREE.MathUtils.lerp(-0.42, 0.35, tossU);
+          const bz = THREE.MathUtils.lerp(5.4, 8.85, tossU);
+          const by = 0.24 + Math.sin(tossU * Math.PI) * 2.38;
+          this.knifePartMeshes.blade.position.set(bx, by, bz);
+          this.knifePartMeshes.blade.rotation.set(
+            Math.sin(tossU * Math.PI) * 0.95,
+            -0.65 + (1 - tossU) * Math.PI * 3.0,
+            Math.sin(tossU * Math.PI) * 0.45
+          );
+        }
+      }
+    } else if (t < 7.8) {
+      // Phase C (6.4..7.8s): Booming villain laugh + cleaver flourish!
+      g.position.set(-1.05, 0.0, 2.55);
+      g.rotation.y = 0.08 + Math.sin(t * 8.5) * 0.04;
+      if (armL) armL.rotation.x = -1.25 + Math.sin(t * 11.0) * 0.18;
+      if (armR) armR.rotation.x = -0.82 + Math.cos(t * 11.0) * 0.18;
+      if (torso) torso.rotation.x = -0.10 + Math.sin(t * 12.0) * 0.06;
+      if (head) head.rotation.set(-0.18 + Math.sin(t * 12.0) * 0.08, 0, 0);
+      if (jaw) jaw.rotation.x = 0.24 + Math.abs(Math.sin(t * 14.0)) * 0.18;
+      if (this.knifePartMeshes.blade && !this.knifePartsCollected.has('blade')) {
+        this.knifePartMeshes.blade.visible = true;
+        this.knifePartMeshes.blade.position.set(0.35, 0.14, 8.85);
+        this.knifePartMeshes.blade.rotation.set(0, -0.65, 0);
+      }
+    } else {
+      // Phase D (7.8..10.8s): Turns 180° north and strides down the Cellblock Arena!
+      const u = Math.min(1, (t - 7.8) / 3.0);
+      const turn = Math.min(1, (t - 7.8) / 0.55);
+      g.rotation.y = THREE.MathUtils.lerp(0.08, Math.PI, turn);
+      g.position.set(-1.05, 0.0, THREE.MathUtils.lerp(2.55, -11.8, u));
+      const walk = Math.sin(t * 7.8) * 0.48;
+      if (legL) legL.rotation.x = walk;
+      if (legR) legR.rotation.x = -walk;
+      if (armL) armL.rotation.x = -0.35 - walk * 0.35;
+      if (armR) armR.rotation.x = -0.25 + walk * 0.4;
+      if (torso) {
+        torso.rotation.x = 0;
+        torso.rotation.z = Math.sin(t * 7.8) * 0.04;
+      }
+      if (head) head.rotation.set(0, 0, 0);
+      if (jaw) jaw.rotation.x = 0;
+    }
+  }
+
+  public finishCellCutscene(): void {
+    if (this.cellCutsceneBossRig) {
+      this.cellCutsceneBossRig.group.visible = false;
+    }
+    if (this.knifePartMeshes.blade && !this.knifePartsCollected.has('blade')) {
+      this.knifePartMeshes.blade.visible = true;
+      this.knifePartMeshes.blade.position.set(0.35, 0.14, 8.85);
+      this.knifePartMeshes.blade.rotation.set(0, -0.65, 0);
     }
   }
 
@@ -2416,7 +2856,9 @@ export class AlienShipBuilder {
   }
 
   public openAllDoors(): void {
+    this.assembleChefKnife(true);
     this.openHoldingCell(true);
+    this.openVentGrate(true);
     this.unlockNorthDoor(true);
   }
 
