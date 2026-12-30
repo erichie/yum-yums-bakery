@@ -206,6 +206,7 @@ export class Game {
   private ship: AlienShipBuilder;
   private graybox: GrayboxWorld;
   private enemies: EnemySystem;
+  private readonly _playerFwd = new THREE.Vector3(0, 0, -1);
   private hud: HUD;
   private touchControls: TouchControls;
 
@@ -850,11 +851,14 @@ export class Game {
         ),
         bossAttacksByPhase: { ...this.enemies.telemetry.bossAttacksByPhase },
       }),
-      stepEnemies: (dt: number, playerPos?: [number, number, number]) => {
+      stepEnemies: (dt: number, playerPos?: [number, number, number], playerFwd?: [number, number, number]) => {
         const p = playerPos
           ? new THREE.Vector3(playerPos[0], playerPos[1], playerPos[2])
           : this.player.position.clone();
-        this.enemies.update(dt, p);
+        const f = playerFwd
+          ? this._playerFwd.set(playerFwd[0], playerFwd[1], playerFwd[2])
+          : this._playerFwd.set(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
+        this.enemies.update(dt, p, f);
       },
       getEnemiesSnapshot: () =>
         this.enemies.enemies.map((e) => {
@@ -2207,7 +2211,8 @@ export class Game {
             );
           }
           if (this.grayboxWing === 'ship') {
-            this.enemies.update(dt, this.player.position);
+            this._playerFwd.set(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
+            this.enemies.update(dt, this.player.position, this._playerFwd);
             const p = this.player.position;
             let zone = 'GRAY-BOX • Z1: DETENTION BLOCK';
             if (p.z < -184) {
@@ -2265,7 +2270,8 @@ export class Game {
             this.audio.playJump(true);
             this.hud.spawnComicPopup('BOOST!', this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), this.camera, '#2cf4e6');
           }
-          this.enemies.update(dt, this.player.position);
+          this._playerFwd.set(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
+          this.enemies.update(dt, this.player.position, this._playerFwd);
           this.updateShipZoneAndTriggers();
 
           // Adaptive horror <-> combat <-> boss music!

@@ -9,6 +9,8 @@ import type { WeaponId } from './WeaponTypes';
 
 let sharedBurstOctGeo: THREE.OctahedronGeometry | null = null;
 let sharedProjSphereGeo: THREE.SphereGeometry | null = null;
+let sharedProjBoltGeo: THREE.CapsuleGeometry | null = null;
+let sharedProjCrescentGeo: THREE.TorusGeometry | null = null;
 let sharedShockRingGeo: THREE.RingGeometry | null = null;
 
 function getSharedBurstOctGeo(): THREE.OctahedronGeometry {
@@ -25,6 +27,25 @@ function getSharedProjSphereGeo(): THREE.SphereGeometry {
     sharedProjSphereGeo.userData.sharedCached = true;
   }
   return sharedProjSphereGeo;
+}
+
+function getSharedProjBoltGeo(): THREE.CapsuleGeometry {
+  if (!sharedProjBoltGeo) {
+    sharedProjBoltGeo = new THREE.CapsuleGeometry(0.42, 2.2, 4, 8);
+    sharedProjBoltGeo.rotateX(Math.PI / 2);
+    sharedProjBoltGeo.userData.sharedCached = true;
+  }
+  return sharedProjBoltGeo;
+}
+
+function getSharedProjCrescentGeo(): THREE.TorusGeometry {
+  if (!sharedProjCrescentGeo) {
+    sharedProjCrescentGeo = new THREE.TorusGeometry(1.45, 0.22, 6, 16, Math.PI * 0.72);
+    sharedProjCrescentGeo.rotateX(Math.PI / 2);
+    sharedProjCrescentGeo.rotateY(-Math.PI * 0.36);
+    sharedProjCrescentGeo.userData.sharedCached = true;
+  }
+  return sharedProjCrescentGeo;
 }
 
 function getSharedShockRingGeo(): THREE.RingGeometry {
@@ -54,7 +75,7 @@ export type EnemyAIState =
   | 'phase_roar'
   | 'dying';
 
-export type BossAttackKind = 'fondue_fan' | 'shockwave_slam' | 'cleaver_sweep';
+export type BossAttackKind = 'fondue_fan' | 'shockwave_slam' | 'cleaver_sweep' | 'cleaver_wave' | 'reactor_leap';
 
 export interface EnemyProjectile {
   mesh: THREE.Mesh;
@@ -143,6 +164,19 @@ export interface EnemyInstance {
   lastPosCheck: THREE.Vector3;
   repositionTimer: number;
   chargeTimer: number;
+  evadeTimer: number;
+  evadeCooldown: number;
+  staggerImmunityTimer: number;
+  aimedAtTimer: number;
+  coverPos: THREE.Vector3 | null;
+  coverTimer: number;
+  coverCooldown: number;
+  searchTimer: number;
+  lungeLocked: boolean;
+  surroundSlotAngle: number;
+  pendingShockwaveTimer: number;
+  leapOrigin: THREE.Vector3;
+  leapTarget: THREE.Vector3;
   lastKnownPlayerPos: THREE.Vector3;
   hasLastKnownPos: boolean;
 }
@@ -615,6 +649,19 @@ export class EnemySystem {
       lastPosCheck: pos.clone(),
       repositionTimer: 1.5 + Math.random() * 1.8,
       chargeTimer: 0,
+      evadeTimer: 0,
+      evadeCooldown: 1.4 + Math.random() * 1.2,
+      staggerImmunityTimer: 0,
+      aimedAtTimer: 0,
+      coverPos: null,
+      coverTimer: 0,
+      coverCooldown: 1.2,
+      searchTimer: 0,
+      lungeLocked: false,
+      surroundSlotAngle: 0,
+      pendingShockwaveTimer: 0,
+      leapOrigin: pos.clone(),
+      leapTarget: pos.clone(),
       lastKnownPlayerPos: pos.clone(),
       hasLastKnownPos: false,
     };
@@ -746,6 +793,7 @@ export class EnemySystem {
     e.staggerTimer = Math.max(e.staggerTimer, duration);
     e.telegraphTimer = 0;
     e.telegraphDuration = 0;
+    e.pendingShockwaveTimer = 0;
     if (e.subLimbs.telegraphGlow) e.subLimbs.telegraphGlow.visible = false;
     if (e.subLimbs.exhaustFlames) e.subLimbs.exhaustFlames.visible = false;
     if (e.telegraphRing) e.telegraphRing.visible = false;
@@ -835,23 +883,43 @@ export class EnemySystem {
     if (e.hp > 0) {
       if (e.type === 'stalker' && e.aiState === 'cloak_stalk') {
         this.triggerStagger(e, 1.15);
+        e.staggerImmunityTimer = 2.8;
         this.callbacks.onComicPopup('UNCLOAKED!', hitPoint.clone().add(new THREE.Vector3(0, 0.4, 0)), '#52f6ff');
       } else if (triggeredShatter) {
+        // Brûléed Shatter ALWAYS overrides stagger immunity!
         this.triggerStagger(e, e.type === 'boss' ? 1.55 : e.type === 'brute' ? 1.5 : 1.15);
-      } else if (isCrit) {
+        e.staggerImmunityTimer = e.type === 'boss' ? 4.2 : 2.6;
+      } else if (isCrit && e.staggerImmunityTimer <= 0) {
         e.poiseDamage += dmg;
         if (e.type === 'boss') {
           if (e.poiseDamage >= 220) {
             e.poiseDamage = 0;
             this.triggerStagger(e, 1.65);
+            e.staggerImmunityTimer = 4.5;
           }
         } else if (dmg >= 20 || e.poiseDamage >= 36) {
           e.poiseDamage = 0;
           this.triggerStagger(e, e.type === 'brute' ? 1.48 : 1.05);
+          e.staggerImmunityTimer = e.type === 'brute' || e.type === 'stalker' ? 2.8 : 1.6;
         }
-      } else if (e.type === 'trooper' && e.aiState === 'strafe' && Math.random() < 0.35) {
+      } else if (e.type === 'trooper' && e.aiState === 'strafe' && e.evadeCooldown <= 0) {
+        // Destiny/Halo-style Evasive Combat Juke + Cover Seek when taking fire!
         e.flankSign *= -1;
-        e.strafeTimer = 0.85;
+        e.evadeTimer = 0.36;
+        e.evadeCooldown = 2.6 + Math.random() * 1.2;
+        e.strafeTimer = 1.05;
+        if (e.hp < e.maxHp * 0.68 && e.coverCooldown <= 0) {
+          const spot = this.findCoverSpot(e, this.prevPlayerPos);
+          if (spot) {
+            e.coverPos = spot;
+            e.coverTimer = 0.85;
+            e.coverCooldown = 4.5;
+          }
+        }
+      } else if (e.type === 'scavenger' && e.evadeCooldown <= 0) {
+        e.flankSign *= -1;
+        e.evadeTimer = 0.42;
+        e.evadeCooldown = 2.2;
       }
     }
 
@@ -877,18 +945,20 @@ export class EnemySystem {
       away.y = 0;
       if (away.lengthSq() > 0.001) {
         away.normalize();
-        if (!this.isBlockedByWorld(e.position, away, kb + 0.4)) {
+        const floorSafe = e.position.y <= 0.8 || this.hasFloorAhead(e.position, away, kb + 0.45);
+        if (floorSafe && !this.isBlockedByWorld(e.position, away, kb + 0.4)) {
           e.position.addScaledVector(away, kb);
         }
       }
     }
 
-    // Boss Multi-Phase Transitions (with dramatic phase roar + exposed cyber-chassis!)
+    // Boss Multi-Phase Transitions (clamped HP gates so massive burst combos NEVER skip Phase 2!)
     if (e.type === 'boss' && e.hp > 0) {
       const ratio = e.hp / e.maxHp;
       const arenaFloorY = e.homePos.y > 2.5 ? 3.0 : 0.0;
       const addZ = e.homePos.z + 10;
       if (e.bossPhase === 1 && ratio < 0.65) {
+        e.hp = Math.max(e.hp, Math.ceil(e.maxHp * 0.64));
         e.bossPhase = 2;
         if (e.subLimbs.phase1Armor) e.subLimbs.phase1Armor.visible = false;
         if (e.apronMesh) e.apronMesh.visible = false;
@@ -898,6 +968,7 @@ export class EnemySystem {
         e.stateTimer = 0.85;
         e.telegraphTimer = 0;
         e.telegraphDuration = 0;
+        e.pendingShockwaveTimer = 0;
         if (e.telegraphRing) e.telegraphRing.visible = false;
         this.audio.playAlienBark(0.5);
         this.callbacks.onSubtitle('OVERLORD GORDON-X9', BOSS_BARKS[3], 5.0);
@@ -905,6 +976,7 @@ export class EnemySystem {
         this.spawn('skitter', new THREE.Vector3(8, arenaFloorY, addZ), 40);
         this.spawnShockwave(new THREE.Vector3(e.position.x, arenaFloorY, e.position.z));
       } else if (e.bossPhase === 2 && ratio < 0.32) {
+        e.hp = Math.max(e.hp, Math.ceil(e.maxHp * 0.31));
         e.bossPhase = 3;
         if (e.subLimbs.phase1Armor) e.subLimbs.phase1Armor.visible = false;
         if (e.apronMesh) e.apronMesh.visible = false;
@@ -913,6 +985,7 @@ export class EnemySystem {
         e.stateTimer = 0.85;
         e.telegraphTimer = 0;
         e.telegraphDuration = 0;
+        e.pendingShockwaveTimer = 0;
         if (e.telegraphRing) e.telegraphRing.visible = false;
         this.audio.playAlienBark(0.45);
         this.callbacks.onSubtitle('OVERLORD GORDON-X9', BOSS_BARKS[4], 5.0);
@@ -1030,8 +1103,75 @@ export class EnemySystem {
   }
 
   /**
-   * 9-Feeler Wall-Slide Steering + Inter-Enemy Separation + Stuck-Recovery:
-   * Lets enemies smoothly flow around crates, pillars, doorways & corners without EVER stalling!
+   * Downward floor check ahead of candidate movement step so catwalk/elevated enemies NEVER walk off ledges into thin air!
+   */
+  private hasFloorAhead(pos: THREE.Vector3, dir: THREE.Vector3, dist: number): boolean {
+    if (!this.callbacks.castWorldRay) return true;
+    const probeOrigin = new THREE.Vector3(pos.x + dir.x * dist, pos.y + 0.65, pos.z + dir.z * dist);
+    const downHit = this.callbacks.castWorldRay(probeOrigin, new THREE.Vector3(0, -1, 0), 1.75);
+    return Boolean(downHit && downHit.distance <= 1.70);
+  }
+
+  /**
+   * Probes local ±X / ±Z catwalk tangents in order (and flips flankSign on reverse!) so elevated perch Troopers turn smoothly on BOTH X- and Z-aligned catwalks!
+   */
+  private getPerchTangentDir(e: EnemyInstance): THREE.Vector3 {
+    const s = e.flankSign || 1;
+    const candidates: Array<[THREE.Vector3, boolean]> = [
+      [new THREE.Vector3(s, 0, 0), false],
+      [new THREE.Vector3(0, 0, s), false],
+      [new THREE.Vector3(-s, 0, 0), true],
+      [new THREE.Vector3(0, 0, -s), true],
+    ];
+    for (const [dir, flips] of candidates) {
+      if (!this.isBlockedByWorld(e.position, dir, 1.05) && this.hasFloorAhead(e.position, dir, 0.95)) {
+        if (flips) e.flankSign *= -1;
+        return dir;
+      }
+    }
+    e.flankSign *= -1;
+    return new THREE.Vector3(-s, 0, 0);
+  }
+
+  /**
+   * Halo/Destiny Cover-Seeking Probe: casts 8 short radial rays to locate a nearby crate/pillar cover position
+   * where the enemy breaks player LoS while keeping a clean 1.45m lateral peek firing lane!
+   */
+  private findCoverSpot(e: EnemyInstance, playerPos: THREE.Vector3): THREE.Vector3 | null {
+    if (!this.callbacks.castWorldRay) return null;
+    let bestSpot: THREE.Vector3 | null = null;
+    let bestScore = Infinity;
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang));
+      const hit = this.callbacks.castWorldRay(
+        new THREE.Vector3(e.position.x, e.position.y + 0.95, e.position.z),
+        dir,
+        6.2
+      );
+      if (!hit || hit.distance < 1.8) continue;
+      const spot = new THREE.Vector3(
+        e.position.x + dir.x * (hit.distance - 0.95),
+        e.position.y,
+        e.position.z + dir.z * (hit.distance - 0.95)
+      );
+      // Must be hidden from player AND have a clean lateral peek lane with LoS!
+      if (this.hasLineOfSight(spot, playerPos, 1.25)) continue;
+      const peekL = new THREE.Vector3(spot.x - dir.z * 1.45, spot.y, spot.z + dir.x * 1.45);
+      const peekR = new THREE.Vector3(spot.x + dir.z * 1.45, spot.y, spot.z - dir.x * 1.45);
+      if (!this.hasLineOfSight(peekL, playerPos, 1.35) && !this.hasLineOfSight(peekR, playerPos, 1.35)) continue;
+      const score = spot.distanceTo(e.position);
+      if (score < bestScore) {
+        bestScore = score;
+        bestSpot = spot;
+      }
+    }
+    return bestSpot;
+  }
+
+  /**
+   * 9-Feeler Wall-Slide Steering + Downward Ledge Safety + Inter-Enemy Separation + Stuck-Recovery:
+   * Lets enemies smoothly flow around crates, pillars, doorways & catwalks without EVER stalling or walking off ledges!
    */
   private steerAndMove(
     e: EnemyInstance,
@@ -1066,8 +1206,9 @@ export class EnemySystem {
     steer.x /= mag;
     steer.z /= mag;
 
-    // 9-Feeler Fan Obstacle Avoidance (0°, ±28°, ±56°, ±88°, ±122°) with stuck-escape priority!
+    // 9-Feeler Fan Obstacle + Ledge Drop-Off Avoidance (0°, ±28°, ±56°, ±88°, ±122°) with stuck-escape priority!
     const probeDist = e.type === 'boss' ? 1.45 : e.type === 'brute' ? 1.12 : 0.86;
+    const checkLedge = e.position.y > 0.8 && e.type !== 'boss';
     let chosenDir: THREE.Vector3 | null = null;
     const sgn = e.flankSign || 1;
     const angles =
@@ -1079,7 +1220,7 @@ export class EnemySystem {
       const c = Math.cos(ang);
       const s = Math.sin(ang);
       const test = new THREE.Vector3(steer.x * c - steer.z * s, 0, steer.x * s + steer.z * c);
-      if (!this.isBlockedByWorld(e.position, test, probeDist)) {
+      if (!this.isBlockedByWorld(e.position, test, probeDist) && (!checkLedge || this.hasFloorAhead(e.position, test, 0.88))) {
         chosenDir = test;
         break;
       }
@@ -1140,6 +1281,29 @@ export class EnemySystem {
       '#ffae2b'
     );
     this.callbacks.onEnemyKilled(e);
+    // Squadmate-death tactical reactions: Scavengers panic-evade, Troopers juke, Brutes enrage bull-rush, Stalkers instant re-cloak flank!
+    for (const ally of this.enemies) {
+      if (!ally.alive || ally.id === e.id || !ally.alerted) continue;
+      if (ally.position.distanceToSquared(e.position) < 121) {
+        if (ally.type === 'scavenger') {
+          ally.flankSign *= -1;
+          ally.evadeTimer = 0.52;
+          this.audio.playAlienBark(1.52);
+        } else if (ally.type === 'trooper' && ally.evadeCooldown <= 0) {
+          ally.flankSign *= -1;
+          ally.evadeTimer = 0.34;
+          ally.evadeCooldown = 2.4;
+        } else if (ally.type === 'brute' && ally.chargeTimer <= 0) {
+          ally.chargeTimer = 1.25;
+          ally.repositionTimer = 3.6;
+          this.audio.playAlienBark(0.58);
+        } else if (ally.type === 'stalker' && ally.aiState !== 'attack') {
+          ally.flankSign *= -1;
+          ally.aiState = 'cloak_stalk';
+          ally.evadeTimer = 0.32;
+        }
+      }
+    }
     if (e.type === 'boss') {
       this.callbacks.onBossDefeated(e.position.clone());
     }
@@ -1169,16 +1333,32 @@ export class EnemySystem {
     speed: number,
     damage: number,
     color = 0x7dff5b,
-    radius = 0.22
+    radius = 0.22,
+    style: 'plasma' | 'flour' | 'fondue' | 'crescent' = 'plasma'
   ): void {
     const dir = target.clone().sub(origin).normalize();
+    const geo =
+      style === 'crescent'
+        ? getSharedProjCrescentGeo()
+        : style === 'plasma'
+          ? getSharedProjBoltGeo()
+          : getSharedProjSphereGeo();
     const mesh = new THREE.Mesh(
-      getSharedProjSphereGeo(),
-      new THREE.MeshBasicMaterial({ color })
+      geo,
+      new THREE.MeshBasicMaterial({ color, side: style === 'crescent' ? THREE.DoubleSide : THREE.FrontSide })
     );
-    mesh.scale.setScalar(radius);
+    if (style === 'crescent') {
+      mesh.scale.set(1.15, 0.75, 1.15);
+    } else if (style === 'flour') {
+      mesh.scale.set(radius * 1.25, radius * 0.95, radius * 1.25);
+    } else if (style === 'fondue') {
+      mesh.scale.set(radius * 1.15, radius * 0.85, radius * 1.45);
+    } else {
+      mesh.scale.setScalar(radius);
+    }
     mesh.layers.set(LAYER_SKIP_NORMAL);
     mesh.position.copy(origin);
+    mesh.lookAt(origin.clone().add(dir));
     this.scene.add(mesh);
     this.projectiles.push({
       mesh,
@@ -1317,14 +1497,14 @@ export class EnemySystem {
       }
     }
 
-    // True Prey-style Optical-Camo Phase Cloak (fades meshes + hides dark outlines + dims core/eyes to ghostly shimmer!)
+    // True Prey-style Optical-Camo Phase Cloak: stays ghostly cloaked until telegraph/attack/stagger (NO premature 0.94 decloak while waiting!)
     if (e.type === 'stalker' && e.subLimbs.cloakMeshes) {
       const targetOp =
-        e.aiState === 'cloak_stalk'
+        e.aiState === 'cloak_stalk' || (e.aiState === 'flank' && e.evadeTimer > 0)
           ? 0.20 + Math.sin(e.animPhase * 1.6) * 0.04
           : e.aiState === 'telegraph' || e.aiState === 'attack' || e.aiState === 'stagger'
             ? 0.98
-            : 0.94;
+            : 0.34;
       for (const cm of e.subLimbs.cloakMeshes) {
         const m = cm.material as THREE.MeshStandardMaterial;
         if (m && m.transparent) {
@@ -1381,24 +1561,29 @@ export class EnemySystem {
       }
     }
 
-    // Ground warning ring pulse for Brute mallet slam & Gordon-X9 shockwave slam!
+    // Ground warning ring pulse for Brute mallet slam & Gordon-X9 shockwave/leap slams!
     if (e.telegraphRing) {
       const showRing =
         e.aiState === 'telegraph' &&
-        (e.type === 'brute' || (e.type === 'boss' && e.bossAttackKind === 'shockwave_slam'));
+        (e.type === 'brute' ||
+          (e.type === 'boss' && (e.bossAttackKind === 'shockwave_slam' || e.bossAttackKind === 'reactor_leap')));
       e.telegraphRing.visible = showRing;
       if (showRing) {
         const floorY = e.type === 'boss' && e.homePos.y > 2.5 ? 3.05 : e.position.y + 0.08;
-        e.telegraphRing.position.set(e.position.x, floorY, e.position.z);
+        const ringX = e.type === 'boss' && e.bossAttackKind === 'reactor_leap' ? e.leapTarget.x : e.position.x;
+        const ringZ = e.type === 'boss' && e.bossAttackKind === 'reactor_leap' ? e.leapTarget.z : e.position.z;
+        e.telegraphRing.position.set(ringX, floorY, ringZ);
         const maxR = e.type === 'boss' ? 4.4 : 2.6;
         e.telegraphRing.scale.setScalar(0.8 + telP * maxR);
         (e.telegraphRing.material as THREE.MeshBasicMaterial).opacity = 0.35 + telP * 0.55;
       }
     }
 
-    // 1. PANTRY SKITTER — 6-Legged Tripod Gait, Dramatic +35° Rear-Up Telegraph & Curled-Back Stagger!
+    // 1. PANTRY SKITTER — 6-Legged Tripod Gait, Dramatic +35° Rear-Up Telegraph, Parabolic Leap-Pounce & Stagger!
     if (e.type === 'skitter') {
-      const rearY = e.aiState === 'telegraph' ? 0.16 * telP : e.aiState === 'attack' ? 0.24 : e.aiState === 'stagger' ? -0.06 : 0;
+      const leapProgress = e.aiState === 'attack' ? THREE.MathUtils.clamp(1 - e.stateTimer / 0.26, 0, 1) : 0;
+      const leapArcY = e.aiState === 'attack' ? Math.sin(leapProgress * Math.PI) * 0.68 : 0;
+      const rearY = e.aiState === 'telegraph' ? 0.16 * telP : e.aiState === 'attack' ? leapArcY : e.aiState === 'stagger' ? -0.06 : 0;
       const walkBob = Math.abs(Math.sin(sp)) * 0.06 * moveR;
       e.group.position.set(e.position.x, e.position.y + walkBob + Math.max(0, rearY), e.position.z);
       e.torsoPivot.position.y = THREE.MathUtils.lerp(e.torsoPivot.position.y, 0.56 + Math.min(0, rearY), lerpRate);
@@ -1530,7 +1715,11 @@ export class EnemySystem {
     const isStaggered = e.aiState === 'stagger';
     const staggerDropY = isStaggered ? (e.type === 'boss' ? -0.18 : -0.12) : 0;
     const walkBob = Math.abs(Math.sin(sp)) * (e.type === 'boss' ? 0.12 : 0.08) * moveR;
-    e.group.position.set(e.position.x, e.position.y + walkBob + staggerDropY, e.position.z);
+    const bossLeapY =
+      e.type === 'boss' && e.aiState === 'attack' && e.bossAttackKind === 'reactor_leap'
+        ? Math.sin(THREE.MathUtils.clamp(1 - e.stateTimer / 0.56, 0, 1) * Math.PI) * 2.35
+        : 0;
+    e.group.position.set(e.position.x, e.position.y + walkBob + staggerDropY + bossLeapY, e.position.z);
 
     const strideAmp = e.type === 'brute' ? 0.42 : e.type === 'boss' ? 0.38 : 0.56;
     const baseLegX = e.type === 'scavenger' ? -0.22 : isStaggered ? -0.34 : -0.06;
@@ -1560,6 +1749,10 @@ export class EnemySystem {
       torsoZ = 0.22 * e.flankSign;
       headX = -0.44;
       headY = -0.26 * e.flankSign;
+    } else if (e.evadeTimer > 0) {
+      // Dynamic Destiny/Halo combat dash lean into evasive juke!
+      torsoX = baseTorsoX + 0.18;
+      torsoZ = -0.26 * e.flankSign;
     } else if (e.aiState === 'alert') {
       torsoX = baseTorsoX - 0.14;
       headX = -0.16;
@@ -1711,12 +1904,12 @@ export class EnemySystem {
         axR = -1.55;
         azR = -0.78;
       } else if (e.aiState === 'telegraph') {
-        if (e.bossAttackKind === 'shockwave_slam') {
+        if (e.bossAttackKind === 'shockwave_slam' || e.bossAttackKind === 'reactor_leap') {
           axR = -2.25 * telP;
           axL = -1.75 * telP;
           azR = -0.34 * telP;
           azL = 0.34 * telP;
-        } else if (e.bossAttackKind === 'cleaver_sweep') {
+        } else if (e.bossAttackKind === 'cleaver_sweep' || e.bossAttackKind === 'cleaver_wave') {
           axL = -1.85 * telP;
           azL = 0.78 * telP;
           axR = -0.35;
@@ -1727,10 +1920,10 @@ export class EnemySystem {
           azL = 0.52 * telP;
         }
       } else if (e.aiState === 'attack') {
-        if (e.bossAttackKind === 'shockwave_slam') {
+        if (e.bossAttackKind === 'shockwave_slam' || e.bossAttackKind === 'reactor_leap') {
           axR = 0.62;
           axL = 0.25;
-        } else if (e.bossAttackKind === 'cleaver_sweep') {
+        } else if (e.bossAttackKind === 'cleaver_sweep' || e.bossAttackKind === 'cleaver_wave') {
           axL = 0.68;
           azL = -0.45;
         } else {
@@ -1809,12 +2002,35 @@ export class EnemySystem {
         e.headPivot.rotation.y = Math.sin(t * 0.85) * 0.48;
         if (e.patrolPauseTimer <= 0) {
           if (isPerch) {
-            const sideSign = e.position.x >= e.homePos.x ? -1 : 1;
-            e.patrolTarget.set(e.homePos.x + sideSign * (1.8 + Math.random() * 1.2), e.homePos.y, e.homePos.z);
+            const pTan = this.getPerchTangentDir(e);
+            e.patrolTarget.set(
+              e.homePos.x + pTan.x * (1.8 + Math.random() * 1.2),
+              e.homePos.y,
+              e.homePos.z + pTan.z * (1.8 + Math.random() * 1.2)
+            );
           } else {
-            const ang = Math.random() * Math.PI * 2;
-            const r = 2.4 + Math.random() * (patrolRadius - 2.4);
-            e.patrolTarget.set(e.homePos.x + Math.cos(ang) * r, e.homePos.y, e.homePos.z + Math.sin(ang) * r);
+            // Up to 4 unobstructed waypoint retries so patrolling guards choose clean corridor paths!
+            let picked = false;
+            for (let tries = 0; tries < 4; tries++) {
+              const ang = Math.random() * Math.PI * 2;
+              const r = 2.4 + Math.random() * (patrolRadius - 2.4);
+              const cx = e.homePos.x + Math.cos(ang) * r;
+              const cz = e.homePos.z + Math.sin(ang) * r;
+              const toCand = new THREE.Vector3(cx - e.position.x, 0, cz - e.position.z);
+              const cd = toCand.length();
+              if (cd > 0.5) {
+                toCand.divideScalar(cd);
+                if (!this.isBlockedByWorld(e.position, toCand, Math.min(cd, 3.2))) {
+                  e.patrolTarget.set(cx, e.homePos.y, cz);
+                  picked = true;
+                  break;
+                }
+              }
+            }
+            if (!picked) {
+              const ang = Math.random() * Math.PI * 2;
+              e.patrolTarget.set(e.homePos.x + Math.cos(ang) * 2.5, e.homePos.y, e.homePos.z + Math.sin(ang) * 2.5);
+            }
           }
         }
       } else {
@@ -1844,7 +2060,7 @@ export class EnemySystem {
     }
   }
 
-  public update(dt: number, playerPos: THREE.Vector3): void {
+  public update(dt: number, playerPos: THREE.Vector3, playerForward?: THREE.Vector3): void {
     // Estimate player velocity for smart Trooper/Boss lead targeting
     if (this.hasPrevPlayerPos && dt > 0.001) {
       const vx = (playerPos.x - this.prevPlayerPos.x) / dt;
@@ -1854,6 +2070,29 @@ export class EnemySystem {
     }
     this.prevPlayerPos.copy(playerPos);
     this.hasPrevPlayerPos = true;
+
+    // Deterministic Angular Surround Slots for locally engaged melee flankers (within 30m & |dy|<5m!)
+    const activeFlankers = this.enemies.filter(
+      (en) =>
+        en.alive &&
+        en.alerted &&
+        (en.type === 'skitter' || en.type === 'stalker') &&
+        Math.abs(en.position.y - playerPos.y) < 5.0 &&
+        en.position.distanceToSquared(playerPos) < 900
+    );
+    if (activeFlankers.length > 1) {
+      activeFlankers.sort(
+        (a, b) =>
+          Math.atan2(a.position.x - playerPos.x, a.position.z - playerPos.z) -
+          Math.atan2(b.position.x - playerPos.x, b.position.z - playerPos.z)
+      );
+      for (let fi = 0; fi < activeFlankers.length; fi++) {
+        const slotNorm = fi / (activeFlankers.length - 1) - 0.5;
+        activeFlankers[fi].surroundSlotAngle = slotNorm * 1.95; // spread across ±56°!
+      }
+    } else if (activeFlankers.length === 1) {
+      activeFlankers[0].surroundSlotAngle = 0;
+    }
 
     // Update All Enemies (including animated dying collapses!)
     for (let idx = this.enemies.length - 1; idx >= 0; idx--) {
@@ -1945,23 +2184,35 @@ export class EnemySystem {
       if (hasLoSNow) {
         e.lastKnownPlayerPos.copy(playerPos);
         e.hasLastKnownPos = true;
+        e.searchTimer = 0;
       }
 
-      const targetYaw = dist > 0.05 ? Math.atan2(toPlayer.x, toPlayer.z) : e.yaw;
+      // Use lastKnownPlayerPos when LoS is broken (eliminates omniscient wallhack tracking!)
+      const navTargetPos = !hasLoSNow && e.hasLastKnownPos && e.type !== 'boss' ? e.lastKnownPlayerPos : playerPos;
+      const toNav = new THREE.Vector3(navTargetPos.x - e.position.x, 0, navTargetPos.z - e.position.z);
+      const navDist = toNav.length();
+      const dirToNav = navDist > 0.01 ? toNav.clone().divideScalar(navDist) : new THREE.Vector3(0, 0, 1);
+
+      const targetYaw = navDist > 0.05 ? Math.atan2(toNav.x, toNav.z) : e.yaw;
+      const yawDiffAbs = Math.abs(wrapAngle(targetYaw - e.yaw));
+      const bruteCounterPivot = e.type === 'brute' && dist < 4.6 && yawDiffAbs > 1.15;
       const turnSpeed =
         e.aiState === 'stagger'
           ? 0.8
           : e.type === 'brute'
-            ? 3.8
+            ? bruteCounterPivot
+              ? 4.6
+              : 3.6
             : e.type === 'boss'
-              ? 5.2
+              ? 5.6
               : e.type === 'skitter'
                 ? 12.0
-                : 8.5;
+                : 8.8;
       e.yaw = turnAngleTowards(e.yaw, targetYaw, turnSpeed * slowMult * dt);
       e.group.rotation.y = e.yaw;
 
-      const moveSpeed = e.speed * slowMult * (e.type === 'boss' && e.bossPhase === 3 ? 1.28 : 1.0);
+      const bossPhaseSpeed = e.type === 'boss' ? (e.bossPhase === 3 ? 1.32 : e.bossPhase === 2 ? 1.16 : 1.0) : 1.0;
+      const moveSpeed = e.speed * slowMult * bossPhaseSpeed;
       const isElevatedPerch = e.type === 'trooper' && (e.homePos.y > 3.5 || (e.homePos.y > 1.8 && e.homePos.z > -180));
       const leashDist = isElevatedPerch
         ? 4.6
@@ -1971,18 +2222,54 @@ export class EnemySystem {
             ? 32.0
             : 26.0;
       const dirToPlayer = dist > 0.01 ? this._dirToPlayer.copy(toPlayer).divideScalar(dist) : this._dirToPlayer.set(0, 0, 1);
-      const rightPerp = this._rightPerp.set(-dirToPlayer.z, 0, dirToPlayer.x);
+      const rightPerp = this._rightPerp.set(-dirToNav.z, 0, dirToNav.x);
+
+      // Player Look-Cone Awareness (dot > 0 means player is looking toward this enemy; dot < 0 means enemy is in player's rear blind spot!)
+      let playerLookDot = 0;
+      if (playerForward && dist > 0.1) {
+        const fromPlayerX = -dirToPlayer.x;
+        const fromPlayerZ = -dirToPlayer.z;
+        const fLen = Math.hypot(playerForward.x, playerForward.z) || 1;
+        playerLookDot = (fromPlayerX * playerForward.x + fromPlayerZ * playerForward.z) / fLen;
+      }
 
       e.attackCooldown = Math.max(0, e.attackCooldown - dt * slowMult);
       e.repositionTimer = Math.max(0, e.repositionTimer - dt);
       e.chargeTimer = Math.max(0, e.chargeTimer - dt);
+      e.evadeCooldown = Math.max(0, e.evadeCooldown - dt);
+      e.staggerImmunityTimer = Math.max(0, e.staggerImmunityTimer - dt);
+      e.coverCooldown = Math.max(0, e.coverCooldown - dt);
+      if (e.aiState !== 'recover') {
+        e.evadeTimer = Math.max(0, e.evadeTimer - dt);
+      }
+      if (e.pendingShockwaveTimer > 0) {
+        e.pendingShockwaveTimer -= dt;
+        if (e.pendingShockwaveTimer <= 0) {
+          const arenaFloorY = e.homePos.y > 2.5 ? 3.0 : 0.0;
+          this.spawnShockwave(new THREE.Vector3(e.position.x, arenaFloorY, e.position.z));
+          this.audio.playAlienBark(0.42);
+        }
+      }
       e.moveSpeedRatio = 0;
+
+      // Halo-Elite / Destiny-Vandal Reactive Aim-Cone Dodge for Troopers!
+      if (e.type === 'trooper' && hasLoSNow && playerLookDot > 0.96 && dist < 24) {
+        e.aimedAtTimer += dt;
+        if (e.aimedAtTimer > 0.38 && e.evadeCooldown <= 0 && e.aiState === 'strafe') {
+          e.flankSign *= -1;
+          e.evadeTimer = 0.38;
+          e.evadeCooldown = 3.2;
+          e.aimedAtTimer = 0;
+        }
+      } else {
+        e.aimedAtTimer = Math.max(0, e.aimedAtTimer - dt * 2.0);
+      }
 
       // ---- STATE MACHINE EXECUTION (Zero-Dead-Time Movement During Alert, Telegraph, Attack & Recover!) ----
       if (e.aiState === 'alert') {
         e.stateTimer -= dt;
         if (!isElevatedPerch) {
-          this._desiredDir.copy(dirToPlayer).multiplyScalar(0.55).addScaledVector(rightPerp, 0.75 * e.flankSign);
+          this._desiredDir.copy(dirToNav).multiplyScalar(0.55).addScaledVector(rightPerp, 0.75 * e.flankSign);
           e.moveSpeedRatio = this.steerAndMove(e, this._desiredDir, moveSpeed * 0.75, dt, leashDist);
         }
         if (e.stateTimer <= 0) {
@@ -2014,7 +2301,7 @@ export class EnemySystem {
           const recDir = this._desiredDir
             .copy(rightPerp)
             .multiplyScalar(e.flankSign)
-            .addScaledVector(dirToPlayer, e.type === 'trooper' || e.type === 'scavenger' ? -0.35 : 0.25);
+            .addScaledVector(dirToNav, e.type === 'trooper' || e.type === 'scavenger' ? -0.35 : 0.25);
           e.moveSpeedRatio = this.steerAndMove(e, recDir, moveSpeed * 0.62, dt, leashDist);
         }
         if (e.stateTimer <= 0) {
@@ -2031,16 +2318,23 @@ export class EnemySystem {
         }
       } else if (e.aiState === 'telegraph') {
         e.telegraphTimer -= dt * slowMult;
+        // Lock Skitter pounce vector at 75% through telegraph so well-timed lateral dodges juke cleanly!
+        if (e.type === 'skitter' && e.telegraphDuration > 0) {
+          const progress = 1 - e.telegraphTimer / e.telegraphDuration;
+          if (!e.lungeLocked && progress >= 0.75) {
+            e.lungeDir.copy(dirToPlayer);
+            e.lungeLocked = true;
+          }
+        }
         if (e.type === 'trooper') {
           const strafeVec = isElevatedPerch
-            ? this._desiredDir.set(e.flankSign, 0, 0)
+            ? this.getPerchTangentDir(e)
             : this._desiredDir.copy(rightPerp).multiplyScalar(e.flankSign);
           e.moveSpeedRatio = this.steerAndMove(e, strafeVec, moveSpeed * (isElevatedPerch ? 0.36 : 0.52), dt, leashDist);
         } else if (e.type === 'brute' && dist > 2.3) {
           e.moveSpeedRatio = this.steerAndMove(e, dirToPlayer, moveSpeed * 0.65, dt, leashDist);
         } else if (e.type === 'scavenger') {
           if (e.scavengerAttackKind === 'fling') {
-            // Skirmish kite/strafe during ranged flour-bomb windup (NEVER blindly charge into melee!)
             this._desiredDir.copy(rightPerp).multiplyScalar(e.flankSign).addScaledVector(dirToPlayer, dist < 5.2 ? -0.45 : 0.0);
             e.moveSpeedRatio = this.steerAndMove(e, this._desiredDir, moveSpeed * 0.64, dt, leashDist);
           } else if (dist > 2.1) {
@@ -2056,13 +2350,16 @@ export class EnemySystem {
         if (e.telegraphTimer <= 0) {
           e.aiState = 'attack';
           e.attackLanded = false;
-          e.lungeDir.copy(dirToPlayer);
+          if (!e.lungeLocked) {
+            e.lungeDir.copy(dirToPlayer);
+          }
+          e.lungeLocked = false;
           if (e.type === 'trooper') {
             e.burstShotsLeft = 3;
             e.burstShotTimer = 0;
             e.stateTimer = 0.42;
           } else if (e.type === 'boss') {
-            e.stateTimer = 0.34;
+            e.stateTimer = e.bossAttackKind === 'reactor_leap' ? 0.56 : 0.36;
           } else if (e.type === 'brute') {
             e.stateTimer = 0.30;
           } else {
@@ -2074,7 +2371,7 @@ export class EnemySystem {
 
         if (e.type === 'trooper') {
           const strafeVec = isElevatedPerch
-            ? this._desiredDir.set(e.flankSign, 0, 0)
+            ? this.getPerchTangentDir(e)
             : this._desiredDir.copy(rightPerp).multiplyScalar(e.flankSign);
           e.moveSpeedRatio = this.steerAndMove(e, strafeVec, moveSpeed * (isElevatedPerch ? 0.34 : 0.50), dt, leashDist);
           e.burstShotTimer -= dt;
@@ -2084,7 +2381,7 @@ export class EnemySystem {
             const aimPos = playerPos
               .clone()
               .add(new THREE.Vector3(this.playerVelEst.x * leadTime * 0.55, 1.15, this.playerVelEst.z * leadTime * 0.55));
-            this.spawnProjectile(muzzle, aimPos, 17.5, 11, 0x8eff58, 0.20);
+            this.spawnProjectile(muzzle, aimPos, 17.5, 11, 0x64f8ff, 0.18, 'plasma');
             e.burstShotsLeft--;
             e.burstShotTimer = 0.14;
           }
@@ -2093,36 +2390,88 @@ export class EnemySystem {
             e.stateTimer = 0.32;
             e.attackCooldown = 1.25 + Math.random() * 0.45;
             e.flankSign *= -1;
+            if (e.coverCooldown <= 0 && !isElevatedPerch) {
+              const spot = this.findCoverSpot(e, playerPos);
+              if (spot) {
+                e.coverPos = spot;
+                e.coverTimer = 0.85;
+                e.coverCooldown = 4.2;
+              }
+            }
           }
         } else if (e.type === 'boss') {
           if (e.bossAttackKind === 'cleaver_sweep') {
-            e.moveSpeedRatio = this.steerAndMove(e, e.lungeDir, moveSpeed * 1.45, dt, leashDist);
-          } else if (e.bossAttackKind === 'fondue_fan') {
-            e.moveSpeedRatio = this.steerAndMove(e, rightPerp.clone().multiplyScalar(e.flankSign), moveSpeed * 0.55, dt, leashDist);
-          }
-          if (!e.attackLanded) {
-            e.attackLanded = true;
-            this.telemetry.bossAttacksByPhase[e.bossPhase] = (this.telemetry.bossAttacksByPhase[e.bossPhase] ?? 0) + 1;
-            const aimPos = playerPos.clone().add(new THREE.Vector3(0, 1.15, 0));
-            if (e.bossAttackKind === 'shockwave_slam') {
+            e.moveSpeedRatio = this.steerAndMove(e, e.lungeDir, moveSpeed * 1.65, dt, leashDist);
+            // Active swing impact window AFTER closing distance via lunge (NEVER frame 1 whiff!)
+            if (!e.attackLanded && e.stateTimer <= 0.16 && e.stateTimer >= 0.03) {
+              const curDist = Math.hypot(playerPos.x - e.position.x, playerPos.z - e.position.z);
+              if (curDist <= 5.8 || e.stateTimer <= 0.06) {
+                e.attackLanded = true;
+                this.telemetry.bossAttacksByPhase[e.bossPhase] = (this.telemetry.bossAttacksByPhase[e.bossPhase] ?? 0) + 1;
+                this.deliverMeleeStrike(e, playerPos, 24, 5.8);
+              }
+            }
+          } else if (e.bossAttackKind === 'reactor_leap') {
+            // Phase 3 signature parabolic leap directly to telegraphed target ring -> heavy impact shockwave!
+            const p = THREE.MathUtils.clamp(1 - e.stateTimer / 0.56, 0, 1);
+            e.position.x = THREE.MathUtils.lerp(e.leapOrigin.x, e.leapTarget.x, p);
+            e.position.z = THREE.MathUtils.lerp(e.leapOrigin.z, e.leapTarget.z, p);
+            if (!e.attackLanded && e.stateTimer <= 0.08) {
+              e.attackLanded = true;
+              this.telemetry.bossAttacksByPhase[e.bossPhase] = (this.telemetry.bossAttacksByPhase[e.bossPhase] ?? 0) + 1;
               const arenaFloorY = e.homePos.y > 2.5 ? 3.0 : 0.0;
               this.spawnShockwave(new THREE.Vector3(e.position.x, arenaFloorY, e.position.z));
+              this.deliverMeleeStrike(e, playerPos, 26, 4.8);
+              this.audio.playAlienBark(0.40);
+            }
+          } else if (e.bossAttackKind === 'shockwave_slam') {
+            if (!e.attackLanded && e.stateTimer <= 0.18) {
+              e.attackLanded = true;
+              this.telemetry.bossAttacksByPhase[e.bossPhase] = (this.telemetry.bossAttacksByPhase[e.bossPhase] ?? 0) + 1;
+              const arenaFloorY = e.homePos.y > 2.5 ? 3.0 : 0.0;
+              this.spawnShockwave(new THREE.Vector3(e.position.x, arenaFloorY, e.position.z));
+              if (e.bossPhase >= 2) {
+                e.pendingShockwaveTimer = 0.60; // Phase 2/3 signature Double-Pulse Shockwave!
+              }
               this.audio.playAlienBark(0.46);
-            } else if (e.bossAttackKind === 'cleaver_sweep') {
-              this.deliverMeleeStrike(e, playerPos, 24, 5.6);
-            } else {
+            }
+          } else if (e.bossAttackKind === 'cleaver_wave') {
+            e.moveSpeedRatio = this.steerAndMove(e, e.lungeDir, moveSpeed * 0.75, dt, leashDist);
+            if (!e.attackLanded && e.stateTimer <= 0.18) {
+              e.attackLanded = true;
+              this.telemetry.bossAttacksByPhase[e.bossPhase] = (this.telemetry.bossAttacksByPhase[e.bossPhase] ?? 0) + 1;
+              // Erupt glowing magenta plasma crescent directly from Gordon-X9's left Plasma Cleaver blade!
+              const cleaverOrigin = new THREE.Vector3();
+              if (e.subLimbs.elbowL) {
+                e.group.updateWorldMatrix(true, true);
+                e.subLimbs.elbowL.getWorldPosition(cleaverOrigin);
+                cleaverOrigin.addScaledVector(e.lungeDir, 1.35);
+                cleaverOrigin.y = Math.max(e.position.y + 1.05, cleaverOrigin.y - 0.35);
+              } else {
+                cleaverOrigin.set(e.position.x, e.position.y + 1.35, e.position.z).addScaledVector(e.lungeDir, 1.6);
+              }
+              const target = playerPos.clone().add(new THREE.Vector3(0, 1.05, 0));
+              this.spawnProjectile(cleaverOrigin, target, 19.5, 18, 0xff42b6, 0.45, 'crescent');
+              this.audio.playAlienBark(0.50);
+            }
+          } else {
+            e.moveSpeedRatio = this.steerAndMove(e, rightPerp.clone().multiplyScalar(e.flankSign), moveSpeed * 0.55, dt, leashDist);
+            if (!e.attackLanded) {
+              e.attackLanded = true;
+              this.telemetry.bossAttacksByPhase[e.bossPhase] = (this.telemetry.bossAttacksByPhase[e.bossPhase] ?? 0) + 1;
+              const aimPos = playerPos.clone().add(new THREE.Vector3(0, 1.15, 0));
               const muzzle = this.getWeaponMuzzlePos(e, 2.55);
               const count = e.bossPhase === 3 ? 5 : e.bossPhase === 2 ? 4 : 3;
               for (let i = 0; i < count; i++) {
                 const spreadOffset = (i - (count - 1) / 2) * 1.65;
                 const target = aimPos.clone().addScaledVector(rightPerp, spreadOffset);
-                this.spawnProjectile(muzzle, target, 17.0, 13, 0xffae2b, 0.26);
+                this.spawnProjectile(muzzle, target, 17.0, 13, 0xffae2b, 0.26, 'fondue');
               }
             }
           }
           if (e.stateTimer <= 0) {
             e.aiState = 'recover';
-            e.stateTimer = e.bossPhase === 3 ? 0.34 : 0.52;
+            e.stateTimer = e.bossAttackKind === 'reactor_leap' ? 1.05 : e.bossPhase === 3 ? 0.34 : 0.52;
             e.attackCooldown = e.bossPhase === 3 ? 0.80 : 1.24;
           }
         } else if (e.type === 'scavenger') {
@@ -2143,7 +2492,7 @@ export class EnemySystem {
               const aimPos = playerPos
                 .clone()
                 .add(new THREE.Vector3(this.playerVelEst.x * leadTime * 0.45, 1.15, this.playerVelEst.z * leadTime * 0.45));
-              this.spawnProjectile(muzzle, aimPos, 14.8, 9, 0xfff0c2, 0.22);
+              this.spawnProjectile(muzzle, aimPos, 14.8, 9, 0xfff0c2, 0.22, 'flour');
               this.audio.playAlienBark(1.42);
             }
           }
@@ -2156,17 +2505,29 @@ export class EnemySystem {
         } else {
           const lungeSpeed = e.type === 'skitter' ? 12.2 : e.type === 'stalker' ? 12.6 : 5.4;
           e.moveSpeedRatio = this.steerAndMove(e, e.lungeDir, lungeSpeed * slowMult, dt, leashDist);
-          if (!e.attackLanded && e.stateTimer < 0.17) {
-            e.attackLanded = true;
-            const dmg = e.type === 'brute' ? 22 : e.type === 'stalker' ? 18 : 13;
+          // Active apex-to-landing hit window for Skitter/Stalker/Brute!
+          if (!e.attackLanded && e.stateTimer <= 0.19 && e.stateTimer >= 0.04) {
             const reach = e.type === 'brute' ? 3.5 : 3.1;
-            this.deliverMeleeStrike(e, playerPos, dmg, reach);
+            const curDist = Math.hypot(playerPos.x - e.position.x, playerPos.z - e.position.z);
+            if (curDist <= reach || e.stateTimer <= 0.06) {
+              e.attackLanded = true;
+              const dmg = e.type === 'brute' ? 22 : e.type === 'stalker' ? 18 : 13;
+              this.deliverMeleeStrike(e, playerPos, dmg, reach);
+            }
           }
           if (e.stateTimer <= 0) {
-            e.aiState = 'recover';
-            e.stateTimer = e.type === 'brute' ? 0.50 : 0.34;
-            e.attackCooldown = e.type === 'brute' ? 1.28 : e.type === 'stalker' ? 1.20 : 0.85;
-            if (e.type === 'stalker' || e.type === 'skitter') e.flankSign *= -1;
+            if (e.type === 'stalker') {
+              // True Prey Post-Slash Shadow-Dash directly into fast cloaked flank (NEVER swallowed by recover!)
+              e.flankSign *= -1;
+              e.aiState = 'flank';
+              e.evadeTimer = 0.44;
+              e.attackCooldown = 1.15;
+            } else {
+              e.aiState = 'recover';
+              e.stateTimer = e.type === 'brute' ? 0.62 : 0.34;
+              e.attackCooldown = e.type === 'brute' ? 1.28 : 0.85;
+              if (e.type === 'skitter') e.flankSign *= -1;
+            }
           }
         }
       } else {
@@ -2179,25 +2540,70 @@ export class EnemySystem {
 
         const desiredDir = this._desiredDir.set(0, 0, 0);
 
+        // Corner-flush & search sweep when LoS is lost and enemy reaches lastKnownPlayerPos!
+        if (!hasLoSNow && e.hasLastKnownPos && e.type !== 'boss' && navDist < 1.8) {
+          e.searchTimer += dt;
+          e.headPivot.rotation.y = Math.sin(e.searchTimer * 4.5) * 0.65;
+          if (e.searchTimer > 1.25) {
+            e.hasLastKnownPos = false;
+            e.searchTimer = 0;
+          }
+        }
+
+        // Phalanx Assist: Troopers/Scavengers near an active Brute coordinate behind/flanking the Brute's shield line!
+        let phalanxVec: THREE.Vector3 | null = null;
+        if ((e.type === 'trooper' || e.type === 'scavenger') && !isElevatedPerch) {
+          for (const ally of this.enemies) {
+            if (ally.alive && ally.alerted && ally.type === 'brute' && ally.position.distanceTo(e.position) < 8.5) {
+              const behindBrute = ally.position
+                .clone()
+                .addScaledVector(dirToPlayer, -2.8)
+                .addScaledVector(rightPerp, e.flankSign * 1.9);
+              const toSlot = behindBrute.sub(e.position);
+              toSlot.y = 0;
+              if (toSlot.length() > 1.1) phalanxVec = toSlot.normalize();
+              break;
+            }
+          }
+        }
+
         if (e.type === 'trooper') {
           e.aiState = 'strafe';
+          const evadeBoost = e.evadeTimer > 0 ? 1.95 : 1.0;
           if (isElevatedPerch) {
-            desiredDir.set(e.flankSign, 0, 0);
-            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.45, dt, leashDist);
+            desiredDir.copy(this.getPerchTangentDir(e));
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.48 * evadeBoost, dt, leashDist);
+          } else if (e.evadeTimer > 0) {
+            desiredDir.copy(rightPerp).multiplyScalar(e.flankSign).addScaledVector(dirToNav, -0.25);
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.95, dt, leashDist);
+          } else if (e.coverPos) {
+            const toCov = new THREE.Vector3(e.coverPos.x - e.position.x, 0, e.coverPos.z - e.position.z);
+            if (e.stuckTimer > 0.45) {
+              e.coverPos = null; // Bail out of blocked cover route immediately so Trooper never stalls!
+            } else if (toCov.length() > 0.75) {
+              e.moveSpeedRatio = this.steerAndMove(e, toCov.normalize(), moveSpeed * 1.16, dt, leashDist);
+            } else {
+              e.coverTimer -= dt;
+              if (e.coverTimer <= 0) {
+                e.coverPos = null; // Peek out to fire!
+              }
+            }
           } else if (!hasLoSNow) {
-            desiredDir.copy(dirToPlayer).multiplyScalar(0.68).addScaledVector(rightPerp, 0.92 * e.flankSign);
-            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.12, dt, leashDist);
+            desiredDir.copy(dirToNav).multiplyScalar(0.75).addScaledVector(rightPerp, 0.78 * e.flankSign);
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.14, dt, leashDist);
+          } else if (phalanxVec) {
+            e.moveSpeedRatio = this.steerAndMove(e, phalanxVec, moveSpeed * 0.96, dt, leashDist);
           } else if (dist > 14.0) {
-            desiredDir.copy(dirToPlayer).addScaledVector(rightPerp, 0.42 * e.flankSign);
-            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.05, dt, leashDist);
+            desiredDir.copy(dirToNav).addScaledVector(rightPerp, 0.46 * e.flankSign);
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.06, dt, leashDist);
           } else if (dist < 6.0) {
-            desiredDir.copy(dirToPlayer).multiplyScalar(-0.78).addScaledVector(rightPerp, 0.82 * e.flankSign);
-            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.90, dt, leashDist);
+            desiredDir.copy(dirToNav).multiplyScalar(-0.78).addScaledVector(rightPerp, 0.86 * e.flankSign);
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.92, dt, leashDist);
           } else {
-            desiredDir.copy(rightPerp).multiplyScalar(e.flankSign).addScaledVector(dirToPlayer, 0.16);
-            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.82, dt, leashDist);
+            desiredDir.copy(rightPerp).multiplyScalar(e.flankSign).addScaledVector(dirToNav, 0.16);
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.86, dt, leashDist);
           }
-          if (e.attackCooldown <= 0 && dist < 28 && this.countActiveAttackers('ranged', e.id) < 3) {
+          if (e.attackCooldown <= 0 && !e.coverPos && dist < 28 && this.countActiveAttackers('ranged', e.id) < 3) {
             if (this.hasLineOfSight(e.position, playerPos, 1.4)) {
               this.recordTelegraph(e, 0.50);
             } else {
@@ -2205,22 +2611,29 @@ export class EnemySystem {
             }
           }
         } else if (e.type === 'stalker') {
-          // Fixed < 3.35m blind spot: any close predator ambush within 5.15m triggers slash when ready!
-          if (dist < 5.15 && verticalDiff < 2.6 && hasLoSNow) {
+          // Prey Rear-180° Blind-Spot Stalking + Instant Post-Slash Shadow-Dash!
+          if (e.evadeTimer > 0) {
+            e.aiState = 'flank';
+            desiredDir.copy(rightPerp).multiplyScalar(e.flankSign).addScaledVector(dirToNav, -0.35);
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.85, dt, leashDist);
+          } else if (dist < 5.15 && verticalDiff < 2.6 && hasLoSNow) {
             if (e.attackCooldown <= 0 && this.countActiveAttackers('melee', e.id) < 3) {
               this.telemetry.stalkerUncloakRanges.push(Number(dist.toFixed(2)));
               this.recordTelegraph(e, 0.48);
               this.audio.playAlienBark(1.48);
             } else {
-              e.aiState = 'flank';
-              desiredDir.copy(dirToPlayer).multiplyScalar(dist < 3.2 ? -0.45 : 0.0).addScaledVector(rightPerp, 0.95 * e.flankSign);
-              e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.96, dt, leashDist);
+              // Stay cloaked while circling tightly into player's rear blind spot!
+              e.aiState = 'cloak_stalk';
+              desiredDir.copy(dirToNav).multiplyScalar(dist < 3.4 ? -0.45 : 0.0).addScaledVector(rightPerp, 1.05 * e.flankSign);
+              e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.04, dt, leashDist);
             }
           } else {
             e.aiState = 'cloak_stalk';
-            const flankWeight = verticalDiff >= 3.5 ? 0.92 : dist > 5.4 ? 0.72 : 0.34;
-            desiredDir.copy(dirToPlayer).addScaledVector(rightPerp, flankWeight * e.flankSign);
-            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.05, dt, leashDist);
+            const inFrontCone = playerLookDot > 0.20;
+            const slotBias = Math.sin(e.surroundSlotAngle) * 0.55;
+            const flankWeight = verticalDiff >= 3.5 ? 0.94 : inFrontCone ? 1.18 : dist > 5.4 ? 0.88 : 0.44;
+            desiredDir.copy(dirToNav).addScaledVector(rightPerp, flankWeight * e.flankSign + slotBias);
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.10, dt, leashDist);
           }
         } else if (e.type === 'brute') {
           e.aiState = 'shield_advance';
@@ -2228,44 +2641,65 @@ export class EnemySystem {
           if (bullRush) {
             e.chargeTimer = 1.15;
             e.repositionTimer = 4.2;
+            e.lungeDir.copy(dirToPlayer);
             this.audio.playAlienBark(0.62);
           }
-          const isCharging = e.chargeTimer > 0 && dist > 2.6;
-          if (dist > 2.3) {
-            desiredDir.copy(dirToPlayer).addScaledVector(rightPerp, (isCharging ? 0.08 : 0.24) * e.flankSign);
-            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * (isCharging ? 1.72 : 1.08), dt, leashDist);
+          const isCharging = e.chargeTimer > 0;
+          if (isCharging) {
+            // Committed Bull-Rush: generous 2.55m shield-bash impact check (ZERO 0.05m frame-step skips!) + wall crash self-stagger!
+            if (dist <= 2.55) {
+              e.chargeTimer = 0;
+              this.deliverMeleeStrike(e, playerPos, 18, 2.85);
+            } else if (this.isBlockedByWorld(e.position, e.lungeDir, 1.25)) {
+              e.chargeTimer = 0;
+              this.triggerStagger(e, 1.40);
+              this.callbacks.onComicPopup('CRASHED!', e.position.clone().add(new THREE.Vector3(0, 1.9, 0)), '#ffae2b');
+              this.audio.playAlienBark(0.55);
+            } else {
+              e.moveSpeedRatio = this.steerAndMove(e, e.lungeDir, moveSpeed * 1.72, dt, leashDist);
+            }
+          } else if (dist > 2.3) {
+            desiredDir.copy(dirToNav).addScaledVector(rightPerp, 0.24 * e.flankSign);
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.08, dt, leashDist);
           } else {
             desiredDir.copy(rightPerp).multiplyScalar(e.flankSign);
             e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.55, dt, leashDist);
           }
-          if (e.attackCooldown <= 0 && dist < 3.8 && verticalDiff < 2.6 && this.countActiveAttackers('melee', e.id) < 3) {
-            this.recordTelegraph(e, 0.74);
+          if (e.attackCooldown <= 0 && dist < 3.9 && verticalDiff < 2.6 && this.countActiveAttackers('melee', e.id) < 3) {
+            this.recordTelegraph(e, bruteCounterPivot ? 0.60 : 0.74);
             this.audio.playAlienBark(0.68);
           }
         } else if (e.type === 'skitter') {
           e.aiState = 'flank';
-          const zig = Math.sin(e.animPhase * 0.52) * 0.68 + 0.38 * e.flankSign;
+          const slotBias = Math.sin(e.surroundSlotAngle) * 0.65;
+          const zig = Math.sin(e.animPhase * 0.52) * 0.62 + 0.34 * e.flankSign + slotBias;
           if (dist > 2.2) {
-            desiredDir.copy(dirToPlayer).addScaledVector(rightPerp, verticalDiff >= 3.5 ? 0.95 * e.flankSign : zig);
-            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.05, dt, leashDist);
+            desiredDir.copy(dirToNav).addScaledVector(rightPerp, verticalDiff >= 3.5 ? 0.95 * e.flankSign : zig);
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.06, dt, leashDist);
           } else {
             desiredDir.copy(rightPerp).multiplyScalar(e.flankSign);
             e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.85, dt, leashDist);
           }
           if (e.attackCooldown <= 0 && dist < 3.7 && verticalDiff < 2.5 && this.countActiveAttackers('melee', e.id) < 3) {
+            e.lungeLocked = false;
             this.recordTelegraph(e, 0.38);
           }
         } else if (e.type === 'scavenger') {
-          // Skirmish Mid-Range AI (5.2m–10.8m): orbits/flanks & hurls flour bombs, only meleeing if player rushes inside 3.6m!
+          // Skirmish Mid-Range AI (5.2m–10.8m) + Phalanx Assist + Panic-Sprint Evade!
           e.aiState = dist > 7.5 ? 'flank' : 'strafe';
-          if (dist > 10.5) {
-            desiredDir.copy(dirToPlayer).multiplyScalar(verticalDiff >= 3.5 ? 0.35 : 0.85).addScaledVector(rightPerp, 0.65 * e.flankSign);
+          if (e.evadeTimer > 0) {
+            desiredDir.copy(rightPerp).multiplyScalar(e.flankSign).addScaledVector(dirToNav, -0.35);
+            e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 1.55, dt, leashDist);
+          } else if (phalanxVec) {
+            e.moveSpeedRatio = this.steerAndMove(e, phalanxVec, moveSpeed * 0.96, dt, leashDist);
+          } else if (dist > 10.5) {
+            desiredDir.copy(dirToNav).multiplyScalar(verticalDiff >= 3.5 ? 0.35 : 0.85).addScaledVector(rightPerp, 0.65 * e.flankSign);
             e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.98, dt, leashDist);
           } else if (dist < 5.0 && e.attackCooldown > 0.25) {
-            desiredDir.copy(dirToPlayer).multiplyScalar(-0.55).addScaledVector(rightPerp, 0.88 * e.flankSign);
+            desiredDir.copy(dirToNav).multiplyScalar(-0.55).addScaledVector(rightPerp, 0.88 * e.flankSign);
             e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.92, dt, leashDist);
           } else {
-            desiredDir.copy(rightPerp).multiplyScalar(e.flankSign).addScaledVector(dirToPlayer, dist > 7.8 ? 0.22 : -0.10);
+            desiredDir.copy(rightPerp).multiplyScalar(e.flankSign).addScaledVector(dirToNav, dist > 7.8 ? 0.22 : -0.10);
             e.moveSpeedRatio = this.steerAndMove(e, desiredDir, moveSpeed * 0.88, dt, leashDist);
           }
           if (e.attackCooldown <= 0) {
@@ -2280,8 +2714,8 @@ export class EnemySystem {
         } else if (e.type === 'boss') {
           e.aiState = 'engage';
           if (verticalDiff >= 3.0) {
-            const anchorX = Math.sin(e.animPhase * 0.34) * 5.2;
-            const anchorZ = -227.5 + Math.cos(e.animPhase * 0.22) * 3.0;
+            const anchorX = e.homePos.x + Math.sin(e.animPhase * 0.34) * 5.2;
+            const anchorZ = e.homePos.z + Math.cos(e.animPhase * 0.22) * 3.0;
             const toDais = new THREE.Vector3(anchorX - e.position.x, 0, anchorZ - e.position.z);
             if (toDais.length() > 0.6) {
               toDais.normalize();
@@ -2296,7 +2730,32 @@ export class EnemySystem {
           }
           if (e.attackCooldown <= 0) {
             e.bossAttackIndex++;
-            if ((dist < 6.4 || (e.bossPhase === 1 && e.bossAttackIndex % 3 === 0 && dist < 10.5)) && verticalDiff < 2.8) {
+            if (
+              e.bossPhase === 3 &&
+              e.bossAttackIndex % 3 === 0 &&
+              dist > 6.0 &&
+              dist < 18.0 &&
+              verticalDiff < 2.8 &&
+              this.hasLineOfSight(e.position, playerPos, 1.5)
+            ) {
+              // Phase 3 Signature: Overheated Reactor Leap-Slam (clamped strictly inside arena leash bounds!)
+              e.bossAttackKind = 'reactor_leap';
+              e.leapOrigin.copy(e.position);
+              const rawTgt = new THREE.Vector3(playerPos.x, e.position.y, playerPos.z);
+              const fromHome = rawTgt.clone().sub(e.homePos);
+              fromHome.y = 0;
+              const maxLeapR = Math.max(4, leashDist - 2.0);
+              if (fromHome.length() > maxLeapR) {
+                fromHome.setLength(maxLeapR);
+                rawTgt.set(e.homePos.x + fromHome.x, e.position.y, e.homePos.z + fromHome.z);
+              }
+              e.leapTarget.copy(rawTgt);
+              this.recordTelegraph(e, 0.68);
+            } else if (e.bossPhase >= 2 && e.bossAttackIndex % 4 === 1 && dist >= 5.5) {
+              // Phase 2/3 Signature: Wide Glowing Plasma Cleaver Crescent Wave!
+              e.bossAttackKind = 'cleaver_wave';
+              this.recordTelegraph(e, 0.54);
+            } else if ((dist < 6.4 || (e.bossPhase === 1 && e.bossAttackIndex % 3 === 0 && dist < 10.5)) && verticalDiff < 2.8) {
               e.bossAttackKind = 'cleaver_sweep';
               this.recordTelegraph(e, e.bossPhase === 3 ? 0.56 : 0.64);
             } else if ((e.bossPhase >= 2 && e.bossAttackIndex % 2 === 0) || (e.bossPhase === 1 && e.bossAttackIndex % 4 === 0)) {
@@ -2310,10 +2769,10 @@ export class EnemySystem {
         }
       }
 
-      // Gordon-X9 Zone 6 Dais (Y = 3.90m) vs Bridge Arena Floor (Y = 3.0m) height tracking
+      // Gordon-X9 Zone 6 Dais (homePos-relative!) vs Bridge Arena Floor height tracking
       if (e.type === 'boss' && e.homePos.y > 2.5) {
-        const onDais = Math.abs(e.position.x) <= 6.2 && e.position.z <= -226.3 && e.position.z >= -233.7;
-        const targetFloorY = onDais ? 3.9 : 3.0;
+        const onDais = Math.abs(e.position.x - e.homePos.x) <= 6.2 && Math.abs(e.position.z - e.homePos.z) <= 3.8;
+        const targetFloorY = onDais ? e.homePos.y : 3.0;
         e.position.y = THREE.MathUtils.lerp(e.position.y, targetFloorY, Math.min(1, dt * 8));
       }
 

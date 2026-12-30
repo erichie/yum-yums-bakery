@@ -54,11 +54,11 @@ export function getQuiltedOvenMittTex(floury = false): THREE.CanvasTexture {
   ctx.fillStyle = 'rgba(110, 72, 18, 0.06)';
   for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 256, 1);
 
-  // Crisp bold diamond quilting channels + comic ink stitch lines (reads clearly at gameplay distance!)
+  // Crisp bold diamond quilting channels + comic ink stitch lines (Trooper = bold golden quilting; Scavenger = soft dusty taupe floury mitt!)
   const step = 28;
   for (let i = -256; i < 512; i += step) {
-    ctx.strokeStyle = floury ? 'rgba(72, 54, 36, 0.42)' : 'rgba(128, 68, 8, 0.50)';
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = floury ? 'rgba(116, 98, 78, 0.24)' : 'rgba(128, 68, 8, 0.50)';
+    ctx.lineWidth = floury ? 3.5 : 5;
     ctx.beginPath();
     ctx.moveTo(i, 0);
     ctx.lineTo(i + 256, 256);
@@ -67,8 +67,8 @@ export function getQuiltedOvenMittTex(floury = false): THREE.CanvasTexture {
     ctx.stroke();
 
     ctx.save();
-    ctx.strokeStyle = floury ? 'rgba(42, 30, 20, 0.85)' : 'rgba(64, 30, 4, 0.90)';
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = floury ? 'rgba(92, 76, 60, 0.36)' : 'rgba(64, 30, 4, 0.90)';
+    ctx.lineWidth = floury ? 1.5 : 2.2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
     ctx.moveTo(i, 0);
@@ -92,12 +92,13 @@ export function getQuiltedOvenMittTex(floury = false): THREE.CanvasTexture {
     }
   }
 
-  // Flour smudges (heavier on Scavenger mitt)
+  // Soft powdery flour clouds (heavy dusty coverage on Scavenger mitt matching alien_scavenger_rig_sheet.png!)
   const puffs = floury
     ? [
-        [72, 90, 62, 0.65],
-        [185, 165, 68, 0.58],
-        [120, 210, 52, 0.50],
+        [64, 82, 86, 0.84],
+        [182, 152, 92, 0.78],
+        [124, 214, 78, 0.72],
+        [204, 62, 66, 0.64],
       ]
     : [
         [95, 145, 42, 0.22],
@@ -486,66 +487,73 @@ export function getCookieSheetTex(): THREE.CanvasTexture {
   ctx.lineWidth = 3;
   ctx.strokeRect(30, 30, 452, 452);
 
-  // 6 Baked-On Chocolate Chip Cookie Silhouettes (3 rows x 2 cols)!
+  // 6 Organic Baked-On Grease & Caramelization Halos + Plasma Scorches + Rivet Rim (3D irregular cookies sit cleanly on top!)
   const cookieSpots = [
-    [152, 118],
-    [360, 118],
-    [152, 256],
-    [360, 256],
-    [152, 394],
-    [360, 394],
+    [152, 118, 56],
+    [360, 122, 60],
+    [146, 258, 58],
+    [364, 252, 54],
+    [156, 396, 62],
+    [354, 390, 56],
   ];
-  for (const [cx, cy] of cookieSpots) {
-    // Caramelized grease halo
-    const hg = ctx.createRadialGradient(cx, cy, 24, cx, cy, 58);
-    hg.addColorStop(0, 'rgba(128, 72, 26, 0.65)');
-    hg.addColorStop(0.7, 'rgba(160, 104, 42, 0.25)');
-    hg.addColorStop(1, 'rgba(160, 104, 42, 0)');
+  for (const [cx, cy, rad] of cookieSpots) {
+    // Organic baked-on parchment grease & caramelized sugar halo
+    const hg = ctx.createRadialGradient(cx, cy, 18, cx, cy, rad + 12);
+    hg.addColorStop(0, 'rgba(104, 54, 16, 0.72)');
+    hg.addColorStop(0.65, 'rgba(148, 86, 30, 0.34)');
+    hg.addColorStop(1, 'rgba(148, 86, 30, 0)');
     ctx.fillStyle = hg;
     ctx.beginPath();
-    ctx.arc(cx, cy, 58, 0, Math.PI * 2);
+    ctx.arc(cx, cy, rad + 12, 0, Math.PI * 2);
     ctx.fill();
-
-    // Baked cookie imprint disc
-    const cg = ctx.createRadialGradient(cx - 8, cy - 8, 6, cx, cy, 42);
-    cg.addColorStop(0, '#c6843c');
-    cg.addColorStop(0.75, '#995c22');
-    cg.addColorStop(1, '#683a14');
-    ctx.fillStyle = cg;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 40, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#3e210c';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // Chocolate chips
-    ctx.fillStyle = '#2c170b';
-    for (const [dx, dy, r] of [
-      [-14, -10, 5.5],
-      [12, -14, 5],
-      [2, 4, 6],
-      [-16, 14, 4.5],
-      [15, 12, 5.5],
-    ]) {
-      ctx.beginPath();
-      ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
 
-  // Blaster scorch marks from deflecting chef's weapons!
-  for (const [bx, by] of [
-    [256, 178],
-    [232, 330],
+  // Pan perimeter industrial rivets & battle dents
+  for (const [rx, ry] of [
+    [42, 42],
+    [256, 36],
+    [470, 42],
+    [36, 256],
+    [476, 256],
+    [42, 470],
+    [256, 476],
+    [470, 470],
   ]) {
-    const bg2 = ctx.createRadialGradient(bx, by, 2, bx, by, 28);
-    bg2.addColorStop(0, 'rgba(20, 22, 30, 0.72)');
-    bg2.addColorStop(0.5, 'rgba(44, 244, 230, 0.24)');
+    ctx.fillStyle = '#3c4552';
+    ctx.beginPath();
+    ctx.arc(rx, ry, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#dce6f2';
+    ctx.beginPath();
+    ctx.arc(rx - 2, ry - 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Battle scratches & plasma scorch blasts from deflecting chef's weapons!
+  ctx.strokeStyle = 'rgba(240, 248, 255, 0.45)';
+  ctx.lineWidth = 2;
+  for (const [x0, y0, x1, y1] of [
+    [95, 190, 215, 168],
+    [275, 290, 420, 325],
+    [180, 430, 310, 412],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  for (const [bx, by, br] of [
+    [256, 178, 34],
+    [232, 330, 30],
+    [392, 188, 24],
+  ]) {
+    const bg2 = ctx.createRadialGradient(bx, by, 2, bx, by, br);
+    bg2.addColorStop(0, 'rgba(16, 18, 26, 0.80)');
+    bg2.addColorStop(0.45, 'rgba(44, 244, 230, 0.28)');
     bg2.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = bg2;
     ctx.beginPath();
-    ctx.arc(bx, by, 28, 0, Math.PI * 2);
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -718,28 +726,32 @@ export function getHoloToqueTex(): THREE.CanvasTexture {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 256);
 
-  // 12 crisp vertical toque pleats
+  // Radiant translucent hologram pleats + crisp bright horizontal holographic scanlines (exact gordon_x9_rig_sheet.png!)
   const pleats = 12;
   const pw = 512 / pleats;
   for (let i = 0; i < pleats; i++) {
     const x = i * pw;
     const pg = ctx.createLinearGradient(x, 0, x + pw, 0);
-    pg.addColorStop(0.0, 'rgba(18, 92, 128, 0.48)');
-    pg.addColorStop(0.22, 'rgba(230, 253, 255, 0.25)');
-    pg.addColorStop(0.55, 'rgba(255, 255, 255, 0.38)');
-    pg.addColorStop(0.85, 'rgba(24, 118, 152, 0.32)');
-    pg.addColorStop(1.0, 'rgba(18, 92, 128, 0.48)');
+    pg.addColorStop(0.0, 'rgba(20, 128, 172, 0.55)');
+    pg.addColorStop(0.25, 'rgba(180, 252, 255, 0.35)');
+    pg.addColorStop(0.52, 'rgba(255, 255, 255, 0.52)');
+    pg.addColorStop(0.84, 'rgba(28, 142, 188, 0.42)');
+    pg.addColorStop(1.0, 'rgba(20, 128, 172, 0.55)');
     ctx.fillStyle = pg;
     ctx.fillRect(x, 0, pw, 256);
   }
 
-  // Fine holographic scanlines
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-  for (let y = 0; y < 256; y += 6) ctx.fillRect(0, y, 512, 2);
+  // Distinct glowing holographic scanlines & subtle glitch bands
+  for (let y = 0; y < 256; y += 5) {
+    ctx.fillStyle = y % 20 === 0 ? 'rgba(255, 255, 255, 0.42)' : 'rgba(14, 92, 134, 0.24)';
+    ctx.fillRect(0, y, 512, 2);
+  }
 
-  // Horizontal hatband rim near bottom
-  ctx.fillStyle = 'rgba(12, 72, 108, 0.45)';
-  ctx.fillRect(0, 206, 512, 5);
+  // Crisp bright horizontal hatband rim near bottom
+  ctx.fillStyle = 'rgba(210, 254, 255, 0.65)';
+  ctx.fillRect(0, 206, 512, 6);
+  ctx.fillStyle = 'rgba(14, 90, 130, 0.55)';
+  ctx.fillRect(0, 212, 512, 4);
 
   return finalizeTex(key, c);
 }
@@ -782,13 +794,25 @@ export function getCleaverEnergyTex(): THREE.CanvasTexture {
   ctx.closePath();
   ctx.fill();
 
-  // Dark spine edge & comic battle nicks
+  // Dark spine edge & comic battle nicks along the glowing plasma razor edge (gordon_x9_rig_sheet.png!)
   ctx.fillStyle = '#141828';
   ctx.fillRect(0, 0, 256, 14);
   ctx.fillStyle = '#ff2a94';
   ctx.fillRect(0, 224, 256, 18);
   ctx.fillStyle = '#fff5fc';
   ctx.fillRect(0, 240, 256, 16);
+  ctx.fillStyle = '#141828';
+  for (const [nx, nw] of [
+    [76, 10],
+    [168, 8],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(nx, 256);
+    ctx.lineTo(nx + nw * 0.5, 238);
+    ctx.lineTo(nx + nw, 256);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   return finalizeTex(key, c);
 }
@@ -858,16 +882,32 @@ export function getScavengerApronTex(): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  // Bold Borderlands hand-inked comic drapery folds sweeping down from waist
-  ctx.strokeStyle = 'rgba(24, 20, 16, 0.78)';
-  ctx.lineWidth = 5;
+  // Flowing organic vertical drapery fold shadows radiating from waist gathers (ZERO grid lines — exact alien_scavenger_rig_sheet.png!)
+  for (const [fx, fw, alpha] of [
+    [118, 42, 0.22],
+    [228, 36, 0.18],
+    [348, 44, 0.24],
+    [438, 32, 0.18],
+  ]) {
+    const fg = ctx.createLinearGradient(fx - fw, 0, fx + fw, 0);
+    fg.addColorStop(0, 'rgba(64, 52, 38, 0)');
+    fg.addColorStop(0.45, `rgba(48, 38, 28, ${alpha})`);
+    fg.addColorStop(0.7, 'rgba(255, 250, 240, 0.14)');
+    fg.addColorStop(1, 'rgba(64, 52, 38, 0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(fx - fw, 0, fw * 2, 512);
+  }
+
+  // Soft curved waist-gather comic ink folds (strictly flowing downward — NO horizontal grid lines!)
+  ctx.strokeStyle = 'rgba(26, 22, 18, 0.68)';
+  ctx.lineWidth = 3.8;
   ctx.lineCap = 'round';
   for (const [x0, y0, cx, cy, x1, y1] of [
-    [68, 26, 152, 185, 122, 448],
-    [206, 36, 246, 212, 224, 466],
-    [438, 30, 344, 178, 372, 452],
-    [88, 122, 242, 184, 412, 116],
-    [140, 260, 256, 302, 378, 248],
+    [92, 18, 132, 175, 108, 455],
+    [186, 24, 218, 205, 206, 468],
+    [326, 22, 304, 195, 322, 462],
+    [422, 18, 378, 185, 398, 448],
+    [110, 48, 256, 82, 402, 48],
   ]) {
     ctx.beginPath();
     ctx.moveTo(x0, y0);
@@ -875,30 +915,42 @@ export function getScavengerApronTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  // Bold jagged dark cloth rip holes with crisp black comic ink borders (exact alien_scavenger_rig_sheet.png!)
-  ctx.fillStyle = '#24201c';
-  ctx.strokeStyle = '#0d0b0a';
-  ctx.lineWidth = 5.5;
+  // True transparent ragged cloth rip holes (destination-out alpha cutouts with frayed dark comic ink rims — ZERO opaque grey sticker squares!)
   for (const pts of [
     [
       [340, 318],
-      [388, 294],
+      [368, 304],
+      [392, 312],
       [404, 358],
-      [362, 378],
+      [378, 382],
+      [352, 366],
     ],
     [
       [96, 384],
-      [132, 362],
-      [142, 428],
-      [104, 438],
+      [124, 362],
+      [142, 398],
+      [130, 434],
+      [102, 428],
+    ],
+    [
+      [252, 432],
+      [274, 418],
+      [288, 456],
+      [258, 464],
     ],
   ]) {
+    ctx.save();
     ctx.beginPath();
     ctx.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
     ctx.closePath();
-    ctx.fill();
+    ctx.strokeStyle = '#1b1612';
+    ctx.lineWidth = 10;
     ctx.stroke();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000';
+    ctx.fill();
+    ctx.restore();
   }
 
   return finalizeTex(key, c);
@@ -915,18 +967,18 @@ export function getStalkerChitinTex(): THREE.CanvasTexture {
 
   const [c, ctx] = makeCanvas(512, 512);
   const bg = ctx.createLinearGradient(0, 0, 0, 512);
-  bg.addColorStop(0, '#2a5c66');
-  bg.addColorStop(0.45, '#163740');
-  bg.addColorStop(1, '#08161d');
+  bg.addColorStop(0, '#1e424c');
+  bg.addColorStop(0.45, '#102830');
+  bg.addColorStop(1, '#061016');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Organic biomechanical wet chitin specular mottling (ZERO orthogonal graph-paper grid!)
+  // High-contrast organic sinewy biomechanical chitin striations (matte-wet xenomorph shell — ZERO vinyl plastic!)
   for (const [mx, my, mr, col] of [
-    [256, 140, 150, 'rgba(66, 152, 164, 0.28)'],
-    [130, 260, 110, 'rgba(8, 22, 28, 0.42)'],
-    [382, 260, 110, 'rgba(8, 22, 28, 0.42)'],
-    [256, 380, 130, 'rgba(10, 26, 34, 0.36)'],
+    [256, 140, 150, 'rgba(48, 124, 138, 0.24)'],
+    [130, 260, 110, 'rgba(5, 14, 18, 0.56)'],
+    [382, 260, 110, 'rgba(5, 14, 18, 0.56)'],
+    [256, 380, 130, 'rgba(6, 16, 22, 0.52)'],
   ] as const) {
     const mg = ctx.createRadialGradient(mx, my, 10, mx, my, mr);
     mg.addColorStop(0, col);
@@ -937,26 +989,26 @@ export function getStalkerChitinTex(): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  // Sweeping organic anatomical muscle/tendon striations converging toward sternum V (matches act2_corridor.jpg!)
+  // Deep chitin plate seam striations & fine muscle fiber cross-etching converging toward sternum V
   ctx.lineCap = 'round';
-  for (let i = 0; i < 6; i++) {
-    const y = 78 + i * 64;
-    ctx.strokeStyle = 'rgba(4, 12, 16, 0.72)';
-    ctx.lineWidth = 4.5;
+  for (let i = 0; i < 8; i++) {
+    const y = 52 + i * 54;
+    ctx.strokeStyle = 'rgba(2, 8, 12, 0.85)';
+    ctx.lineWidth = 5.0;
     ctx.beginPath();
-    ctx.moveTo(46, y - 24);
-    ctx.quadraticCurveTo(160, y + 8, 244, y + 32);
-    ctx.moveTo(466, y - 24);
-    ctx.quadraticCurveTo(352, y + 8, 268, y + 32);
+    ctx.moveTo(32, y - 28);
+    ctx.quadraticCurveTo(156, y + 6, 244, y + 34);
+    ctx.moveTo(480, y - 28);
+    ctx.quadraticCurveTo(356, y + 6, 268, y + 34);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(92, 232, 244, 0.26)';
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = 'rgba(72, 210, 224, 0.22)';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(56, y - 29);
-    ctx.quadraticCurveTo(160, y + 2, 242, y + 26);
-    ctx.moveTo(456, y - 29);
-    ctx.quadraticCurveTo(352, y + 2, 270, y + 26);
+    ctx.moveTo(44, y - 33);
+    ctx.quadraticCurveTo(156, y, 242, y + 28);
+    ctx.moveTo(468, y - 33);
+    ctx.quadraticCurveTo(356, y, 270, y + 28);
     ctx.stroke();
   }
 
@@ -1086,6 +1138,38 @@ export function getBruteMalletTex(): THREE.CanvasTexture {
 }
 
 /**
+ * Glossy multi-layered arachnid compound amber-gold eye texture (Pantry Skitter — NO flat yellow circle!).
+ */
+export function getSkitterEyeTex(): THREE.CanvasTexture {
+  const key = 'enemy_skitter_eye';
+  const cached = enemyTexCache.get(key);
+  if (cached) return cached;
+
+  const [c, ctx] = makeCanvas(128, 128);
+  const g = ctx.createRadialGradient(54, 48, 6, 64, 64, 60);
+  g.addColorStop(0.0, '#fff7b8');
+  g.addColorStop(0.28, '#ffd438');
+  g.addColorStop(0.68, '#e88210');
+  g.addColorStop(0.92, '#5c1e04');
+  g.addColorStop(1.0, '#1e0804');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+
+  // Dark vertical slit arachnid pupil + crisp glossy catchlight
+  ctx.fillStyle = 'rgba(28, 8, 4, 0.72)';
+  ctx.beginPath();
+  ctx.ellipse(64, 64, 11, 22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.beginPath();
+  ctx.ellipse(48, 42, 11, 8, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  return finalizeTex(key, c);
+}
+
+/**
  * Prewarm all enemy procedural textures once at boot so switching chapters/wings
  * allocates zero new GPU textures (texDelta = 0).
  */
@@ -1097,6 +1181,7 @@ export function prewarmEnemyTextures(): void {
   getScavengerApronTex();
   getStalkerChitinTex();
   getSkitterCarapaceTex();
+  getSkitterEyeTex();
   getBruteArmorTex();
   getBruteMalletTex();
   getCookieSheetTex();
