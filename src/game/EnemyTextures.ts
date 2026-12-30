@@ -133,9 +133,17 @@ export function getTrooperArmorTex(): THREE.CanvasTexture {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle brushed metal / organic chitin micro-grain
-  ctx.fillStyle = 'rgba(18, 42, 46, 0.08)';
+  // Subtle brushed metal / organic chitin micro-grain + comic cross-hatching in lower bevels!
+  ctx.fillStyle = 'rgba(14, 34, 38, 0.14)';
   for (let y = 0; y < 512; y += 6) ctx.fillRect(0, y, 512, 2);
+  ctx.strokeStyle = 'rgba(12, 26, 32, 0.34)';
+  ctx.lineWidth = 2;
+  for (let i = -120; i < 540; i += 14) {
+    ctx.beginPath();
+    ctx.moveTo(i, 360);
+    ctx.lineTo(i + 85, 495);
+    ctx.stroke();
+  }
 
   // Armored panel plate lines + crisp edge highlight + comic ink seam
   ctx.lineWidth = 4;
@@ -219,18 +227,27 @@ export function getScavengerSkinTex(): THREE.CanvasTexture {
 
   const [c, ctx] = makeCanvas(512, 512);
   const bg = ctx.createLinearGradient(0, 0, 0, 512);
-  bg.addColorStop(0, '#9ba385');
-  bg.addColorStop(0.5, '#869072');
-  bg.addColorStop(1, '#687158');
+  bg.addColorStop(0, '#9ba284');
+  bg.addColorStop(0.5, '#81896b');
+  bg.addColorStop(1, '#5e664d');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 512);
+
+  // Gaunt comic sternum hollow & sunken abdominal shading
+  const stern = ctx.createRadialGradient(256, 210, 12, 256, 210, 120);
+  stern.addColorStop(0, 'rgba(38, 44, 30, 0.36)');
+  stern.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = stern;
+  ctx.beginPath();
+  ctx.arc(256, 210, 120, 0, Math.PI * 2);
+  ctx.fill();
 
   // Subtle organic mottling
   for (const [mx, my, mr, col] of [
     [120, 110, 68, 'rgba(176, 186, 150, 0.24)'],
-    [380, 150, 74, 'rgba(84, 92, 68, 0.22)'],
-    [256, 320, 96, 'rgba(170, 180, 144, 0.18)'],
-    [90, 400, 64, 'rgba(72, 80, 58, 0.22)'],
+    [380, 150, 74, 'rgba(72, 80, 58, 0.26)'],
+    [256, 330, 96, 'rgba(164, 174, 138, 0.20)'],
+    [90, 400, 64, 'rgba(64, 72, 52, 0.26)'],
   ] as const) {
     const mg = ctx.createRadialGradient(mx, my, 4, mx, my, mr);
     mg.addColorStop(0, col);
@@ -241,18 +258,41 @@ export function getScavengerSkinTex(): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  // Delicate comic ink ribcage contours & clavicle strokes (matches alien_scavenger_rig_sheet.png)
-  ctx.strokeStyle = 'rgba(42, 46, 34, 0.42)';
-  ctx.lineWidth = 3;
+  // Prominent gaunt comic ink ribcage contours + collarbone + sunken belly lines (alien_scavenger_rig_sheet.png)
+  ctx.strokeStyle = 'rgba(26, 30, 20, 0.72)';
+  ctx.lineWidth = 4.2;
   ctx.lineCap = 'round';
-  for (let r = 0; r < 4; r++) {
-    const ry = 170 + r * 42;
+  for (let r = 0; r < 5; r++) {
+    const ry = 135 + r * 38;
     ctx.beginPath();
-    ctx.moveTo(118, ry - 12);
-    ctx.quadraticCurveTo(188, ry + 14, 240, ry - 4);
-    ctx.moveTo(394, ry - 12);
-    ctx.quadraticCurveTo(324, ry + 14, 272, ry - 4);
+    ctx.moveTo(88, ry - 14);
+    ctx.quadraticCurveTo(182, ry + 18, 240, ry - 6);
+    ctx.moveTo(424, ry - 14);
+    ctx.quadraticCurveTo(330, ry + 18, 272, ry - 6);
     ctx.stroke();
+    // Highlight upper ridge of each rib
+    ctx.strokeStyle = 'rgba(196, 204, 170, 0.34)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(96, ry - 19);
+    ctx.quadraticCurveTo(182, ry + 12, 238, ry - 11);
+    ctx.moveTo(416, ry - 19);
+    ctx.quadraticCurveTo(330, ry + 12, 274, ry - 11);
+    ctx.stroke();
+    // Under-rib comic cross-hatch shadow strokes
+    ctx.strokeStyle = 'rgba(24, 28, 18, 0.42)';
+    ctx.lineWidth = 2.0;
+    for (let h = 0; h < 7; h++) {
+      const hx = 112 + h * 18;
+      ctx.beginPath();
+      ctx.moveTo(hx, ry + 4);
+      ctx.lineTo(hx - 6, ry + 17);
+      ctx.moveTo(512 - hx, ry + 4);
+      ctx.lineTo(512 - hx + 6, ry + 17);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(26, 30, 20, 0.72)';
+    ctx.lineWidth = 4.2;
   }
 
   // Subtle flour smudges on chest/shoulders from looting the bakery!
@@ -556,6 +596,19 @@ export function getGordonCoatTex(): THREE.CanvasTexture {
   ctx.lineTo(512, 448);
   ctx.stroke();
 
+  // Subtle comic cloth drapery & cross-hatching along lower coat flaps (gordon_x9_rig_sheet.png)
+  ctx.strokeStyle = 'rgba(14, 8, 24, 0.36)';
+  ctx.lineWidth = 2.5;
+  for (let i = 0; i < 6; i++) {
+    const cy = 220 + i * 36;
+    ctx.beginPath();
+    ctx.moveTo(28, cy);
+    ctx.quadraticCurveTo(96, cy + 16, 158, cy + 4);
+    ctx.moveTo(484, cy);
+    ctx.quadraticCurveTo(416, cy + 16, 354, cy + 4);
+    ctx.stroke();
+  }
+
   // Subtle Spider-Verse Ben-Day dots on shaded lower flanks
   ctx.fillStyle = 'rgba(14, 8, 26, 0.34)';
   for (let y = 320; y < 440; y += 12) {
@@ -584,20 +637,53 @@ export function getGordonFaceTex(): THREE.CanvasTexture {
 
   const [c, ctx] = makeCanvas(512, 512);
   const bg = ctx.createLinearGradient(0, 0, 0, 512);
-  bg.addColorStop(0, '#ea5698');
-  bg.addColorStop(0.55, '#c93c7c');
-  bg.addColorStop(1, '#8e2458');
+  bg.addColorStop(0, '#d24082');
+  bg.addColorStop(0.52, '#ad2866');
+  bg.addColorStop(1, '#721644');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle sculpted comic brow & cheekbone contour shading
-  ctx.strokeStyle = 'rgba(68, 12, 38, 0.38)';
-  ctx.lineWidth = 4;
+  // Sculpted cheekbone comic shadow shading & halftone dots (gordon_x9_rig_sheet.png)
+  for (const [cx, cy, r] of [
+    [138, 308, 72],
+    [374, 308, 72],
+  ]) {
+    const cg = ctx.createRadialGradient(cx, cy, 8, cx, cy, r);
+    cg.addColorStop(0, 'rgba(62, 10, 38, 0.44)');
+    cg.addColorStop(1, 'rgba(62, 10, 38, 0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Bold comic brow furrows, angry frown creases & cheekbone cross-hatching (exact gordon_x9_rig_sheet.png!)
+  ctx.strokeStyle = 'rgba(44, 6, 26, 0.78)';
+  ctx.lineWidth = 5.5;
   ctx.lineCap = 'round';
   for (let i = 0; i < 3; i++) {
     ctx.beginPath();
-    ctx.moveTo(196, 132 + i * 16);
-    ctx.quadraticCurveTo(256, 148 + i * 16, 316, 132 + i * 16);
+    ctx.moveTo(182, 120 + i * 19);
+    ctx.quadraticCurveTo(256, 150 + i * 19, 330, 120 + i * 19);
+    ctx.stroke();
+  }
+  // Angry nasolabial snarl folds & jaw shadow hatching
+  ctx.strokeStyle = 'rgba(44, 6, 26, 0.65)';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(192, 228);
+  ctx.quadraticCurveTo(166, 298, 184, 366);
+  ctx.moveTo(320, 228);
+  ctx.quadraticCurveTo(346, 298, 328, 366);
+  ctx.stroke();
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = 'rgba(34, 4, 22, 0.42)';
+  for (let y = 360; y < 490; y += 10) {
+    ctx.beginPath();
+    ctx.moveTo(116, y);
+    ctx.lineTo(178, y + 18);
+    ctx.moveTo(396, y);
+    ctx.lineTo(334, y + 18);
     ctx.stroke();
   }
 
@@ -734,6 +820,272 @@ export function getCupcakeLinerTex(): THREE.CanvasTexture {
 }
 
 /**
+ * Torn flour-and-batter-stained baker's apron canvas with comic cloth folds
+ * (exact match to alien_scavenger_rig_sheet.png & act3_mess_hall_v2).
+ */
+export function getScavengerApronTex(): THREE.CanvasTexture {
+  const key = 'enemy_scavenger_apron';
+  const cached = enemyTexCache.get(key);
+  if (cached) return cached;
+
+  const [c, ctx] = makeCanvas(512, 512);
+  const bg = ctx.createLinearGradient(0, 0, 0, 512);
+  bg.addColorStop(0, '#e8e1d2');
+  bg.addColorStop(0.55, '#d5ccb8');
+  bg.addColorStop(1, '#b8ad96');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle woven canvas texture
+  ctx.fillStyle = 'rgba(72, 58, 40, 0.08)';
+  for (let y = 0; y < 512; y += 5) ctx.fillRect(0, y, 512, 1);
+
+  // Bold brown batter, cocoa & oven-grease smudges + dusty flour clouds (alien_scavenger_rig_sheet.png!)
+  for (const [sx, sy, sr, col] of [
+    [130, 355, 108, 'rgba(116, 78, 44, 0.66)'],
+    [372, 388, 118, 'rgba(104, 68, 36, 0.72)'],
+    [252, 290, 86, 'rgba(128, 88, 50, 0.48)'],
+    [195, 445, 92, 'rgba(98, 66, 36, 0.56)'],
+    [168, 158, 72, 'rgba(255, 253, 246, 0.68)'],
+    [348, 212, 78, 'rgba(255, 253, 246, 0.58)'],
+  ] as const) {
+    const g = ctx.createRadialGradient(sx, sy, 8, sx, sy, sr);
+    g.addColorStop(0, col);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Bold Borderlands hand-inked comic drapery folds sweeping down from waist
+  ctx.strokeStyle = 'rgba(24, 20, 16, 0.78)';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  for (const [x0, y0, cx, cy, x1, y1] of [
+    [68, 26, 152, 185, 122, 448],
+    [206, 36, 246, 212, 224, 466],
+    [438, 30, 344, 178, 372, 452],
+    [88, 122, 242, 184, 412, 116],
+    [140, 260, 256, 302, 378, 248],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(cx, cy, x1, y1);
+    ctx.stroke();
+  }
+
+  // Bold jagged dark cloth rip holes with crisp black comic ink borders (exact alien_scavenger_rig_sheet.png!)
+  ctx.fillStyle = '#24201c';
+  ctx.strokeStyle = '#0d0b0a';
+  ctx.lineWidth = 5.5;
+  for (const pts of [
+    [
+      [340, 318],
+      [388, 294],
+      [404, 358],
+      [362, 378],
+    ],
+    [
+      [96, 384],
+      [132, 362],
+      [142, 428],
+      [104, 438],
+    ],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  return finalizeTex(key, c);
+}
+
+/**
+ * Bipedal Vent Stalker dark-teal bioluminescent chitin exoskeleton texture
+ * (exact match to act2_corridor predator!).
+ */
+export function getStalkerChitinTex(): THREE.CanvasTexture {
+  const key = 'enemy_stalker_chitin';
+  const cached = enemyTexCache.get(key);
+  if (cached) return cached;
+
+  const [c, ctx] = makeCanvas(512, 512);
+  const bg = ctx.createLinearGradient(0, 0, 0, 512);
+  bg.addColorStop(0, '#2a5c66');
+  bg.addColorStop(0.45, '#163740');
+  bg.addColorStop(1, '#08161d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Organic biomechanical wet chitin specular mottling (ZERO orthogonal graph-paper grid!)
+  for (const [mx, my, mr, col] of [
+    [256, 140, 150, 'rgba(66, 152, 164, 0.28)'],
+    [130, 260, 110, 'rgba(8, 22, 28, 0.42)'],
+    [382, 260, 110, 'rgba(8, 22, 28, 0.42)'],
+    [256, 380, 130, 'rgba(10, 26, 34, 0.36)'],
+  ] as const) {
+    const mg = ctx.createRadialGradient(mx, my, 10, mx, my, mr);
+    mg.addColorStop(0, col);
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Sweeping organic anatomical muscle/tendon striations converging toward sternum V (matches act2_corridor.jpg!)
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const y = 78 + i * 64;
+    ctx.strokeStyle = 'rgba(4, 12, 16, 0.72)';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(46, y - 24);
+    ctx.quadraticCurveTo(160, y + 8, 244, y + 32);
+    ctx.moveTo(466, y - 24);
+    ctx.quadraticCurveTo(352, y + 8, 268, y + 32);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(92, 232, 244, 0.26)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(56, y - 29);
+    ctx.quadraticCurveTo(160, y + 2, 242, y + 26);
+    ctx.moveTo(456, y - 29);
+    ctx.quadraticCurveTo(352, y + 2, 270, y + 26);
+    ctx.stroke();
+  }
+
+  // Subtle glowing bioluminescent cyan dorsal/sternum nerve filaments
+  ctx.strokeStyle = 'rgba(62, 246, 255, 0.44)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(256, 36);
+  ctx.bezierCurveTo(246, 170, 266, 310, 256, 476);
+  ctx.stroke();
+
+  return finalizeTex(key, c);
+}
+
+/**
+ * Gordon-X9 Phase 2/3 Inner Cyber-Chitin Exoskeleton texture
+ * (exact match to gordon_x9_rig_sheet.png right side & act4_galley_bridge_boss!).
+ */
+export function getGordonCyberTex(): THREE.CanvasTexture {
+  const key = 'enemy_gordon_cyber';
+  const cached = enemyTexCache.get(key);
+  if (cached) return cached;
+
+  const [c, ctx] = makeCanvas(512, 512);
+  const bg = ctx.createLinearGradient(0, 0, 0, 512);
+  bg.addColorStop(0, '#504b64');
+  bg.addColorStop(0.5, '#332e46');
+  bg.addColorStop(1, '#1a1728');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Bold sculpted cyber-armor chest & ab plating (exact right half of gordon_x9_rig_sheet.png!)
+  ctx.strokeStyle = '#0c0916';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(22, 26, 468, 196);
+  ctx.strokeRect(48, 242, 416, 74);
+  ctx.strokeRect(64, 332, 384, 68);
+  ctx.strokeRect(86, 414, 340, 72);
+
+  // Bright metallic bevel highlights on upper cyber-plates
+  ctx.strokeStyle = 'rgba(180, 198, 232, 0.36)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(28, 32);
+  ctx.lineTo(484, 32);
+  ctx.moveTo(54, 248);
+  ctx.lineTo(458, 248);
+  ctx.moveTo(70, 338);
+  ctx.lineTo(442, 338);
+  ctx.stroke();
+
+  // Glowing magenta-to-cyan power circuit veins radiating from chest core
+  ctx.strokeStyle = '#ff42b6';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(256, 170);
+  ctx.lineTo(106, 78);
+  ctx.moveTo(256, 170);
+  ctx.lineTo(406, 78);
+  ctx.moveTo(256, 170);
+  ctx.lineTo(256, 476);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#58f9ff';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(256, 170);
+  ctx.lineTo(106, 78);
+  ctx.moveTo(256, 170);
+  ctx.lineTo(406, 78);
+  ctx.moveTo(256, 170);
+  ctx.lineTo(256, 476);
+  ctx.stroke();
+
+  // Gold collar & shoulder armor inlays
+  ctx.fillStyle = '#e8b848';
+  ctx.fillRect(22, 16, 468, 28);
+  ctx.strokeStyle = '#120c1c';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(22, 16, 468, 28);
+
+  return finalizeTex(key, c);
+}
+
+/**
+ * Cast-iron pyramidal-tooth meat tenderizer hammer head texture for Sheet-Pan Brute!
+ */
+export function getBruteMalletTex(): THREE.CanvasTexture {
+  const key = 'enemy_brute_mallet';
+  const cached = enemyTexCache.get(key);
+  if (cached) return cached;
+
+  const [c, ctx] = makeCanvas(256, 256);
+  const bg = ctx.createLinearGradient(0, 0, 256, 256);
+  bg.addColorStop(0, '#5a6475');
+  bg.addColorStop(0.5, '#3c4352');
+  bg.addColorStop(1, '#252a36');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Waffle-grid meat-tenderizer spikes with inked facets
+  const step = 32;
+  for (let y = 0; y < 256; y += step) {
+    for (let x = 0; x < 256; x += step) {
+      ctx.fillStyle = '#6c778a';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + step, y);
+      ctx.lineTo(x + step / 2, y + step / 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#202530';
+      ctx.beginPath();
+      ctx.moveTo(x, y + step);
+      ctx.lineTo(x + step, y + step);
+      ctx.lineTo(x + step / 2, y + step / 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#10141c';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, step, step);
+    }
+  }
+  return finalizeTex(key, c);
+}
+
+/**
  * Prewarm all enemy procedural textures once at boot so switching chapters/wings
  * allocates zero new GPU textures (texDelta = 0).
  */
@@ -742,11 +1094,15 @@ export function prewarmEnemyTextures(): void {
   getQuiltedOvenMittTex(true);
   getTrooperArmorTex();
   getScavengerSkinTex();
+  getScavengerApronTex();
+  getStalkerChitinTex();
   getSkitterCarapaceTex();
   getBruteArmorTex();
+  getBruteMalletTex();
   getCookieSheetTex();
   getGordonCoatTex();
   getGordonFaceTex();
+  getGordonCyberTex();
   getHoloToqueTex();
   getCleaverEnergyTex();
   getCupcakeLinerTex();

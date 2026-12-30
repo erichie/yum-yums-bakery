@@ -327,6 +327,9 @@ export class Game {
           }
         } else {
           this.enemies.applyAreaDamage(pos, radius, damage * superMult, source);
+          if (!(this.mode === 'ship' && this.player.position.z > 6.0 && !this.ship.cellEscaped)) {
+            this.enemies.alertSound(pos, 26);
+          }
         }
         const shake = source === 'grenade' ? 0.2 : source === 'rollingpin' ? 0.18 : source === 'siphon' ? 0.12 : 0.08;
         this.player.screenShake = Math.min(0.42, this.player.screenShake + shake);
@@ -428,6 +431,8 @@ export class Game {
           );
         } else {
           this.hud.showToast('CELL FORCE-FIELD OVERLOADED!');
+          // Loud front force-field overload immediately puts Detention guards on alert!
+          this.enemies.alertSound(new THREE.Vector3(0, 0.5, 4.0), 18);
           this.hud.showSubtitle(
             'CHEF',
             'Force-field fried! Plasma Chef Knife in hand — let’s go get my recipes back!',
@@ -806,6 +811,8 @@ export class Game {
         if (opts.flinch !== undefined) e.flinchTimer = opts.flinch;
         if (opts.bossPhase !== undefined) {
           e.bossPhase = opts.bossPhase;
+          if (e.subLimbs.phase1Armor) e.subLimbs.phase1Armor.visible = opts.bossPhase < 2;
+          if (e.apronMesh) e.apronMesh.visible = opts.bossPhase < 2;
           if (e.innerChestMesh) e.innerChestMesh.visible = opts.bossPhase >= 2;
         }
         const ext = e as unknown as {
@@ -1802,9 +1809,14 @@ export class Game {
     let endPoint = worldHit ? worldHit.point : origin.clone().addScaledVector(dir, spec.range);
     const isMeleeSwing = Boolean(spec.isMelee || spec.id === 'waffle');
 
-    // 3. Raycast Alien Enemy Hitboxes (Head / Body / Shield!)
+    // 3. Raycast Alien Enemy Hitboxes (Head / Body / Shield!) + Propagate Weapon Sound!
     let hitEnemy = false;
     if (this.mode === 'ship' || (this.mode === 'graybox' && this.grayboxWing === 'ship')) {
+      const sealedInsideCell = this.mode === 'ship' && this.player.position.z > 6.0 && !this.ship.cellEscaped;
+      if (!sealedInsideCell) {
+        const soundRadius = spec.isMelee ? 5.5 : spec.id === 'shotgun' || spec.id === 'cookie' ? 26.0 : 20.0;
+        this.enemies.alertSound(origin, soundRadius);
+      }
       this.raycaster.set(origin, dir);
       this.raycaster.far = maxHitDist;
       const targets = this.enemies.getRaycastTargets();

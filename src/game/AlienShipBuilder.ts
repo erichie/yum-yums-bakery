@@ -983,8 +983,8 @@ export class AlienShipBuilder {
 
     // 6. In-Engine Cutscene Overlord Gordon-X9 Actor (stands right outside Cell #4 glass during Act 2 opening taunt!)
     this.cellCutsceneBossRig = ModelFactory.createBossGordonX9Model();
-    this.cellCutsceneBossRig.group.position.set(-1.05, 0.0, 2.55);
-    this.cellCutsceneBossRig.group.scale.setScalar(0.95);
+    this.cellCutsceneBossRig.group.position.set(-1.05, 0.0, 2.45);
+    this.cellCutsceneBossRig.group.scale.setScalar(0.74);
     this.cellCutsceneBossRig.group.visible = false;
     this.group.add(this.cellCutsceneBossRig.group);
 
