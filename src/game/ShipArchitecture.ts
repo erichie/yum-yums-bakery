@@ -136,21 +136,29 @@ function getShatteredBarrierTex(): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, 512, 512);
 
-  // Crystal-clear cyan energy glass perimeter with an ACTUAL JAGGED BLOWN-OUT CENTRAL BREACH HOLE!
-  // (Exact concept_holding_cell_cryo_wing.png match — transparent center, sharp glowing shattered glass edges!)
-  const rad = ctx.createRadialGradient(256, 256, 85, 256, 256, 290);
-  rad.addColorStop(0.0, 'rgba(30, 235, 245, 0.0)');
-  rad.addColorStop(0.55, 'rgba(42, 238, 248, 0.14)');
-  rad.addColorStop(0.86, 'rgba(84, 248, 255, 0.42)');
-  rad.addColorStop(1.0, 'rgba(170, 255, 255, 0.85)');
+  // Authentic Asymmetric Shattered Crystalline Energy-Glass Breach (exact concept_holding_cell_cryo_wing.png — ZERO cartoon "POW!" starburst!)
+  const rad = ctx.createRadialGradient(256, 256, 65, 256, 256, 330);
+  rad.addColorStop(0.0, 'rgba(30, 224, 240, 0.08)');
+  rad.addColorStop(0.55, 'rgba(38, 232, 248, 0.26)');
+  rad.addColorStop(0.86, 'rgba(72, 248, 255, 0.56)');
+  rad.addColorStop(1.0, 'rgba(182, 255, 255, 0.90)');
   ctx.fillStyle = rad;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Carve an authentic jagged polygonal shatter breach hole right through the center!
+  // Diagonal refractive glass sheen bands across the intact outer crystal panes
+  ctx.fillStyle = 'rgba(210, 255, 255, 0.22)';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(190, 0); ctx.lineTo(75, 275); ctx.lineTo(0, 210); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(512, 40); ctx.lineTo(355, 0); ctx.lineTo(410, 260); ctx.lineTo(512, 320); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, 512); ctx.lineTo(195, 512); ctx.lineTo(110, 340); ctx.lineTo(0, 395); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(512, 512); ctx.lineTo(310, 512); ctx.lineTo(435, 345); ctx.lineTo(512, 390); ctx.closePath(); ctx.fill();
+
+  // Organic ASYMMETRICAL shattered containment glass (exact concept_holding_cell_cryo_wing.png:
+  // large irregular broken glass wedges anchored along jambs + wide open gaps where pane sheared clean to the steel frame — ZERO uniform starburst!)
   const holePts: [number, number][] = [
-    [210, 92], [278, 128], [338, 76], [384, 168], [430, 208], [374, 272],
-    [418, 352], [330, 396], [286, 444], [218, 390], [136, 424], [148, 326],
-    [88, 266], [142, 204], [116, 124], [192, 146],
+    [138, 12], [236, 22], [268, 96], [322, 16], [462, 24],
+    [488, 124], [386, 178], [492, 258], [412, 318], [478, 444],
+    [354, 488], [292, 388], [218, 492], [92, 468],
+    [156, 368], [32, 312], [128, 232], [26, 148], [148, 118],
   ];
   ctx.save();
   ctx.globalCompositeOperation = 'destination-out';
@@ -160,43 +168,64 @@ function getShatteredBarrierTex(): THREE.CanvasTexture {
   ctx.fill();
   ctx.restore();
 
-  // Bright crystalline cyan + white-hot fractured glass rim outlining the blown-out jagged hole
+  // Crisp luminous cyan crystal fracture edge + fine white-hot beveled rim
   ctx.lineJoin = 'miter';
-  ctx.strokeStyle = 'rgba(72, 246, 255, 0.92)';
-  ctx.lineWidth = 7;
+  ctx.strokeStyle = 'rgba(46, 240, 255, 0.92)';
+  ctx.lineWidth = 3.8;
   ctx.beginPath();
   holePts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
   ctx.closePath();
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(232, 255, 255, 0.96)';
-  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = 'rgba(244, 255, 255, 0.98)';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Delicate secondary stress fractures radiating ONLY from the hole corners to the outer steel frame
-  const stressRays: [[number, number], [number, number]][] = [
-    [[210, 92], [178, 0]], [[338, 76], [372, 0]], [[430, 208], [512, 178]],
-    [[418, 352], [512, 392]], [[286, 444], [312, 512]], [[136, 424], [74, 512]],
-    [[88, 266], [0, 242]], [[116, 124], [0, 74]],
+  // Fine dark-ink spiderweb fracture cracks branching from major shard roots into the intact corner glass
+  const cracks: [number, number][][] = [
+    [[268, 96], [282, 38], [296, 0]],
+    [[386, 178], [448, 152], [512, 118]],
+    [[412, 318], [468, 342], [512, 366]],
+    [[292, 388], [318, 452], [336, 512]],
+    [[156, 368], [84, 412], [28, 512]],
+    [[128, 232], [62, 248], [0, 238]],
+    [[148, 118], [88, 72], [22, 0]],
   ];
-  for (const [[sx, sy], [ex, ey]] of stressRays) {
-    const mx = (sx + ex) * 0.5 + ((sy % 23) - 11);
-    const my = (sy + ey) * 0.5 + ((sx % 19) - 9);
-    ctx.strokeStyle = 'rgba(130, 252, 255, 0.72)';
-    ctx.lineWidth = 3.2;
+  for (const pts of cracks) {
+    ctx.strokeStyle = 'rgba(10, 32, 46, 0.72)';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(mx, my);
-    ctx.lineTo(ex, ey);
+    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(240, 255, 255, 0.95)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(175, 253, 255, 0.92)';
+    ctx.lineWidth = 1.1;
     ctx.stroke();
   }
 
+  // Suspended mid-air crystalline splinters inside the breach hole (exact concept_holding_cell_cryo_wing!)
+  const splinters: [number, number, number, number][] = [
+    [248, 216, 18, 0.4], [292, 268, 15, -0.6], [218, 304, 14, 0.9], [286, 188, 12, -0.2], [234, 258, 10, 1.3],
+  ];
+  for (const [sx, sy, sr, rot] of splinters) {
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(rot);
+    ctx.fillStyle = 'rgba(110, 250, 255, 0.74)';
+    ctx.strokeStyle = 'rgba(235, 255, 255, 0.96)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -sr);
+    ctx.lineTo(sr * 0.62, sr * 0.28);
+    ctx.lineTo(-sr * 0.48, sr * 0.75);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Luminous beveled energy border along the steel jamb
-  ctx.strokeStyle = 'rgba(125, 252, 255, 0.88)';
-  ctx.lineWidth = 8;
+  ctx.strokeStyle = 'rgba(135, 254, 255, 0.90)';
+  ctx.lineWidth = 7;
   ctx.strokeRect(4, 4, 504, 504);
 
   cachedShatteredBarrierTex = new THREE.CanvasTexture(c);
@@ -233,42 +262,55 @@ function getMonitorBankTex(): THREE.CanvasTexture {
   c.width = 512;
   c.height = 256;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#181e24';
+  // Moody Industrial Galley Steel Console Housing (exact Act 3 Mess Hall concept art — recessed dark CRT schematics, ZERO loud neon zig-zags!)
+  ctx.fillStyle = '#1b2022';
   ctx.fillRect(0, 0, 512, 256);
-  // 3 Retro-futuristic kitchen diagnostic CRT monitors (amber recipe waveform + cyan oven thermals + mixer RPM!)
-  const screens: [number, number, number, number, string, string][] = [
-    [16, 18, 152, 118, '#ffb248', 'MIXER RPM: MAX'],
-    [182, 18, 152, 118, '#44e6f5', 'CRYO TEMP -40C'],
-    [348, 18, 148, 118, '#ff9838', 'OVEN CORE 450F'],
-    [16, 148, 224, 90, '#44e6f5', 'DOUGH VISCOSITY ERR'],
-    [254, 148, 242, 90, '#ffb248', 'RECIPE DECODE 84%'],
+  ctx.strokeStyle = '#0c0f10';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 506, 250);
+
+  const screens: [number, number, number, number, string, string, string][] = [
+    [18, 18, 152, 114, '#d99846', '#2a1d0d', 'GALLEY SCHEMATIC'],
+    [184, 18, 148, 114, '#44b8c8', '#0d2228', 'CRYO-VENT -40C'],
+    [346, 18, 148, 114, '#cc8438', '#261a0c', 'MIXER TORQUE'],
+    [18, 146, 224, 92, '#48b8c4', '#0d2026', 'ATMOS SCRUBBER OK'],
+    [256, 146, 238, 92, '#d89a44', '#261c0e', 'RECIPE DECODE 84%'],
   ];
-  for (const [x, y, w, h, col, label] of screens) {
-    ctx.fillStyle = '#090f14';
+  for (const [x, y, w, h, col, bgTint, label] of screens) {
+    ctx.fillStyle = bgTint;
     ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#3b4856';
+    // Subtle blueprint grid inside CRT
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.14;
+    ctx.lineWidth = 1;
+    for (let gx = x + 16; gx < x + w; gx += 18) {
+      ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); ctx.stroke();
+    }
+    for (let gy = y + 16; gy < y + h; gy += 18) {
+      ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // Recessed heavy metal monitor bezel
+    ctx.strokeStyle = '#323c42';
     ctx.lineWidth = 4;
     ctx.strokeRect(x, y, w, h);
     ctx.fillStyle = col;
-    ctx.globalAlpha = 0.16;
-    ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
-    ctx.globalAlpha = 1;
-    ctx.font = 'bold 13px monospace';
-    ctx.fillText(label, x + 10, y + 22);
-    // Diagnostic graph bars & waveform
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(label, x + 10, y + 20);
+    // Clean schematic blocks & horizontal telemetry bars (grounded industrial look!)
     ctx.strokeStyle = col;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let gx = 0; gx < w - 20; gx += 12) {
-      const py = y + h * 0.62 + Math.sin(gx * 0.18 + x) * (h * 0.2);
-      if (gx === 0) ctx.moveTo(x + 10 + gx, py);
-      else ctx.lineTo(x + 10 + gx, py);
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(x + 12, y + 32, w * 0.42, h * 0.44);
+    for (let row = 0; row < 4; row++) {
+      const bw = (w * 0.36) * (0.45 + ((row * 37 + x) % 55) / 100);
+      ctx.fillStyle = col;
+      ctx.fillRect(x + w * 0.52, y + 34 + row * 12, bw, 6);
     }
-    ctx.stroke();
-    for (let b = 0; b < 5; b++) {
-      ctx.fillStyle = b % 2 === 0 ? col : '#ff5da2';
-      ctx.fillRect(x + 10 + b * 24, y + h - 18, 16, 8);
-    }
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = '#000000';
+    for (let sy = y; sy < y + h; sy += 4) ctx.fillRect(x, sy, w, 1);
+    ctx.globalAlpha = 1;
   }
   cachedMonitorBankTex = new THREE.CanvasTexture(c);
   cachedMonitorBankTex.colorSpace = THREE.SRGBColorSpace;
@@ -334,7 +376,7 @@ function getBatterPuddleTex(): THREE.CanvasTexture {
   return cachedBatterPuddleTex;
 }
 
-function getFlourDustFloorTex(): THREE.CanvasTexture {
+export function getFlourDustFloorTex(): THREE.CanvasTexture {
   if (cachedFlourDustFloorTex) return cachedFlourDustFloorTex;
   const c = document.createElement('canvas');
   c.width = 256;
@@ -429,7 +471,7 @@ export function createShipPaletteMats(): ShipPaletteMats {
   };
 }
 
-export type ArchStyle = 'corridor' | 'messhall' | 'bridge' | 'hydro' | 'atrium' | 'cargo';
+export type ArchStyle = 'corridor' | 'messhall' | 'bridge' | 'hydro' | 'atrium' | 'cargo' | 'freezer';
 
 /**
  * Heavy Sculpted Beveled Octagonal Bulkhead Arch Rib (Acts 2, 3, 4 concept art!):
@@ -463,83 +505,85 @@ export function createCathedralBulkheadArch(
   const warmWhiteGlow = new THREE.MeshBasicMaterial({ color: 0xfff0cc });
   const amberGlow = new THREE.MeshBasicMaterial({ color: 0xffb84d });
 
-  const chamfer = Math.min(isBridge ? 5.6 : 2.5, Math.min(width, height) * (isBridge ? 0.34 : 0.25));
-  const postW = isBridge ? 1.35 : 0.72;
-  const ribD = isBridge ? 1.4 : 0.92;
+  const chamfer = Math.min(isBridge ? 6.2 : 2.5, Math.min(width, height) * (isBridge ? 0.36 : 0.25));
+  const postW = isBridge ? 1.68 : 0.84;
+  const ribD = isBridge ? 1.62 : 0.98;
 
   for (const side of [-1, 1]) {
     const outerX = side * (width * 0.5);
 
-    // 1. Heavy stepped vertical bulkhead stanchion
+    // 1. Heavy stepped vertical bulkhead stanchion + inner armor flange step (exact Acts 2 & 4 monumental rib depth!)
     const postH = Math.max(1.2, height - chamfer * 0.76);
     const post = new THREE.Mesh(new THREE.BoxGeometry(postW, postH, ribD), bodyMat);
     post.position.set(outerX - side * (postW * 0.5), postH * 0.5, 0);
     addInkOutline(post, 1.015);
     g.add(post);
 
+    const innerStep = new THREE.Mesh(new THREE.BoxGeometry(postW * 0.38, postH * 0.92, ribD * 0.56), trimMat);
+    innerStep.position.set(outerX - side * (postW + postW * 0.14), postH * 0.48, 0);
+    g.add(innerStep);
+
     // 2. Armored chamfered kickplate plinth at floor base
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(postW * 1.45, Math.min(1.35, height * 0.24), ribD * 1.24), trimMat);
-    foot.position.set(outerX - side * (postW * 0.72), Math.min(0.68, height * 0.12), 0);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(postW * 1.55, Math.min(1.45, height * 0.24), ribD * 1.26), trimMat);
+    foot.position.set(outerX - side * (postW * 0.76), Math.min(0.72, height * 0.12), 0);
+    addInkOutline(foot, 1.016);
     g.add(foot);
 
-    // 3. Diagonal 45° Octagonal Upper Bulkhead Knee Haunch
-    const kneeLen = chamfer * 1.54;
-    const knee = new THREE.Mesh(new THREE.BoxGeometry(postW * 0.96, kneeLen, ribD * 0.98), bodyMat);
+    // 3. Diagonal 45° Octagonal Upper Bulkhead Knee Haunch + inner stepped rib
+    const kneeLen = chamfer * 1.58;
+    const knee = new THREE.Mesh(new THREE.BoxGeometry(postW * 0.98, kneeLen, ribD * 0.98), bodyMat);
     knee.position.set(outerX - side * (chamfer * 0.58), height - chamfer * 0.54, 0);
     knee.rotation.z = side * 0.78;
     addInkOutline(knee, 1.016);
     g.add(knee);
 
-    // 4. Diagonal Hydraulic Piston Strut + Bolted Clevis Joint reinforcing each corner!
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, kneeLen * 0.74, 8), pipeMat);
+    // 4. Heavy Articulated Hydraulic Piston Strut + Bolted Clevis Brackets reinforcing every rib (exact Act 2 Corridor!)
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, kneeLen * 0.68, 8), pipeMat);
     strut.position.set(outerX - side * (chamfer * 0.76), height - chamfer * 0.68, ribD * 0.48);
     strut.rotation.z = side * 0.78;
-    const pistonRod = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, kneeLen * 0.90, 8), mats.stainlessSteel);
+    const pistonRod = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, kneeLen * 0.92, 8), mats.stainlessSteel);
     pistonRod.position.copy(strut.position);
     pistonRod.rotation.copy(strut.rotation);
-    g.add(strut, pistonRod);
+    const clevisTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.26), trimMat);
+    clevisTop.position.set(outerX - side * (chamfer * 1.08), height - chamfer * 0.36, ribD * 0.48);
+    const clevisBot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.26), trimMat);
+    clevisBot.position.set(outerX - side * (chamfer * 0.44), height - chamfer * 0.98, ribD * 0.48);
+    g.add(strut, pistonRod, clevisTop, clevisBot);
 
     // 5. Recessed Angled Haunch Light Fixtures matching exact concept art!
     if (isBridge) {
-      // Exact Act 4 Concept: 85% Dark Vaulted Gunmetal Ribs + Slender Deeply Recessed Architectural Cyan/Magenta Slits (ZERO blinding disco zebra stripes!)
-      const bridgeCyanSlit = new THREE.MeshStandardMaterial({
-        color: 0x20303c,
-        emissive: 0x3ad6ec,
-        emissiveIntensity: 0.72,
-        roughness: 0.35,
-      });
-      const bridgeMagSlit = new THREE.MeshStandardMaterial({
-        color: 0x2a1a2c,
-        emissive: 0xd040a4,
-        emissiveIntensity: 0.62,
-        roughness: 0.35,
-      });
+      // Exact Act 4 Concept: Deeply Coffered Ribbed Gunmetal Cathedral Vault + Crisp Alternating Cyan/Magenta Recessed Ceiling Bars!
+      const bridgeCyanBar = new THREE.MeshBasicMaterial({ color: 0x5ef8ff });
+      const bridgeMagBar = new THREE.MeshBasicMaterial({ color: 0xf052c4 });
       for (let k = -1; k <= 1; k++) {
         const zSlot = k * (spanDepth * 0.28);
-        // Dark gunmetal louver housing channel framing each recessed light slit
-        const channel = new THREE.Mesh(new THREE.BoxGeometry(0.28, kneeLen * 0.64, 0.32), trimMat);
+        // Heavy dark-gunmetal coffer louver frame between main arches
+        const cofferRib = new THREE.Mesh(new THREE.BoxGeometry(0.42, kneeLen * 0.88, 0.24), bodyMat);
+        cofferRib.position.set(outerX - side * (chamfer * 0.74), height - chamfer * 0.62, zSlot + spanDepth * 0.14);
+        cofferRib.rotation.z = side * 0.78;
+        const channel = new THREE.Mesh(new THREE.BoxGeometry(0.32, kneeLen * 0.66, 0.38), trimMat);
         channel.position.set(outerX - side * (chamfer * 0.80), height - chamfer * 0.66, zSlot);
         channel.rotation.z = side * 0.78;
         const slit = new THREE.Mesh(
-          new THREE.BoxGeometry(0.08, kneeLen * 0.52, 0.11),
-          k === 0 ? bridgeMagSlit : bridgeCyanSlit
+          new THREE.BoxGeometry(0.11, kneeLen * 0.50, 0.16),
+          k === 0 ? bridgeMagBar : bridgeCyanBar
         );
-        slit.position.set(outerX - side * (chamfer * 0.86), height - chamfer * 0.71, zSlot);
+        slit.position.set(outerX - side * (chamfer * 0.88), height - chamfer * 0.72, zSlot);
         slit.rotation.z = side * 0.78;
-        g.add(channel, slit);
+        g.add(cofferRib, channel, slit);
       }
     } else if (style === 'corridor' || style === 'atrium') {
-      // Act 2 Corridor exact dual-tone sconce: Cool Cyan LEFT / Hot Magenta RIGHT!
+      // Act 2 Corridor exact dual-tone sconce: Cool Cyan LEFT / Hot Magenta RIGHT recessed in dark housing!
       const sconceMat = side < 0 ? cyanGlow : magGlow;
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.26, chamfer * 0.72, 0.48), trimMat);
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.30, chamfer * 0.74, 0.54), trimMat);
       housing.position.set(outerX - side * (chamfer * 0.76), height - chamfer * 0.68, 0);
       housing.rotation.z = side * 0.78;
-      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.15, chamfer * 0.62, 0.34), sconceMat);
-      bulb.position.set(outerX - side * (chamfer * 0.85), height - chamfer * 0.74, 0);
+      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.14, chamfer * 0.60, 0.34), sconceMat);
+      bulb.position.set(outerX - side * (chamfer * 0.86), height - chamfer * 0.74, 0);
       bulb.rotation.z = side * 0.78;
       g.add(housing, bulb);
-    } else if (isCargo) {
-      // Disciplined industrial cool cryo-cyan wall sconces on BOTH sides of Cargo Trench (zero clashing disco magenta inside amber!)
+    } else if (isCargo || style === 'freezer') {
+      // Disciplined industrial cool cryo-cyan wall sconces on BOTH sides of Cargo Trench & Sub-Zero Freezer (ZERO purple/magenta cast in Freezer!)
       const housing = new THREE.Mesh(new THREE.BoxGeometry(0.26, chamfer * 0.68, 0.48), trimMat);
       housing.position.set(outerX - side * (chamfer * 0.76), height - chamfer * 0.68, 0);
       housing.rotation.z = side * 0.78;
@@ -548,20 +592,20 @@ export function createCathedralBulkheadArch(
       bulb.rotation.z = side * 0.78;
       g.add(housing, bulb);
     } else if (style === 'hydro') {
-      // Hydroponics concept: dual angled cylindrical spotlight cans + true soft Fresnel-faded Volumetric Light Shafts (ZERO hard cutout cones!)
+      // Hydroponics concept: dual angled cylindrical spotlight cans + soft Fresnel Volumetric Light Shafts!
       for (const frac of [0.85, 1.55]) {
         const sx = outerX - side * (chamfer * frac);
         const sy = height - (frac < 1.1 ? chamfer * 0.75 : 0.72);
-        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.26, 0.58, 10), trimMat);
+        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.62, 10), trimMat);
         can.position.set(sx, sy, 0);
         can.rotation.z = side * 0.46;
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.22, 10), warmWhiteGlow);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.24, 10), warmWhiteGlow);
         lens.position.set(sx - side * 0.14, sy - 0.24, 0);
         lens.rotation.x = Math.PI / 2;
         lens.rotation.y = side * 0.46;
-        const coneMat = createVolumetricBeamMaterial(0xc6f6ff, 0.16);
-        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 1.95, 7.2, 16, 1, true), coneMat);
-        cone.position.set(sx - side * 1.65, sy - 3.35, 0);
+        const coneMat = createVolumetricBeamMaterial(0xd4f8ff, 0.18);
+        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 2.2, 8.0, 16, 1, true), coneMat);
+        cone.position.set(sx - side * 1.85, sy - 3.65, 0);
         cone.rotation.z = side * 0.44;
         cone.userData.skipNormalOutline = true;
         cone.layers.set(LAYER_SKIP_NORMAL);
@@ -575,33 +619,42 @@ export function createCathedralBulkheadArch(
       g.add(strip);
     }
 
-    // 6. Twin Vertical Hydraulic Side Risers flanking each column
+    // 6. Twin Vertical Hydraulic Side Risers + Bolted Clamp Collars flanking each column
     for (const pz of [-ribD * 0.42, ribD * 0.42]) {
-      const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, postH * 0.94, 8), pipeMat);
-      riser.position.set(outerX - side * (postW + 0.16), postH * 0.48, pz);
+      const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, postH * 0.94, 8), pipeMat);
+      riser.position.set(outerX - side * (postW + 0.18), postH * 0.48, pz);
       g.add(riser);
     }
   }
 
   // 7. Heavy Overhead Ceiling Header Beam + Dense Longitudinal Pipe Bundles + Center Louvered Vent Grate!
   const headerW = Math.max(2.0, width - chamfer * 1.42);
-  const header = new THREE.Mesh(new THREE.BoxGeometry(headerW, isBridge ? 0.96 : 0.60, ribD), bodyMat);
-  header.position.set(0, height - (isBridge ? 0.48 : 0.30), 0);
+  const header = new THREE.Mesh(new THREE.BoxGeometry(headerW, isBridge ? 1.12 : 0.64, ribD), bodyMat);
+  header.position.set(0, height - (isBridge ? 0.56 : 0.32), 0);
   addInkOutline(header, 1.015);
   g.add(header);
 
-  // Dense 4-pipe bundles per side in Corridor / Hydro / Bridge (exact Act 2 & Act 4 concept ceiling richness!)
+  // Dense Industrial Ceiling Pipe Bundles (12 thick parallel conduits in Hydro, 8 in Bridge/Corridor, 6 in MessHall!)
   const pipeOffsets = isBridge
-    ? [-headerW * 0.38, -headerW * 0.31, -headerW * 0.24, -headerW * 0.17, headerW * 0.17, headerW * 0.24, headerW * 0.31, headerW * 0.38]
-    : style === 'corridor' || style === 'hydro'
-      ? [-headerW * 0.42, -headerW * 0.34, -headerW * 0.26, -headerW * 0.19, headerW * 0.19, headerW * 0.26, headerW * 0.34, headerW * 0.42]
-      : [-headerW * 0.35, -headerW * 0.25, headerW * 0.25, headerW * 0.35];
-  for (const px of pipeOffsets) {
-    const rad = isBridge ? 0.18 : style === 'corridor' ? 0.105 : 0.13;
+    ? [-headerW * 0.42, -headerW * 0.34, -headerW * 0.26, -headerW * 0.18, -headerW * 0.06, headerW * 0.06, headerW * 0.18, headerW * 0.26, headerW * 0.34, headerW * 0.42]
+    : style === 'hydro'
+      ? [-headerW * 0.44, -headerW * 0.36, -headerW * 0.28, -headerW * 0.20, -headerW * 0.12, -headerW * 0.04, headerW * 0.04, headerW * 0.12, headerW * 0.20, headerW * 0.28, headerW * 0.36, headerW * 0.44]
+      : style === 'corridor'
+        ? [-headerW * 0.43, -headerW * 0.35, -headerW * 0.27, -headerW * 0.20, headerW * 0.20, headerW * 0.27, headerW * 0.35, headerW * 0.43]
+        : [-headerW * 0.38, -headerW * 0.29, -headerW * 0.21, headerW * 0.21, headerW * 0.29, headerW * 0.38];
+  for (let pi = 0; pi < pipeOffsets.length; pi++) {
+    const px = pipeOffsets[pi];
+    const rad = isBridge ? (Math.abs(px) < headerW * 0.1 ? 0.26 : 0.19) : style === 'hydro' ? 0.24 : style === 'corridor' ? 0.115 : 0.14;
     const cPipe = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, spanDepth, 8), pipeMat);
     cPipe.rotation.x = Math.PI / 2;
-    cPipe.position.set(px, height - (isBridge ? 0.96 : 0.64), 0);
+    cPipe.position.set(px, height - (isBridge ? 1.04 : style === 'hydro' ? 0.92 : 0.66), 0);
     g.add(cPipe);
+  }
+  // Transverse bolted ceiling pipe clamp rack every arch bay
+  if (style === 'hydro' || style === 'corridor' || isBridge) {
+    const clampBar = new THREE.Mesh(new THREE.BoxGeometry(headerW * 0.92, 0.16, 0.24), trimMat);
+    clampBar.position.set(0, height - (isBridge ? 1.12 : style === 'hydro' ? 1.02 : 0.74), spanDepth * 0.35);
+    g.add(clampBar);
   }
 
   // Deep Recessed Louvered Ceiling Vent Grilles spanning the entire corridor & mess hall ceiling spine (with readable metallic ambient bounce!)
@@ -665,30 +718,41 @@ export function createCathedralBulkheadArch(
     trofferLight.position.set(0, height - 0.72, 0);
     g.add(trofferFrame, trofferLight);
   } else if (isBridge) {
-    // Sleek recessed dark gunmetal ceiling louver spine + slender subtle cyan/magenta cove slits (matches Act 4 moody gothic cathedral!)
+    // Exact Act 4 Concept: Deeply Coffered Vaulted Cathedral Ceiling + LONGITUDINAL Recessed Cyan/Magenta Ceiling Slits (ZERO horizontal disco zebra ladder rungs!)
     const bridgeCyanSlit = new THREE.MeshStandardMaterial({
-      color: 0x1a2a36,
-      emissive: 0x36cce4,
-      emissiveIntensity: 0.68,
+      color: 0x162632,
+      emissive: 0x42e4f8,
+      emissiveIntensity: 0.76,
       roughness: 0.35,
     });
     const bridgeMagSlit = new THREE.MeshStandardMaterial({
-      color: 0x261828,
-      emissive: 0xc63c9a,
-      emissiveIntensity: 0.58,
+      color: 0x241428,
+      emissive: 0xd846ac,
+      emissiveIntensity: 0.68,
       roughness: 0.35,
     });
-    // Longitudinal heavy gunmetal crown ribs connecting adjacent arches
+    // Central heavy recessed armored spine beams framing the boss spotlight channel
+    const centerSpineL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.90, spanDepth), bodyMat);
+    centerSpineL.position.set(-headerW * 0.11, height - 0.84, 0);
+    const centerSpineR = centerSpineL.clone();
+    centerSpineR.position.x = headerW * 0.11;
+    g.add(centerSpineL, centerSpineR);
+
     for (const side of [-1, 1]) {
-      const longRib = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.52, spanDepth), bodyMat);
-      longRib.position.set(side * (headerW * 0.24), height - 0.78, 0);
+      const longRib = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.68, spanDepth), bodyMat);
+      longRib.position.set(side * (headerW * 0.30), height - 0.84, 0);
       g.add(longRib);
-      const coveSlit = new THREE.Mesh(
-        new THREE.BoxGeometry(0.09, 0.08, spanDepth * 0.62),
-        side < 0 ? bridgeCyanSlit : bridgeMagSlit
-      );
-      coveSlit.position.set(side * (headerW * 0.19), height - 0.96, 0);
-      g.add(coveSlit);
+      // Sleek longitudinal recessed ceiling strips running parallel to the hall ribs (matches Act 4 concept ceiling rhythm!)
+      const innerMagHousing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, spanDepth * 0.56), trimMat);
+      innerMagHousing.position.set(side * (headerW * 0.16), height - 0.96, 0);
+      const innerMagBar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, spanDepth * 0.44), bridgeMagSlit);
+      innerMagBar.position.set(side * (headerW * 0.16), height - 1.07, 0);
+
+      const outerCyanHousing = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, spanDepth * 0.62), trimMat);
+      outerCyanHousing.position.set(side * (headerW * 0.24), height - 0.96, 0);
+      const outerCyanBar = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, spanDepth * 0.48), bridgeCyanSlit);
+      outerCyanBar.position.set(side * (headerW * 0.24), height - 1.07, 0);
+      g.add(innerMagHousing, innerMagBar, outerCyanHousing, outerCyanBar);
     }
   }
 
@@ -768,15 +832,18 @@ export function createShatteredCellBarrier(width: number, height: number, mats: 
 } {
   const frame = createOctagonalPortalFrame(width - 0.4, height - 0.2, 0.46, mats, 0xff9b42, 0x4ef6ff);
 
-  // Overhead warm amber holding-cell status beacon framed cleanly in a single chamfered gunmetal bezel hood flush against the lintel!
-  const amberMat = new THREE.MeshBasicMaterial({ color: 0xff9a38 });
+  // Overhead warm amber holding-cell status beacon + slim cyan indicator bar directly beneath it (exact concept_holding_cell_cryo_wing!)
+  const amberMat = new THREE.MeshBasicMaterial({ color: 0xff9234 });
+  const cyanSlotMat = new THREE.MeshBasicMaterial({ color: 0x56f6ff });
   for (const zSide of [-1, 1]) {
-    const amberBox = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.28, 0.34), mats.gunmetalTrim);
-    amberBox.position.set(0, height + 0.16, zSide * 0.24);
+    const amberBox = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.30, 0.34), mats.gunmetalTrim);
+    amberBox.position.set(0, height + 0.22, zSide * 0.24);
     addInkOutline(amberBox, 1.02);
-    const amberLens = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.15, 0.10), amberMat);
-    amberLens.position.set(0, height + 0.16, zSide * 0.38);
-    frame.add(amberBox, amberLens);
+    const amberLens = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.16, 0.10), amberMat);
+    amberLens.position.set(0, height + 0.22, zSide * 0.39);
+    const cyanBar = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.055, 0.08), cyanSlotMat);
+    cyanBar.position.set(0, height - 0.06, zSide * 0.36);
+    frame.add(amberBox, amberLens, cyanBar);
   }
   // Armored conduit pipe climbing neatly up the right jamb toward the overhead amber beacon (exact concept_holding_cell_cryo_wing!)
   const condVert = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, height * 0.85, 8), mats.pipeSteel);
@@ -793,12 +860,12 @@ export function createShatteredCellBarrier(width: number, height: number, mats: 
     frame.add(housing, slot);
   }
 
-  // Crystal-clear cyan energy barrier with an ACTUAL blown-out jagged central breach + floor threshold shards (ZERO flat floating 2D mid-air triangles!)
+  // Crystal-clear cyan energy barrier with an ACTUAL blown-out jagged central breach + 3D beveled perimeter glass teeth + floor threshold shards!
   const barrierMeshes: THREE.Object3D[] = [];
   const glassMat = new THREE.MeshBasicMaterial({
     map: getShatteredBarrierTex(),
     transparent: true,
-    opacity: 0.76,
+    opacity: 0.84,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
@@ -808,25 +875,65 @@ export function createShatteredCellBarrier(width: number, height: number, mats: 
   glassPane.layers.set(LAYER_SKIP_NORMAL);
   barrierMeshes.push(glassPane);
 
-  // Crisp glowing shattered cyan glass shards resting ONLY along the floor threshold outside the cell (exact concept_holding_cell_cryo_wing!)
+  // Sculpted 3D Beveled Glowing Cyan Shattered Glass Teeth jutting inward from the steel doorframe (exact concept_holding_cell_cryo_wing.png!)
+  const crystalMat = createStylizedMaterial({
+    color: 0x52f2ff,
+    emissive: 0x26c8e8,
+    emissiveIntensity: 0.65,
+    transparent: true,
+    opacity: 0.62,
+    roughness: 0.08,
+    metalness: 0.15,
+    rimColor: 0xe6ffff,
+    rimStrength: 0.85,
+  });
+  crystalMat.depthWrite = false;
+  const toothSpecs: [number, number, number, number, number][] = [
+    [-width * 0.44, height * 0.25, 0.68, 0.42, 0.18],
+    [-width * 0.44, height * 0.64, 0.78, 0.48, -0.22],
+    [width * 0.44, height * 0.32, 0.72, 0.46, Math.PI - 0.15],
+    [width * 0.44, height * 0.70, 0.66, 0.44, Math.PI + 0.24],
+    [-width * 0.18, height * 0.90, 0.56, 0.38, -Math.PI / 2 + 0.16],
+    [width * 0.18, height * 0.90, 0.62, 0.40, -Math.PI / 2 - 0.18],
+    [-width * 0.20, 0.22, 0.58, 0.38, Math.PI / 2 - 0.22],
+    [width * 0.22, 0.22, 0.54, 0.36, Math.PI / 2 + 0.20],
+  ];
+  for (const [tx, ty, tLen, tWid, tRot] of toothSpecs) {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -tWid * 0.5);
+    sh.lineTo(tLen, 0.04);
+    sh.lineTo(0, tWid * 0.5);
+    sh.closePath();
+    const toothGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.055, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 1 });
+    toothGeo.center();
+    const tooth = new THREE.Mesh(toothGeo, crystalMat);
+    tooth.position.set(tx, ty, 0.02);
+    tooth.rotation.z = tRot;
+    tooth.userData.skipNormalOutline = true;
+    tooth.layers.set(LAYER_SKIP_NORMAL);
+    barrierMeshes.push(tooth);
+  }
+
+  // Crisp glowing shattered cyan glass shards resting along both sides of the wet floor threshold (exact concept_holding_cell_cryo_wing!)
   const shardMat = new THREE.MeshBasicMaterial({
     color: 0x7ef8ff,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.84,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 12; i++) {
     const sh = new THREE.Shape();
-    const s = 0.12 + (i % 3) * 0.05;
+    const s = 0.14 + (i % 4) * 0.06;
     sh.moveTo(0, s);
-    sh.lineTo(s * 0.85, -s * 0.25);
-    sh.lineTo(-s * 0.45, -s * 0.72);
+    sh.lineTo(s * 0.92, -s * 0.22);
+    sh.lineTo(-s * 0.52, -s * 0.78);
     sh.closePath();
     const fShard = new THREE.Mesh(new THREE.ShapeGeometry(sh), shardMat);
     fShard.rotation.x = -Math.PI / 2;
-    fShard.rotation.z = i * 1.1;
-    fShard.position.set(-1.7 + i * 0.48, 0.035, -0.45 - (i % 3) * 0.24);
+    fShard.rotation.z = i * 1.15;
+    const zSide = i % 2 === 0 ? 0.52 + (i % 3) * 0.34 : -0.48 - (i % 3) * 0.28;
+    fShard.position.set(-2.3 + i * 0.42, 0.032, zSide);
     fShard.userData.skipNormalOutline = true;
     fShard.layers.set(LAYER_SKIP_NORMAL);
     frame.add(fShard);
@@ -1006,7 +1113,8 @@ export function createAtriumReactorCore(mats: ShipPaletteMats): {
   emitterDish.position.y = 1.42;
   pedestal.add(baseOct, topDeck, hazCollar, emitterDish);
 
-  // 4 angled holographic projector pylons around the octagonal base
+  // 4 angled holographic projector pylons + luminous upward cyan projection beams into the Holo-Donut!
+  const projBeamMat = createVolumetricBeamMaterial(0x52f6ff, 0.22, { topFade: 0.92, bottomFade: 0.15, edgePower: 1.6 });
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
     const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.9, 0.55), mats.gunmetalTrim);
@@ -1014,10 +1122,16 @@ export function createAtriumReactorCore(mats: ShipPaletteMats): {
     pylon.rotation.y = -a;
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0x62f6ff }));
     tip.position.set(Math.cos(a) * 3.55, 2.52, Math.sin(a) * 3.55);
-    pedestal.add(pylon, tip);
+    const pBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.14, 3.1, 12, 1, true), projBeamMat);
+    pBeam.position.set(Math.cos(a) * 2.45, 3.55, Math.sin(a) * 2.45);
+    pBeam.lookAt(0, 4.4, 0);
+    pBeam.rotateX(Math.PI / 2);
+    pBeam.userData.skipNormalOutline = true;
+    pBeam.layers.set(LAYER_SKIP_NORMAL);
+    pedestal.add(pylon, tip, pBeam);
   }
 
-  // Spinning Luminous Holographic Glazed Culinary Donut + Wireframe Lattice + Thick Glowing Gyro Rings!
+  // Vivid High-Contrast Luminous Holographic Glazed Culinary Donut (Electric Cyan + Hot Magenta Fresnel Rim + Scanlines!)
   const holoSpinner = new THREE.Group();
   holoSpinner.position.y = 4.4;
   const holoDoughMat = new THREE.ShaderMaterial({
@@ -1026,8 +1140,8 @@ export function createAtriumReactorCore(mats: ShipPaletteMats): {
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     uniforms: {
-      uColorA: { value: new THREE.Color(0xffb858) },
-      uColorB: { value: new THREE.Color(0x52f6ff) },
+      uColorA: { value: new THREE.Color(0x2cf4ff) },
+      uColorB: { value: new THREE.Color(0xff42b8) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormalW;
@@ -1049,10 +1163,10 @@ export function createAtriumReactorCore(mats: ShipPaletteMats): {
       varying vec3 vLocalPos;
       void main() {
         float ndv = abs(dot(normalize(vNormalW), normalize(vViewDir)));
-        float fres = pow(max(1.0 - ndv, 1e-4), 1.9);
-        float scan = 0.72 + 0.28 * sin(vLocalPos.y * 28.0);
-        vec3 col = mix(uColorA, uColorB, fres * 0.75) * (0.65 + fres * 1.35) * scan;
-        gl_FragColor = vec4(col, clamp(0.28 + fres * 0.68, 0.0, 0.92));
+        float fres = pow(max(1.0 - ndv, 1e-4), 1.65);
+        float scan = 0.62 + 0.38 * sin(vLocalPos.y * 36.0);
+        vec3 col = mix(uColorA, uColorB, fres * 0.65) * (0.42 + fres * 1.85) * scan;
+        gl_FragColor = vec4(col, clamp(0.18 + fres * 0.80, 0.0, 0.94));
       }
     `,
   });
@@ -1062,8 +1176,8 @@ export function createAtriumReactorCore(mats: ShipPaletteMats): {
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     uniforms: {
-      uColorA: { value: new THREE.Color(0xff52b8) },
-      uColorB: { value: new THREE.Color(0x62f6ff) },
+      uColorA: { value: new THREE.Color(0xff34a8) },
+      uColorB: { value: new THREE.Color(0x52f8ff) },
     },
     vertexShader: holoDoughMat.vertexShader,
     fragmentShader: holoDoughMat.fragmentShader,
@@ -1365,26 +1479,43 @@ export function createHangingPotHookRack(width: number, mats: ShipPaletteMats): 
     hook.position.set(hx, -0.10, hz);
     g.add(hook);
     if (i === 0 || i === 5) {
-      // Sculpted 3D Cast-Iron Skillet tilted ±0.38 rad so beveled rim & specular sheen read crisply!
+      // Sculpted 3D Deep Cast-Iron Skillet turned 3/4 sideways so flared pan depth & curved rim read unmistakably (ZERO flat camera-facing discs!)
       const skillet = new THREE.Group();
       skillet.position.set(hx, -0.34, hz);
-      skillet.rotation.y = i === 0 ? 0.38 : -0.36;
-      const hdl = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.36, 0.024), mats.gunmetalTrim);
-      const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.23, 0.095, 16), mats.gunmetalTrim);
+      skillet.rotation.set(0.18, i === 0 ? 1.15 : -1.08, 0.08);
+      const hdl = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.36, 0.026), mats.gunmetalTrim);
+      const panPts = [
+        new THREE.Vector2(0.001, 0),
+        new THREE.Vector2(0.21, 0),
+        new THREE.Vector2(0.28, 0.095),
+        new THREE.Vector2(0.26, 0.105),
+        new THREE.Vector2(0.19, 0.025),
+        new THREE.Vector2(0.001, 0.025),
+      ];
+      const pan = new THREE.Mesh(new THREE.LatheGeometry(panPts, 18), mats.gunmetalRib);
       pan.rotation.x = Math.PI / 2;
-      pan.position.set(0, -0.38, 0);
+      pan.position.set(0, -0.38, -0.02);
       addInkOutline(pan, 1.03);
       skillet.add(hdl, pan);
       g.add(skillet);
     } else if (i === 2) {
-      // Gleaming 3D Copper Saucepan angled to catch warm overhead spotlight speculars!
+      // Gleaming 3D Hollow Hammered-Copper Saucepan turned 3/4 sideways so deep cylindrical pot body catches warm rim speculars!
       const sauce = new THREE.Group();
       sauce.position.set(hx, -0.32, hz);
-      sauce.rotation.y = -0.34;
-      const hdl = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.34, 0.022), mats.stainlessSteel);
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.20, 0.18, 16), copperMat);
+      sauce.rotation.set(0.16, -1.12, -0.08);
+      const hdl = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.36, 0.022), mats.stainlessSteel);
+      const potPts = [
+        new THREE.Vector2(0.001, 0),
+        new THREE.Vector2(0.19, 0),
+        new THREE.Vector2(0.21, 0.22),
+        new THREE.Vector2(0.23, 0.24),
+        new THREE.Vector2(0.19, 0.24),
+        new THREE.Vector2(0.17, 0.025),
+        new THREE.Vector2(0.001, 0.025),
+      ];
+      const pot = new THREE.Mesh(new THREE.LatheGeometry(potPts, 18), copperMat);
       pot.rotation.x = Math.PI / 2;
-      pot.position.set(0, -0.34, 0);
+      pot.position.set(0, -0.34, -0.06);
       addInkOutline(pot, 1.03);
       sauce.add(hdl, pot);
       g.add(sauce);
@@ -1523,15 +1654,23 @@ export function createFreezerFrostRack(w: number, h: number, d: number, mats: Sh
         }
       }
     }
-    // Crisp multi-cone translucent hanging icicle stalactite clusters (0.24m - 0.56m long!)
-    for (let ic = 0; ic < 9; ic++) {
-      const iz = -d * 0.44 + ic * (d * 0.11);
-      const len = 0.24 + ((ic * 17 + s * 7) % 5) * 0.075;
-      const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.042, len, 6), iceMat);
-      icicle.rotation.x = Math.PI;
-      icicle.position.set((ic % 2 === 0 ? 1 : -1) * w * 0.47, sy - len * 0.5, iz);
-      icicle.userData.skipNormalOutline = true;
-      g.add(icicle);
+    // Organic multi-spike 3D crystalline icicle stalactite clusters (varied irregular lengths & clustered side needles — ZERO flat paper bunting!)
+    for (let ic = 0; ic < 7; ic++) {
+      const iz = -d * 0.42 + ic * (d * 0.14);
+      const mainLen = 0.22 + ((ic * 23 + s * 11) % 6) * 0.095;
+      const sx = (ic % 2 === 0 ? 1 : -1) * w * 0.47;
+      const mainIc = new THREE.Mesh(new THREE.ConeGeometry(0.036 + (ic % 3) * 0.012, mainLen, 7), iceMat);
+      mainIc.rotation.set(Math.PI + ((ic % 3) - 1) * 0.06, ic * 0.7, 0);
+      mainIc.position.set(sx, sy - mainLen * 0.46, iz);
+      mainIc.userData.skipNormalOutline = true;
+      g.add(mainIc);
+      // Paired companion micro-icicle needle for organic cluster silhouette
+      const subLen = mainLen * 0.56;
+      const subIc = new THREE.Mesh(new THREE.ConeGeometry(0.022, subLen, 6), iceMat);
+      subIc.rotation.x = Math.PI;
+      subIc.position.set(sx, sy - subLen * 0.46, iz + 0.07);
+      subIc.userData.skipNormalOutline = true;
+      g.add(subIc);
     }
   }
   return g;
@@ -1628,78 +1767,131 @@ export function createFreezerStripCurtain(width: number, height: number, mats: S
 export function createBioSpiceVat(height: number, radius: number, seed: number, mats: ShipPaletteMats): THREE.Group {
   const g = new THREE.Group();
 
-  // Heavy flanged gunmetal bottom & top compression collars
-  const baseFlange = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.26, radius * 1.38, 0.62, 16), mats.gunmetalRib);
-  baseFlange.position.y = 0.31;
+  // Heavy multi-stepped flanged gunmetal bottom & top compression collars (exact concept_holding_cell_cryo_wing.png!)
+  const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.44, radius * 1.54, 0.42, 18), mats.gunmetalRib);
+  basePlinth.position.y = 0.21;
+  addInkOutline(basePlinth, 1.018);
+  const baseFlange = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.28, radius * 1.38, 0.48, 18), mats.gunmetalRib);
+  baseFlange.position.y = 0.60;
   addInkOutline(baseFlange, 1.018);
-  const baseLip = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.16, radius * 1.24, 0.30, 16), mats.gunmetalTrim);
-  baseLip.position.y = 0.72;
-  const topLip = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.24, radius * 1.16, 0.36, 16), mats.gunmetalTrim);
-  topLip.position.y = height - 0.54;
-  const topCap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.36, radius * 1.28, 0.48, 16), mats.gunmetalRib);
-  topCap.position.y = height - 0.22;
+  const baseLip = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.18, radius * 1.26, 0.24, 18), mats.gunmetalTrim);
+  baseLip.position.y = 0.92;
+  const topLip = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.28, radius * 1.18, 0.34, 18), mats.gunmetalTrim);
+  topLip.position.y = height - 0.66;
+  const topCap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.42, radius * 1.32, 0.46, 18), mats.gunmetalRib);
+  topCap.position.y = height - 0.32;
   addInkOutline(topCap, 1.018);
-  g.add(baseFlange, baseLip, topLip, topCap);
+  const topCrown = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.16, radius * 1.34, 0.28, 18), mats.gunmetalTrim);
+  topCrown.position.y = height + 0.02;
+  g.add(basePlinth, baseFlange, baseLip, topLip, topCap, topCrown);
 
-  // 4 Vertical exterior steel compression tie-rods clamping the glass cylinder
+  // 4 Vertical exterior steel compression tie-rods + bolted flange gussets clamping the glass cylinder
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, height - 0.4, 6), mats.pipeSteel);
-    rod.position.set(Math.cos(a) * radius * 1.18, height * 0.5, Math.sin(a) * radius * 1.18);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, height - 0.4, 6), mats.pipeSteel);
+    rod.position.set(Math.cos(a) * radius * 1.20, height * 0.5, Math.sin(a) * radius * 1.20);
     g.add(rod);
   }
 
-  // Sculpted ORGANIC Tapered Branching Alien Kelp/Vine Tendrils + Curled Fiddlehead Fronds + Clustered Emerald Spore Pods!
-  const sporeGlowMat = new THREE.MeshBasicMaterial({ color: 0x7effb8 });
-  const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xb8ffee, transparent: true, opacity: 0.55, depthWrite: false });
-  const cylH = height - 1.4;
+  // Sculpted ORGANIC Thick Swirling Alien Tentacle / Kelp Specimen Mass + Curled Fiddlehead Fronds + Clustered Emerald Spore Pods!
+  const sporeGlowMat = new THREE.MeshBasicMaterial({ color: 0x8effc4 });
+  const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xc8fff2, transparent: true, opacity: 0.62, depthWrite: false });
+  const cylH = height - 1.6;
 
-  // Central gnarled Swatch #5 root trunk tapering from base to upper canopy
+  // Inner luminous emerald bioluminescent core glow column so every tank radiates deep radioactive emerald-turquoise!
+  const innerFluidMat = new THREE.MeshBasicMaterial({
+    color: 0x1ef49e,
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const innerFluid = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.86, radius * 0.86, cylH, 16), innerFluidMat);
+  innerFluid.position.y = 0.98 + cylH * 0.5;
+  innerFluid.userData.skipNormalOutline = true;
+  innerFluid.layers.set(LAYER_SKIP_NORMAL);
+  g.add(innerFluid);
+
+  // Helper to smoothly taper any TubeGeometry along its curve down to a crisp pointed organic tip (ZERO flat blunt tube ends!)
+  const makeTaperedOrganicTendril = (
+    pts: THREE.Vector3[],
+    tubularSegs: number,
+    baseRad: number,
+    radialSegs: number,
+    endTaper = 0.04
+  ): THREE.BufferGeometry => {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const geo = new THREE.TubeGeometry(curve, tubularSegs, baseRad, radialSegs, false);
+    const pos = geo.attributes.position;
+    const rings = tubularSegs + 1;
+    const vertsPerRing = radialSegs + 1;
+    const center = new THREE.Vector3();
+    for (let r = 0; r < rings; r++) {
+      const t = r / tubularSegs;
+      curve.getPointAt(t, center);
+      const scale = Math.max(endTaper, Math.pow(1 - t, 0.85) * (1.0 + Math.sin(t * Math.PI * 3) * 0.12));
+      for (let v = 0; v < vertsPerRing; v++) {
+        const idx = r * vertsPerRing + v;
+        if (idx >= pos.count) continue;
+        pos.setXYZ(
+          idx,
+          center.x + (pos.getX(idx) - center.x) * scale,
+          center.y + (pos.getY(idx) - center.y) * scale,
+          center.z + (pos.getZ(idx) - center.z) * scale
+        );
+      }
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  // Central sinuous Swatch #5 organic kelp/tentacle specimen tapering smoothly into a curled spiral crown!
   const trunkPts: THREE.Vector3[] = [];
-  for (let s = 0; s <= 6; s++) {
-    const t = s / 6;
-    const swayX = Math.sin(t * 4.2 + seed * 1.9) * radius * 0.24;
-    const swayZ = Math.cos(t * 3.5 + seed * 1.3) * radius * 0.24;
-    trunkPts.push(new THREE.Vector3(swayX, 0.85 + t * cylH * 0.84, swayZ));
+  for (let s = 0; s <= 9; s++) {
+    const t = s / 9;
+    const swayX = Math.sin(t * 4.6 + seed * 1.9) * radius * 0.30;
+    const swayZ = Math.cos(t * 3.8 + seed * 1.3) * radius * 0.30;
+    trunkPts.push(new THREE.Vector3(swayX, 0.96 + t * cylH * 0.86, swayZ));
   }
-  const trunkGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trunkPts), 18, 0.22, 7, false);
-  // Taper trunk radius organically along height!
-  const tPos = trunkGeo.attributes.position;
-  for (let i = 0; i < tPos.count; i++) {
-    const py = tPos.getY(i);
-    const normT = Math.max(0, Math.min(1, (py - 0.85) / (cylH * 0.85)));
-    const taper = 1.25 - normT * 0.78;
-    const cPt = trunkPts[Math.min(trunkPts.length - 1, Math.floor(normT * (trunkPts.length - 1)))];
-    tPos.setX(i, cPt.x + (tPos.getX(i) - cPt.x) * taper);
-    tPos.setZ(i, cPt.z + (tPos.getZ(i) - cPt.z) * taper);
-  }
-  trunkGeo.computeVertexNormals();
-  g.add(new THREE.Mesh(trunkGeo, mats.hydroBarkMat));
+  g.add(new THREE.Mesh(makeTaperedOrganicTendril(trunkPts, 24, 0.34, 8, 0.05), mats.hydroBarkMat));
 
-  // 6 Organic Asymmetric Branching Tendrils with Curled Fiddlehead Spiral Tips!
+  // Sculpted curled fiddlehead spiral crest crowning the specimen (smoothly tapering to a crisp tip!)
+  const spiralPts: THREE.Vector3[] = [];
+  for (let s = 0; s <= 14; s++) {
+    const t = s / 14;
+    const ang = t * Math.PI * 2.5 + seed;
+    const sr = radius * (0.44 * (1 - t * 0.78));
+    spiralPts.push(new THREE.Vector3(Math.cos(ang) * sr, 0.98 + cylH * 0.72 + Math.sin(ang) * sr * 0.82, Math.sin(ang * 0.6) * 0.22));
+  }
+  g.add(new THREE.Mesh(makeTaperedOrganicTendril(spiralPts, 20, 0.16, 7, 0.04), mats.hydroBarkMat));
+
+  // 6 Organic Asymmetric Branching Tentacles tapering cleanly to curled points + bulbous Swatch #5 spore sacs!
   for (let v = 0; v < 6; v++) {
     const a0 = seed * 2.1 + (v / 6) * Math.PI * 2 + (v % 2) * 0.35;
-    const startH = 0.9 + (v % 3) * 0.75;
-    const reachH = cylH * (0.45 + ((v * 13 + seed) % 5) * 0.11);
+    const startH = 1.0 + (v % 3) * 0.68;
+    const reachH = cylH * (0.48 + ((v * 13 + seed) % 5) * 0.10);
     const pts: THREE.Vector3[] = [];
-    for (let s = 0; s <= 7; s++) {
-      const t = s / 7;
-      const curl = t > 0.65 ? (t - 0.65) * 4.8 : 0;
+    for (let s = 0; s <= 8; s++) {
+      const t = s / 8;
+      const curl = t > 0.62 ? (t - 0.62) * 5.2 : 0;
       const ang = a0 + Math.sin(t * 3.1 + v) * 0.9 + curl;
-      const rad = radius * (0.14 + Math.sin(t * Math.PI * 0.85) * 0.56 - (t > 0.7 ? (t - 0.7) * 0.55 : 0));
+      const rad = radius * (0.14 + Math.sin(t * Math.PI * 0.85) * 0.56 - (t > 0.7 ? (t - 0.7) * 0.52 : 0));
       pts.push(new THREE.Vector3(Math.cos(ang) * rad, startH + t * reachH, Math.sin(ang) * rad));
     }
-    const vineGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.085 - (v % 3) * 0.015, 6, false);
-    g.add(new THREE.Mesh(vineGeo, mats.hydroBarkMat));
+    g.add(new THREE.Mesh(makeTaperedOrganicTendril(pts, 18, 0.13 - (v % 3) * 0.018, 6, 0.04), mats.hydroBarkMat));
 
-    // Clustered Glowing Bioluminescent Emerald Spore Pods nestled at branch forks (exact Swatch #5!)
+    // Dark-inked bulbous pod housing clustered luminous emerald-mint spores (exact Swatch #5!)
     const forkPt = pts[3];
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 7), mats.hydroBarkMat);
+    bulb.scale.set(0.85, 1.35, 0.85);
+    bulb.position.copy(forkPt);
+    g.add(bulb);
     for (let p = 0; p < 3; p++) {
-      const pod = new THREE.Mesh(new THREE.IcosahedronGeometry(0.08 + (p === 0 ? 0.04 : 0), 0), sporeGlowMat);
+      const pod = new THREE.Mesh(new THREE.SphereGeometry(0.068 + (p === 0 ? 0.032 : 0), 7, 6), sporeGlowMat);
       pod.position.set(
-        forkPt.x + Math.cos(p * 2.1 + v) * 0.10,
+        forkPt.x + Math.cos(p * 2.1 + v) * 0.11,
         forkPt.y + (p - 1) * 0.07,
-        forkPt.z + Math.sin(p * 2.1 + v) * 0.10
+        forkPt.z + Math.sin(p * 2.1 + v) * 0.11
       );
       pod.userData.skipNormalOutline = true;
       g.add(pod);
@@ -1707,45 +1899,65 @@ export function createBioSpiceVat(height: number, radius: number, seed: number, 
   }
 
   // Rising translucent fluid bubbles inside the glowing vat
-  for (let b = 0; b < 10; b++) {
+  for (let b = 0; b < 14; b++) {
     const ba = seed * 3.1 + b * 1.4;
-    const br = radius * (0.35 + (b % 4) * 0.13);
-    const bub = new THREE.Mesh(new THREE.SphereGeometry(0.032 + (b % 3) * 0.016, 6, 6), bubbleMat);
-    bub.position.set(Math.cos(ba) * br, 1.1 + (b / 10) * (cylH - 0.5), Math.sin(ba) * br);
+    const br = radius * (0.32 + (b % 4) * 0.15);
+    const bub = new THREE.Mesh(new THREE.SphereGeometry(0.032 + (b % 3) * 0.018, 7, 6), bubbleMat);
+    bub.position.set(Math.cos(ba) * br, 1.15 + (b / 14) * (cylH - 0.5), Math.sin(ba) * br);
     bub.userData.skipNormalOutline = true;
     g.add(bub);
   }
 
-  // Luminous translucent emerald-turquoise glass cylinder housing (clearer interior readability!)
+  // Luminous translucent emerald-turquoise glass cylinder housing + Curved Glossy Specular Highlight Streaks (concept_holding_cell_cryo_wing!)
   const glassMat = createStylizedMaterial({
-    color: 0x24ee9e,
-    emissive: 0x0ca068,
-    emissiveIntensity: 0.62,
+    color: 0x24f5a4,
+    emissive: 0x10b876,
+    emissiveIntensity: 0.78,
     transparent: true,
-    opacity: 0.32,
-    roughness: 0.10,
-    metalness: 0.12,
-    rimColor: 0x7affdf,
-    rimStrength: 0.72,
+    opacity: 0.36,
+    roughness: 0.08,
+    metalness: 0.10,
+    rimColor: 0x8effe2,
+    rimStrength: 0.82,
     sssColor: 0x52ffb8,
-    sssStrength: 0.42,
+    sssStrength: 0.48,
   });
   glassMat.depthWrite = false;
-  const glassCyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, cylH + 0.18, 22), glassMat);
-  glassCyl.position.y = 0.78 + cylH * 0.5;
+  const glassCyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, cylH + 0.24, 24), glassMat);
+  glassCyl.position.y = 0.94 + cylH * 0.5;
   glassCyl.userData.skipNormalOutline = true;
   glassCyl.layers.set(LAYER_SKIP_NORMAL);
   g.add(glassCyl);
 
-  // Curved black power hoses draping cleanly out of the top collar
-  const hoseMat = new THREE.MeshStandardMaterial({ color: 0x161d26, roughness: 0.72 });
+  // Curved vertical glossy cyan-white specular reflection streaks across the cylindrical vat glass!
+  const streakMat = new THREE.MeshBasicMaterial({
+    color: 0xdcffff,
+    transparent: true,
+    opacity: 0.24,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  for (const [thetaStart, thetaLen] of [[0.45, 0.22], [3.65, 0.18]] as [number, number][]) {
+    const streak = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 1.015, radius * 1.015, cylH * 0.86, 8, 1, true, thetaStart, thetaLen),
+      streakMat
+    );
+    streak.position.y = 0.94 + cylH * 0.5;
+    streak.userData.skipNormalOutline = true;
+    streak.layers.set(LAYER_SKIP_NORMAL);
+    g.add(streak);
+  }
+
+  // Heavy curved black industrial power cables draping gracefully from top cap toward catwalk
+  const hoseMat = new THREE.MeshStandardMaterial({ color: 0x121820, roughness: 0.68, metalness: 0.22 });
   for (const side of [-1, 1]) {
     const hc = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * radius * 0.65, height, 0),
-      new THREE.Vector3(side * radius * 1.45, height + 0.75, side * 0.35),
-      new THREE.Vector3(side * radius * 1.95, height - 1.1, side * 0.55),
+      new THREE.Vector3(side * radius * 0.72, height - 0.15, 0),
+      new THREE.Vector3(side * radius * 1.48, height + 0.95, side * 0.35),
+      new THREE.Vector3(side * radius * 2.15, height - 1.35, side * 0.60),
     ]);
-    const hose = new THREE.Mesh(new THREE.TubeGeometry(hc, 10, 0.058, 6, false), hoseMat);
+    const hose = new THREE.Mesh(new THREE.TubeGeometry(hc, 12, 0.068, 6, false), hoseMat);
     g.add(hose);
   }
 
@@ -1758,20 +1970,20 @@ export function createBioSpiceVat(height: number, radius: number, seed: number, 
  * with illuminated cyan interior observation galleries & dual cyan/magenta soffit cove strips!
  */
 export function createBridgeSideBalconyBay(length: number, side: -1 | 1, mats: ShipPaletteMats): THREE.Group {
+  // Exact Act 4 Grand Galley Bridge Concept: Dark Brooding 2-Story Recessed Gunmetal Galleries (ZERO loud pastel-blue flat boxes!)
   const g = new THREE.Group();
-  const cyanMat = new THREE.MeshBasicMaterial({ color: 0x58f4ff });
-  const magMat = new THREE.MeshBasicMaterial({ color: 0xff44c4 });
-  const portGlass = createStylizedMaterial({
-    color: 0x1a3854,
-    emissive: 0x144e6c,
-    emissiveIntensity: 0.55,
-    roughness: 0.14,
-    metalness: 0.35,
-    rimColor: 0x62f6ff,
-    rimStrength: 0.45,
+  const cyanCoveMat = new THREE.MeshBasicMaterial({ color: 0x56f0ff });
+  const darkRecessMat = createStylizedMaterial({
+    color: 0x0d1520,
+    emissive: 0x0a2232,
+    emissiveIntensity: 0.18,
+    roughness: 0.58,
+    metalness: 0.32,
+    rimColor: 0x3b8ca8,
+    rimStrength: 0.18,
   });
 
-  // Helper rounded-corner armored porthole shape (matches Act 4 concept art rounded observation windows!)
+  // Heavy rounded-arch armored observation portal frame (matches Act 4 concept art curved gallery niches!)
   const makeRoundedRect = (w: number, h: number, r: number): THREE.Shape => {
     const s = new THREE.Shape();
     const hw = w * 0.5;
@@ -1787,37 +1999,42 @@ export function createBridgeSideBalconyBay(length: number, side: -1 | 1, mats: S
     s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
     return s;
   };
-  const outerGeo = new THREE.ExtrudeGeometry(makeRoundedRect(5.2, 2.55, 0.52), { depth: 0.34, bevelEnabled: false });
+  const outerGeo = new THREE.ExtrudeGeometry(makeRoundedRect(5.6, 2.85, 0.62), { depth: 0.44, bevelEnabled: false });
   outerGeo.center();
-  const paneGeo = new THREE.ShapeGeometry(makeRoundedRect(4.5, 1.92, 0.42));
+  const paneGeo = new THREE.ShapeGeometry(makeRoundedRect(4.7, 2.15, 0.48));
 
   const bays = Math.max(4, Math.floor(length / 7.8));
   for (let i = 0; i < bays; i++) {
     const bz = -length * 0.5 + (i + 0.5) * (length / bays);
-    // Heavy vertical dividing pilaster between bays
-    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.92, 11.4, 0.85), mats.gunmetalRib);
-    pil.position.set(-side * 0.35, 8.7, bz - (length / bays) * 0.5);
+    // Heavy stepped vertical architectural pilaster dividing gallery bays
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.12, 11.8, 0.96), mats.gunmetalRib);
+    pil.position.set(-side * 0.42, 8.8, bz - (length / bays) * 0.5);
     addInkOutline(pil, 1.015);
     g.add(pil);
 
-    for (const [wy, isUpper] of [[5.15, false], [9.55, true]] as [number, boolean][]) {
+    for (const wy of [5.15, 9.65]) {
+      // Recessed dark gallery backing cleanly separated by +0.18m behind the inner bezel face (ZERO z-fighting or shadow-acne comb!)
       const frame = new THREE.Mesh(outerGeo, mats.gunmetalTrim);
       frame.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       frame.position.set(-side * 0.16, wy, bz);
-      const pane = new THREE.Mesh(paneGeo, portGlass);
-      pane.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-      pane.position.set(-side * 0.35, wy, bz);
-      const sillGlow = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 0.10, 4.1),
-        (i + (isUpper ? 1 : 0)) % 2 === 0 ? cyanMat : magMat
-      );
-      sillGlow.position.set(-side * 0.42, wy + 1.48, bz);
-      g.add(frame, pane, sillGlow);
+      frame.castShadow = false;
+      frame.receiveShadow = false;
+      const recess = new THREE.Mesh(paneGeo, darkRecessMat);
+      recess.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      recess.position.set(-side * 0.48, wy, bz);
+      recess.castShadow = false;
+      recess.receiveShadow = false;
+      // Recessed subtle cool-cyan gallery ceiling light strip tucked neatly INSIDE the upper niche lintel
+      const nicheLight = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 2.4), cyanCoveMat);
+      nicheLight.position.set(-side * 0.50, wy + 1.00, bz);
+      g.add(frame, recess, nicheLight);
     }
-    // Under-balcony soffit cyan/magenta accent strips
-    const lowerLight = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 3.8), i % 2 === 0 ? cyanMat : magMat);
+    // Clean horizontal dark armored dado band & recessed under-balcony cyan cove strip (ZERO loud magenta laser streaks!)
+    const dadoBand = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.48, length / bays), mats.gunmetalTrim);
+    dadoBand.position.set(-side * 0.52, 7.36, bz);
+    const lowerLight = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 3.2), cyanCoveMat);
     lowerLight.position.set(-side * 1.45, 7.12, bz);
-    g.add(lowerLight);
+    g.add(dadoBand, lowerLight);
   }
   return g;
 }

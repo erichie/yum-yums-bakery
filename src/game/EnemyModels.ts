@@ -4169,12 +4169,12 @@ export function createSculptedBossGordonX9Rig(): EnemyRig {
   jaw.add(jawChin, mouthDark);
   head.add(jaw);
 
-  // RADIANT TRANSLUCENT HOLOGRAPHIC CHEF'S TOQUE (FrontSide Additive -> ZERO stacked solid cyan ice-block or internal diagonal crease!)
+  // RADIANT TRANSLUCENT HOLOGRAPHIC CHEF'S TOQUE (FrontSide Additive -> translucent close-up AND vivid holographic beacon across the 40m Bridge!)
   const holoToqueMat = new THREE.MeshBasicMaterial({
-    color: 0x72f6ff,
+    color: new THREE.Color(0.78, 1.78, 1.98),
     map: getHoloToqueTex(),
     transparent: true,
-    opacity: 0.44,
+    opacity: 0.56,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.FrontSide,

@@ -182,12 +182,12 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
           float rimVis = mix(0.36, 1.0, smoothstep(0.02, 0.26, clampedLuma));
           celRgb += uRimColor * rimBand * uRimStrength * rimVis;
         }
-        // True Halo/Prey Fresnel-Rim Optical Camo (STRICTLY gated by uOpticalCamo > 0.5 -> zero leak onto glass/jars/FX!)
+        // True Halo/Prey Frosted Fresnel-Rim Optical Camo (suppresses internal joint-sphere show-through!)
         if (uOpticalCamo > 0.5 && gl_FragColor.a < 0.85) {
-          float cloakEdge = pow(oneMinusNdotV, 2.25);
+          float cloakEdge = pow(oneMinusNdotV, 3.0);
           float cloakFactor = smoothstep(0.85, 0.26, gl_FragColor.a);
-          gl_FragColor.a = mix(gl_FragColor.a, clamp(gl_FragColor.a * 0.22 + cloakEdge * 0.86, 0.04, 0.92), cloakFactor);
-          celRgb += uRimColor * cloakEdge * 0.58 * cloakFactor;
+          gl_FragColor.a = mix(gl_FragColor.a, clamp(gl_FragColor.a * 0.52 + cloakEdge * 0.64, 0.14, 0.90), cloakFactor);
+          celRgb = mix(celRgb, celRgb * 0.48 + uRimColor * (0.14 + cloakEdge * 0.55), cloakFactor);
         }
       }
 

@@ -78,7 +78,7 @@ export function createWaterCausticsMaterial(opts: {
         );
       }
 
-      // Razor-sharp delicate liquid Voronoi filaments matching Swatch #3 & concept art!
+      // Crisp organic Swatch #3 / Concept 1 & 4 liquid Voronoi filaments: razor-fine white-cyan cores + tight teal falloff!
       float voronoiCaustic(vec2 x, float t) {
         vec2 n = floor(x);
         vec2 f = fract(x);
@@ -88,7 +88,7 @@ export function createWaterCausticsMaterial(opts: {
           for (int i = -1; i <= 1; i++) {
             vec2 g = vec2(float(i), float(j));
             vec2 o = hash22(n + g);
-            o = 0.5 + 0.45 * sin(t + 6.2831 * o);
+            o = 0.5 + 0.43 * sin(t + 6.2831 * o);
             vec2 r = g + o - f;
             float d = dot(r, r);
             if (d < md1) {
@@ -100,45 +100,48 @@ export function createWaterCausticsMaterial(opts: {
           }
         }
         float edge = sqrt(md2) - sqrt(md1);
-        float sharp = pow(max(1.0 - smoothstep(0.0, 0.052, edge), 1e-4), 3.4);
-        float glow = smoothstep(0.11, 0.008, edge) * 0.18;
-        return sharp + glow;
+        // Razor-crisp liquid vein core + tight refractive teal halo (exact Swatch #3 — ZERO blurry oversized rings!)
+        float core = pow(max(1.0 - smoothstep(0.0, 0.046, edge), 1e-4), 2.9);
+        float halo = smoothstep(0.11, 0.008, edge) * 0.22;
+        return core + halo;
       }
 
       void main() {
         float t = uTime * uSpeed;
-        // True isotropic fine world-space XZ tiling (2.8x finer cells — exact Swatch #3 scale!)
+        // Swatch #3 & Concept 1/4 fine organic cell scale (~0.55-0.75m cells)
         vec2 worldCoord = abs(vNormal.y) > 0.5 ? vWorldPos.xz : vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y);
-        float wScale = uScale * 0.34;
-        // Organic gentle liquid warp so cells never look like stiff geometry
+        float wScale = uScale * 0.40;
+        // Fluid organic domain warp so cells curve naturally without geometric stiffness
         vec2 warp = vec2(
-          vnoise(worldCoord * 0.45 + vec2(t * 0.08, 0.0)),
-          vnoise(worldCoord * 0.45 + vec2(5.2, -t * 0.07))
-        ) * 0.42;
-        vec2 p1 = worldCoord * wScale + warp + vec2(t * 0.14, -t * 0.10);
-        vec2 p2 = worldCoord * (wScale * 1.42) - warp * 0.7 + vec2(-t * 0.15, t * 0.11);
+          vnoise(worldCoord * 0.65 + vec2(t * 0.07, 0.0)) - 0.5,
+          vnoise(worldCoord * 0.65 + vec2(5.2, -t * 0.06)) - 0.5
+        ) * 0.58;
+        vec2 p1 = worldCoord * wScale + warp + vec2(t * 0.11, -t * 0.08);
+        vec2 p2 = worldCoord * (wScale * 1.55) - warp * 0.55 + vec2(-t * 0.10, t * 0.09);
 
-        float c1 = voronoiCaustic(p1, t * 0.95);
-        float c2 = voronoiCaustic(p2, t * 0.74 + 2.1);
-        float caustic = clamp(c1 * 0.72 + c2 * 0.34 + c1 * c2 * 0.32, 0.0, 1.25);
+        float c1 = voronoiCaustic(p1, t * 0.85);
+        float c2 = voronoiCaustic(p2, t * 0.68 + 2.3);
+        float caustic = clamp(c1 * 0.88 + c2 * 0.20 + c1 * c2 * 0.24, 0.0, 1.25);
 
-        // Optional low-frequency wet-puddle noise mask so corridors/cells show dark wet steel with localized puddles!
+        // Localized wet-puddle noise mask so glossy dark obsidian steel dominates between glowing caustic webs!
         float puddleMask = 1.0;
         if (uPuddleMin > 0.001) {
-          float pn = vnoise(worldCoord * 0.34) * 0.65 + vnoise(worldCoord * 0.78 + 3.1) * 0.35;
+          float pn = vnoise(worldCoord * 0.28) * 0.62 + vnoise(worldCoord * 0.68 + 3.1) * 0.38;
           puddleMask = smoothstep(uPuddleMin, max(uPuddleMin + 0.02, uPuddleMax), pn);
         }
 
         vec2 centered = vUv * 2.0 - 1.0;
-        float edgeFade = smoothstep(1.02, 0.78, max(abs(centered.x), abs(centered.y)));
+        float edgeFade = smoothstep(1.02, 0.80, max(abs(centered.x), abs(centered.y)));
 
         vec3 V = normalize(cameraPosition - vWorldPos + vec3(0.0, 1e-6, 0.0));
         vec3 Nw = normalize(vNormal + vec3(0.0, 1e-6, 0.0));
         float ndv = clamp(dot(Nw, V), 0.0, 1.0);
-        float fresnel = pow(max(1.0 - ndv, 1e-4), 3.4);
+        float fresnel = pow(max(1.0 - ndv, 1e-4), 3.6);
 
-        vec3 col = uBaseColor + uCausticColor * (caustic * 0.96 + fresnel * 0.16);
-        float alpha = clamp(uOpacity * (0.04 + caustic * 1.25 + fresnel * 0.14) * edgeFade * puddleMask, 0.0, 0.88);
+        // White-hot refractive center filaments transitioning into electric cyan-teal (Swatch #3!)
+        vec3 filamentCol = mix(uCausticColor, vec3(0.86, 1.0, 1.0), smoothstep(0.55, 1.15, caustic) * 0.65);
+        vec3 col = uBaseColor + filamentCol * (caustic * 0.96 + fresnel * 0.10);
+        float alpha = clamp(uOpacity * (0.02 + caustic * 1.12 + fresnel * 0.08) * edgeFade * puddleMask, 0.0, 0.86);
         gl_FragColor = vec4(col, alpha);
       }
     `,

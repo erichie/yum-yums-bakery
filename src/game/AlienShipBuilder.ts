@@ -38,6 +38,7 @@ import {
   createVolumetricMistBank,
   createWallMonitorBank,
   getBioDiagnosticScreenTex,
+  getFlourDustFloorTex,
   getRecipeParchmentTex,
 } from './ShipArchitecture';
 
@@ -51,43 +52,44 @@ function getGasGiantTex(): THREE.CanvasTexture {
   c.width = 1024;
   c.height = 512;
   const ctx = c.getContext('2d')!;
-  // Rich Saturn/Jupiter golden-cream & dusty ochre atmospheric cloud belts (exact Act 4 Bridge concept art!)
+  // Rich crisp Saturn/Jupiter golden-cream, ochre & burnt-umber atmospheric cloud belts (exact Act 4 Bridge concept art — sharp cel-inked banding, ZERO horizontal smudge!)
   const bands = [
-    [0.0, '#624b3a'],
-    [0.10, '#a68768'],
-    [0.18, '#d4bb96'],
-    [0.25, '#8c694b'],
-    [0.34, '#e6d0ac'],
-    [0.42, '#b68a60'],
-    [0.49, '#f2e0be'],
-    [0.57, '#9c724d'],
-    [0.65, '#dfc39a'],
-    [0.74, '#7d5b42'],
-    [0.84, '#b89470'],
-    [0.93, '#6b4e3c'],
-    [1.0, '#443227'],
+    [0.0, '#4f3a2c'],
+    [0.09, '#9c7c5c'],
+    [0.16, '#dfc69e'],
+    [0.22, '#7c593e'],
+    [0.28, '#e8d4b0'],
+    [0.35, '#a87b52'],
+    [0.42, '#f4e3c2'],
+    [0.49, '#885f3e'],
+    [0.56, '#e2c598'],
+    [0.64, '#704e36'],
+    [0.72, '#caa67e'],
+    [0.82, '#8b6548'],
+    [0.92, '#5a3f2e'],
+    [1.0, '#36261d'],
   ] as const;
   const g = ctx.createLinearGradient(0, 0, 0, 512);
   for (const [stop, col] of bands) g.addColorStop(stop, col);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 1024, 512);
 
-  // Turbulent painterly atmospheric eddies & subtle cream cloud streaks
-  for (let i = 0; i < 84; i++) {
-    const y = (i * 17) % 504;
-    ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 246, 224, 0.24)' : i % 3 === 1 ? 'rgba(110, 74, 48, 0.22)' : 'rgba(224, 188, 138, 0.18)';
-    ctx.lineWidth = 2 + (i % 6);
+  // Crisp banded atmospheric ridges & subtle cel-shaded storm vortices
+  for (let i = 0; i < 64; i++) {
+    const y = (i * 19) % 504;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 248, 230, 0.34)' : i % 3 === 1 ? 'rgba(68, 42, 24, 0.34)' : 'rgba(214, 174, 122, 0.24)';
+    ctx.lineWidth = 1.5 + (i % 4);
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.bezierCurveTo(280, y + Math.sin(i * 1.1) * 18, 720, y - Math.cos(i * 0.9) * 16, 1024, y);
+    ctx.bezierCurveTo(310, y + Math.sin(i * 1.1) * 10, 700, y - Math.cos(i * 0.9) * 10, 1024, y);
     ctx.stroke();
   }
-  const storm = ctx.createRadialGradient(540, 290, 6, 540, 290, 56);
-  storm.addColorStop(0, 'rgba(218, 134, 82, 0.78)');
-  storm.addColorStop(0.5, 'rgba(244, 214, 168, 0.42)');
+  const storm = ctx.createRadialGradient(540, 290, 5, 540, 290, 48);
+  storm.addColorStop(0, 'rgba(204, 118, 66, 0.85)');
+  storm.addColorStop(0.55, 'rgba(244, 214, 168, 0.45)');
   storm.addColorStop(1, 'rgba(244, 214, 168, 0)');
   ctx.fillStyle = storm;
-  ctx.fillRect(460, 220, 160, 140);
+  ctx.fillRect(475, 235, 130, 110);
 
   cachedGasGiantTex = new THREE.CanvasTexture(c);
   cachedGasGiantTex.wrapS = THREE.RepeatWrapping;
@@ -394,25 +396,39 @@ export class AlienShipBuilder {
     const hullMat = createStylizedMaterial({
       map: hullPbr.map,
       normalMap: hullPbr.normalMap,
-      normalScale: 1.5,
+      normalScale: 1.05,
       roughnessMap: hullPbr.roughnessMap,
-      metalness: 0.46,
+      metalness: 0.44,
       rimColor: 0x7bc8e2,
-      rimStrength: 0.26,
+      rimStrength: 0.22,
     });
-    hullMat.userData.worldTileMeters = 4.2;
+    hullMat.userData.worldTileMeters = 6.2;
 
     const floorPbr = ProceduralPBR.alienFloor(1, 1);
     const floorMat = createStylizedMaterial({
       map: floorPbr.map,
       normalMap: floorPbr.normalMap,
-      normalScale: 1.4,
+      normalScale: 1.15,
       roughnessMap: floorPbr.roughnessMap,
-      metalness: 0.52,
+      metalness: 0.54,
       rimColor: 0x6298b5,
-      rimStrength: 0.2,
+      rimStrength: 0.18,
     });
     floorMat.userData.worldTileMeters = 2.6;
+
+    // Dark wet gunmetal-slate slabs for Holding Cell #4 floor (exact concept_holding_cell_cryo_wing.png!)
+    const cellFloorMat = createStylizedMaterial({
+      map: ProceduralPBR.alienMessHallFloor(1, 1).map,
+      normalMap: ProceduralPBR.alienMessHallFloor(1, 1).normalMap,
+      normalScale: 0.9,
+      roughnessMap: ProceduralPBR.alienMessHallFloor(1, 1).roughnessMap,
+      color: 0x485c6e,
+      metalness: 0.52,
+      roughness: 0.28,
+      rimColor: 0x52e8ff,
+      rimStrength: 0.20,
+    });
+    cellFloorMat.userData.worldTileMeters = 3.2;
 
     const darkMetalMat = createStylizedMaterial({
       color: 0x263140,
@@ -441,37 +457,37 @@ export class AlienShipBuilder {
     const messWallMat = createStylizedMaterial({
       map: messWallPbr.map,
       normalMap: messWallPbr.normalMap,
-      normalScale: 1.35,
+      normalScale: 1.0,
       roughnessMap: messWallPbr.roughnessMap,
-      color: 0x929688,
+      color: 0x9ca296,
       metalness: 0.34,
       rimColor: 0xffd28c,
-      rimStrength: 0.22,
+      rimStrength: 0.18,
     });
-    messWallMat.userData.worldTileMeters = 4.0;
+    messWallMat.userData.worldTileMeters = 5.6;
 
     const messFloorPbr = ProceduralPBR.alienMessHallFloor(1, 1);
     const messFloorMat = createStylizedMaterial({
       map: messFloorPbr.map,
       normalMap: messFloorPbr.normalMap,
-      normalScale: 1.15,
+      normalScale: 0.95,
       roughnessMap: messFloorPbr.roughnessMap,
-      color: 0x8a9088,
-      metalness: 0.38,
+      color: 0x949a94,
+      metalness: 0.40,
       rimColor: 0xffcf88,
-      rimStrength: 0.16,
+      rimStrength: 0.14,
     });
-    messFloorMat.userData.worldTileMeters = 3.0;
+    messFloorMat.userData.worldTileMeters = 3.8;
 
     const hazardPbr = ProceduralPBR.hazardStripePbr(1, 1);
     const hazardMat = createStylizedMaterial({
       map: hazardPbr.map,
       normalMap: hazardPbr.normalMap,
-      normalScale: 1.15,
+      normalScale: 1.1,
       roughnessMap: hazardPbr.roughnessMap,
       metalness: 0.25,
       rimColor: 0xffae2b,
-      rimStrength: 0.36,
+      rimStrength: 0.32,
     });
     hazardMat.userData.worldTileMeters = 1.8;
 
@@ -479,40 +495,40 @@ export class AlienShipBuilder {
     const cryoMat = createStylizedMaterial({
       map: freezerPbr.map,
       normalMap: freezerPbr.normalMap,
-      normalScale: 1.25,
+      normalScale: 1.0,
       roughnessMap: freezerPbr.roughnessMap,
       metalness: 0.44,
       rimColor: 0x9cf6ff,
-      rimStrength: 0.42,
+      rimStrength: 0.36,
     });
-    cryoMat.userData.worldTileMeters = 3.8;
+    cryoMat.userData.worldTileMeters = 5.2;
 
     const freezerFloorPbr = ProceduralPBR.freezerFloorPbr(1, 1);
     const cryoFloorMat = createStylizedMaterial({
       map: freezerFloorPbr.map,
       normalMap: freezerFloorPbr.normalMap,
-      normalScale: 1.15,
+      normalScale: 0.95,
       roughnessMap: freezerFloorPbr.roughnessMap,
       color: 0x7692a4,
-      metalness: 0.48,
+      metalness: 0.50,
       rimColor: 0x9ef0ff,
       rimStrength: 0.12,
     });
-    cryoFloorMat.userData.worldTileMeters = 3.2;
+    cryoFloorMat.userData.worldTileMeters = 3.8;
 
     // Hydroponics structural bulkheads use weathered slate-gunmetal (with emerald rim!) matching concept_holding_cell_cryo_wing.png —
     // NEVER stretched polka-dot slime walls! Organic bio-bark lives inside the glass containment vats!
     const hydroWallMat = createStylizedMaterial({
       map: hullPbr.map,
       normalMap: hullPbr.normalMap,
-      normalScale: 1.45,
+      normalScale: 1.05,
       roughnessMap: hullPbr.roughnessMap,
-      color: 0xa4c8c4,
-      metalness: 0.48,
+      color: 0x9ec4c2,
+      metalness: 0.46,
       rimColor: 0x52ffa8,
-      rimStrength: 0.34,
+      rimStrength: 0.30,
     });
-    hydroWallMat.userData.worldTileMeters = 4.2;
+    hydroWallMat.userData.worldTileMeters = 5.8;
 
     const copperPbr = ProceduralPBR.copperPbr(2, 2);
     const copperMat = createStylizedMaterial({
@@ -678,13 +694,24 @@ export class AlienShipBuilder {
     };
 
     const addSign = (x: number, y: number, z: number, ry: number, title: string, sub: string, accent: string): void => {
+      // Heavy bolted dark gunmetal armored sign housing + twin mounting struts (ZERO floating naked planes!)
+      const signGroup = new THREE.Group();
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(3.48, 1.72, 0.22), shipMats.gunmetalRib);
+      addInkOutline(housing, 1.02);
       const s = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.2, 1.5),
+        new THREE.PlaneGeometry(3.2, 1.46),
         new THREE.MeshBasicMaterial({ map: ProceduralTextures.alienSign(title, sub, accent) })
       );
-      s.position.set(x, y, z);
-      s.rotation.y = ry;
-      this.group.add(s);
+      s.position.z = 0.12;
+      for (const sx of [-1.25, 1.25]) {
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.1, 8), shipMats.pipeSteel);
+        strut.position.set(sx, 1.35, -0.02);
+        signGroup.add(strut);
+      }
+      signGroup.add(housing, s);
+      signGroup.position.set(x, y, z);
+      signGroup.rotation.y = ry;
+      this.group.add(signGroup);
     };
 
     const addPagePedestalBase = (pageId: number, x: number, floorY: number, z: number, accentHex: number): void => {
@@ -695,11 +722,11 @@ export class AlienShipBuilder {
       this.spinProps.push(ped.ringMesh);
     };
 
-    // Industrial Wall Pipe Bundle Helper (adds Prey/Dead Space 3D pipe silhouettes along flat walls!)
+    // Industrial Wall Pipe Bundle Helper with Bolted Clamp Collars (exact Act 2 Corridor industrial plumbing!)
     const addWallPipeRun = (x: number, y: number, z: number, length: number, axis: 'z' | 'x'): void => {
       for (let i = 0; i < 3; i++) {
         const pipe = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.11, 0.11, length, 8),
+          new THREE.CylinderGeometry(0.115, 0.115, length, 8),
           pipeMat
         );
         if (axis === 'z') {
@@ -710,6 +737,55 @@ export class AlienShipBuilder {
           pipe.position.set(x, y + i * 0.28, z);
         }
         this.group.add(pipe);
+      }
+      const clampCount = Math.max(2, Math.floor(length / 4.2));
+      for (let c = 0; c < clampCount; c++) {
+        const off = -length * 0.44 + (c / Math.max(1, clampCount - 1)) * (length * 0.88);
+        const clamp = new THREE.Mesh(
+          axis === 'z' ? new THREE.BoxGeometry(0.32, 0.82, 0.16) : new THREE.BoxGeometry(0.16, 0.82, 0.32),
+          shipMats.gunmetalTrim
+        );
+        clamp.position.set(axis === 'z' ? x : x + off, y + 0.28, axis === 'z' ? z + off : z);
+        this.group.add(clamp);
+      }
+    };
+
+    // 3D Armored Wall Dado Beam & Vertical Structural Pilasters (breaks up large wall spans so ZERO walls look like flat wallpaper!)
+    const addWallArchitecturalRibbing = (
+      x: number,
+      z: number,
+      length: number,
+      height: number,
+      axis: 'z' | 'x',
+      normalDir: -1 | 1,
+      mat = shipMats.gunmetalRib
+    ): void => {
+      const dadoYs = height > 9 ? [1.6, 4.5, 8.6] : [1.5, height * 0.58];
+      for (const dy of dadoYs) {
+        const beam = new THREE.Mesh(
+          axis === 'z' ? new THREE.BoxGeometry(0.26, 0.34, length) : new THREE.BoxGeometry(length, 0.34, 0.26),
+          mat
+        );
+        beam.position.set(
+          axis === 'z' ? x + normalDir * 0.36 : x,
+          dy,
+          axis === 'z' ? z : z + normalDir * 0.36
+        );
+        this.group.add(beam);
+      }
+      const pilCount = Math.max(3, Math.floor(length / 7.0));
+      for (let i = 1; i < pilCount; i++) {
+        const off = -length * 0.5 + (i / pilCount) * length;
+        const pil = new THREE.Mesh(
+          axis === 'z' ? new THREE.BoxGeometry(0.42, height - 0.6, 0.58) : new THREE.BoxGeometry(0.58, height - 0.6, 0.42),
+          mat
+        );
+        pil.position.set(
+          axis === 'z' ? x + normalDir * 0.44 : x + off,
+          height * 0.5,
+          axis === 'z' ? z + off : z + normalDir * 0.44
+        );
+        this.group.add(pil);
       }
     };
 
@@ -783,8 +859,8 @@ export class AlienShipBuilder {
     // =========================================================================
     // ZONE 1: DETENTION BLOCK & 2-TIER CELLBLOCK PIT (Z: +16 .. -26)
     // =========================================================================
-    // Holding Cell #4 (X: -5..+5, Z: +6..+16, H: 4.5m)
-    addBox(0, -0.25, 11, 10, 0.5, 10, floorMat, true);
+    // Holding Cell #4 (X: -5..+5, Z: +6..+16, H: 4.5m) — Dark wet slate slabs matching concept_holding_cell_cryo_wing.png!
+    addBox(0, -0.25, 11, 10, 0.5, 10, cellFloorMat, true);
     addBox(0, 4.5, 11, 10, 0.5, 10, darkMetalMat, true);
     addBox(0, 2.25, 16, 10, 4.5, 0.6, hullMat, true);
     addBox(5, 2.25, 11, 0.6, 4.5, 10, hullMat, true);
@@ -815,21 +891,33 @@ export class AlienShipBuilder {
       this.cellBarrierMeshes.push(bm);
     }
 
-    // Holding Cell Interior Rib (placed cleanly at Z=14.3 so the West Vent at Z=11.0 is 100% unobstructed!) + Wet Cryo Caustic Floor Accent!
+    // Holding Cell Interior Rib + Dense Overhead Industrial Ceiling Pipe Canopy (catches warm orange beacon rim-light — exact concept_holding_cell_cryo_wing!)
     const cellRib = createCathedralBulkheadArch(9.6, 4.35, 'corridor', shipMats, 4.5);
     cellRib.position.set(0, 0, 14.3);
     this.group.add(cellRib);
+    for (let pi = 0; pi < 6; pi++) {
+      const px = -3.8 + pi * 1.52;
+      const rad = pi % 2 === 0 ? 0.14 : 0.105;
+      const ceilPipe = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 9.4, 8), pipeMat);
+      ceilPipe.rotation.x = Math.PI / 2;
+      ceilPipe.position.set(px, 4.18, 10.9);
+      this.group.add(ceilPipe);
+    }
+    const cellPipeClamp = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.16, 0.24), shipMats.gunmetalTrim);
+    cellPipeClamp.position.set(0, 4.12, 8.6);
+    this.group.add(cellPipeClamp);
+
     const cellCausticMat = createWaterCausticsMaterial({
       baseColor: 0x04121c,
-      causticColor: 0x56faff,
-      opacity: 0.62,
-      scale: 5.0,
-      speed: 0.72,
+      causticColor: 0x52f8ff,
+      opacity: 0.64,
+      scale: 2.6,
+      speed: 0.65,
       additive: true,
-      puddleMin: 0.34,
-      puddleMax: 0.68,
+      puddleMin: 0.16,
+      puddleMax: 0.56,
     });
-    const cellCausticFloor = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 9.2), cellCausticMat);
+    const cellCausticFloor = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 9.4), cellCausticMat);
     cellCausticFloor.rotation.x = -Math.PI / 2;
     cellCausticFloor.position.set(0, 0.018, 10.6);
     this.group.add(cellCausticFloor);
@@ -978,8 +1066,8 @@ export class AlienShipBuilder {
       active: true,
       onInteract: () => this.assembleChefKnife(),
     });
-    // Warm tungsten overhead worklight illuminating the Cell Bunk, Workbench, & 3 scavengeable knife parts!
-    addLightAnchor(0.1, 3.15, 13.8, 0xffd28c, 30, 16, false);
+    // Balanced cool-slate ambient fill inside Holding Cell #4 (FIXES the 93.0 white blowout on hands, walls & doorframe!)
+    addLightAnchor(0.1, 3.35, 13.4, 0x9ec8e4, 2.0, 14, false, false);
 
     // 6. In-Engine Cutscene Overlord Gordon-X9 Actor (stands right outside Cell #4 glass during Act 2 opening taunt!)
     this.cellCutsceneBossRig = ModelFactory.createBossGordonX9Model();
@@ -1001,13 +1089,31 @@ export class AlienShipBuilder {
     addBox(9.5, 4.0, -16, 9, 8.0, 0.6, hullMat, true);
     addBox(0, 6.3, -16, 10, 3.4, 0.6, hullMat, true);
 
-    // Wheeled Stainless-Steel Culinary Evidence Cart parked left of Cell #4 (clean cutscene silhouette + bonus Cryo-Medkit!)
+    // Wheeled Stainless-Steel Culinary Evidence Cart parked left of Cell #4 holding the iconic Forged Steel Chef's Knife (exact concept_holding_cell_cryo_wing!)
     const evidenceCart = createEvidenceCart(shipMats);
     evidenceCart.position.set(-4.35, 0, 2.2);
     evidenceCart.rotation.y = 0.34;
     this.group.add(evidenceCart);
     physics.addStaticBox(-4.35, 0.5, 2.2, 1.8, 1.0, 1.2);
-    this.spawnMedkit(new THREE.Vector3(-4.35, 1.28, 2.2));
+    const cartKnifeProp = createDiegeticWeaponPickup('knife', 0x52f6ff);
+    cartKnifeProp.scale.setScalar(1.45);
+    cartKnifeProp.position.set(-4.32, 1.02, 2.2);
+    cartKnifeProp.rotation.y = 0.25;
+    // Remove ground ring from decorative display knife on cart top
+    if (cartKnifeProp.children.length > 0) {
+      const last = cartKnifeProp.children[cartKnifeProp.children.length - 1];
+      if ((last as THREE.Mesh).geometry?.type === 'RingGeometry') last.visible = false;
+    }
+    this.group.add(cartKnifeProp);
+    // Tuck Cryo-Medkit cleanly into the East detention alcove so ZERO yellow croissant photobombs the Evidence Cart!
+    this.spawnMedkit(new THREE.Vector3(6.2, 0.65, 1.4));
+    // Twin Illuminated Emerald Cryo-Specimen Columns flanking the Cellblock vista beyond Holding Cell #4 (exact concept_holding_cell_cryo_wing.png sightline!)
+    for (const [vx, vz, seed] of [[-8.6, -2.5, 11], [8.6, -2.5, 12]] as [number, number, number][]) {
+      const detVat = createBioSpiceVat(6.4, 1.15, seed, shipMats);
+      detVat.position.set(vx, 0, vz);
+      this.group.add(detVat);
+      physics.addStaticBox(vx, 1.8, vz, 2.4, 3.6, 2.4);
+    }
     const detCrate1 = createFreightContainer(2.2, 1.4, 1.8, 'hazard', shipMats);
     detCrate1.position.set(3.6, 0.7, -3.5);
     this.group.add(detCrate1);
@@ -1065,11 +1171,11 @@ export class AlienShipBuilder {
     const cryoPuddleMat = createWaterCausticsMaterial({
       baseColor: 0x051520,
       causticColor: 0x4ef6ff,
-      opacity: 0.42,
-      scale: 4.8,
-      speed: 0.78,
-      puddleMin: 0.52,
-      puddleMax: 0.78,
+      opacity: 0.56,
+      scale: 2.6,
+      speed: 0.68,
+      puddleMin: 0.42,
+      puddleMax: 0.72,
     });
     const cryoPuddle = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 8.6), cryoPuddleMat);
     cryoPuddle.rotation.x = -Math.PI / 2;
@@ -1102,29 +1208,41 @@ export class AlienShipBuilder {
       cArch.position.set(0, 0, cz);
       this.group.add(cArch);
     }
-    const corrMistLow = createLowGroundMistPlane(8.8, 9.6, 0x9cdcf5, 0.28);
-    corrMistLow.position.set(0, 0.26, -21.0);
-    const corrMistMid = createLowGroundMistPlane(8.2, 8.8, 0xd8a8e8, 0.16);
-    corrMistMid.position.set(0.4, 0.62, -21.5);
-    const corrCaustic = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 9.2), cryoPuddleMat);
+    const corrMistLow = createLowGroundMistPlane(8.8, 9.6, 0x9cdcf5, 0.32);
+    corrMistLow.position.set(0, 0.24, -21.0);
+    const corrMistBank = createVolumetricMistBank(8.8, 1.45, 0xb8e0f4, 0.30, 4);
+    corrMistBank.position.set(0, 0.04, -21.4);
+    // Exact Act 2 Corridor Concept: ONLY ONE subtle localized broken-puddle caustic pocket in the bottom-left foreground grate (NO full-corridor Voronoi web!)
+    const corrCornerPuddleMat = createWaterCausticsMaterial({
+      baseColor: 0x04121c,
+      causticColor: 0x52f6ff,
+      opacity: 0.52,
+      scale: 2.8,
+      speed: 0.62,
+      additive: true,
+      puddleMin: 0.36,
+      puddleMax: 0.68,
+    });
+    const corrCaustic = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.0), corrCornerPuddleMat);
     corrCaustic.rotation.x = -Math.PI / 2;
-    corrCaustic.position.set(0, 0.02, -21.0);
-    this.group.add(corrMistLow, corrMistMid, corrCaustic);
+    corrCaustic.position.set(-1.9, 0.02, -17.6);
+    this.animatedShaderMats.push(corrCornerPuddleMat);
+    this.group.add(corrMistLow, corrMistBank, corrCaustic);
     // Tuck the Frosting Piping Bag cleanly onto a side workbench crate on the LEFT alcove so center corridor is 100% dread-filled!
     const frostCrate = createFreightContainer(1.1, 0.78, 1.3, 'cryo', shipMats);
     frostCrate.position.set(-3.45, 0.39, -21.0);
     this.group.add(frostCrate);
     physics.addStaticBox(-3.45, 0.39, -21.0, 1.1, 0.78, 1.3);
     this.spawnWeaponPickup('frosting', new THREE.Vector3(-3.45, 0.98, -21.0));
-    addSign(0, 3.55, -25.4, 0, 'CRYO-CARGO TRENCH', 'SECTOR 2 CONVEYOR BAY', '#2cf4e6');
+    addSign(0, 3.65, -25.4, 0, 'CRYO-CARGO TRENCH', 'SECTOR 2 CONVEYOR BAY', '#2cf4e6');
 
-    // Warm amber beacon rim glow bathing Cell #4 doorway + crisp white key highlighting Evidence Cart & Chef Knife (showFixture=false -> ZERO floating bars!)
-    addLightAnchor(-1.1, 3.85, 7.2, 0xff9238, 3.8, 14, false, false);
-    addLightAnchor(-2.2, 2.8, 3.8, 0xe8f6ff, 3.2, 12, false, false);
-    addLightAnchor(-3.2, 3.9, -19.5, 0x4ef6ff, 3.2, 16, false);
-    addLightAnchor(3.2, 3.9, -22.5, 0xff44c4, 3.0, 16, false);
-    addLightAnchor(0, 7.2, -5.0, 0xc8e8fa, 3.6, 26, true);
-    addLightAnchor(0, 4.1, -21.0, 0x8ae8ff, 2.2, 16, false);
+    // Warm amber beacon rim glow bathing top of Cell #4 doorframe & ceiling pipes (offset clear of lintel -> ZERO white specular dot!) + cool blue-cyan Detention atmosphere
+    addLightAnchor(-1.1, 3.85, 7.65, 0xff8c28, 1.35, 9.5, false, false);
+    addLightAnchor(-2.2, 2.8, 3.2, 0xbce6ff, 1.85, 12, false, false);
+    addLightAnchor(-3.2, 3.9, -19.5, 0x4ef6ff, 3.0, 16, false);
+    addLightAnchor(3.2, 3.9, -22.5, 0xff44c4, 2.8, 16, false);
+    addLightAnchor(0, 7.2, -5.0, 0x9cd8ee, 3.2, 26, true);
+    addLightAnchor(0, 4.1, -21.0, 0x76dcf8, 2.0, 16, false);
 
     // =========================================================================
     // ZONE 2: CRYO-CARGO CONVEYOR TRENCH (X: -18..+18, Z: -26..-82, H: 11.0m)
@@ -1202,7 +1320,43 @@ export class AlienShipBuilder {
     this.spawnPagePickup(2, new THREE.Vector3(-15.5, 5.5, -72.0));
     this.spawnMedkit(new THREE.Vector3(15.2, 5.3, -72.0));
 
-    // Heavy Overhead X-Braced Cargo Gantry Trusses + Bay Floodlight Shafts + Cryo Barrels on Conveyor!
+    // Heavy Overhead X-Braced Cargo Gantry Trusses + 3D Wall Pilasters/Dado + Articulated Steel I-Beam Overhead Crane Carriage + Wet Deck Puddles!
+    addWallArchitecturalRibbing(-18, -54, 52, 11.0, 'z', 1);
+    addWallArchitecturalRibbing(18, -54, 52, 11.0, 'z', -1);
+    // Articulated Industrial Overhead Gantry Crane Bridge, Twin Pulley Drums, Hydraulic Hoist Cylinders & Chipped Hazard Bumpers (ZERO floating cube!)
+    const craneGroup = new THREE.Group();
+    craneGroup.position.set(0, 8.75, -44);
+    const craneBridgeL = new THREE.Mesh(new THREE.BoxGeometry(26.0, 0.56, 0.42), shipMats.gunmetalRib);
+    craneBridgeL.position.z = -0.85;
+    const craneBridgeR = craneBridgeL.clone();
+    craneBridgeR.position.z = 0.85;
+    const trolleyChassis = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.44, 2.15), shipMats.gunmetalTrim);
+    addInkOutline(trolleyChassis, 1.02);
+    const trolleyBumperF = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.24, 0.14), hazardMat);
+    trolleyBumperF.position.set(0, -0.04, 1.10);
+    const trolleyBumperB = trolleyBumperF.clone();
+    trolleyBumperB.position.z = -1.10;
+    craneGroup.add(craneBridgeL, craneBridgeR, trolleyChassis, trolleyBumperF, trolleyBumperB);
+    // Twin cylindrical steel hoist winch drums + side hydraulic cylinders + dual braided hoist cables
+    for (const dx of [-0.88, 0.88]) {
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.45, 14), shipMats.pipeSteel);
+      drum.rotation.x = Math.PI / 2;
+      drum.position.set(dx, 0.28, 0);
+      addInkOutline(drum, 1.02);
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 3.2, 6), shipMats.pipeSteel);
+      cable.position.set(dx * 0.65, -1.75, 0);
+      craneGroup.add(drum, cable);
+    }
+    const hoistBlock = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.52, 0.56), shipMats.gunmetalRib);
+    hoistBlock.position.set(0, -3.45, 0);
+    addInkOutline(hoistBlock, 1.02);
+    const hoistHazard = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.18, 0.59), hazardMat);
+    hoistHazard.position.set(0, -3.45, 0);
+    const craneHook = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.085, 8, 14, Math.PI * 1.45), shipMats.stainlessSteel);
+    craneHook.position.set(0, -4.05, 0);
+    craneHook.rotation.z = Math.PI * 0.78;
+    craneGroup.add(hoistBlock, hoistHazard, craneHook);
+    this.group.add(craneGroup);
     for (const tz of [-34, -44, -54, -64, -74]) {
       const tArch = createCathedralBulkheadArch(35.0, 10.6, 'cargo', shipMats, 9.8);
       tArch.position.set(0, 0, tz);
@@ -1324,6 +1478,22 @@ export class AlienShipBuilder {
     const atriumMist = createLowGroundMistPlane(28, 28, 0x8cc8e6, 0.18);
     atriumMist.position.set(0, 0.35, -104);
     this.group.add(atriumMist);
+
+    // 3D Armored Wall Pilasters, Horizontal Dado Beams & Overhead Structural Ceiling Cross-Beams + Pipes (eliminates empty warehouse walls & black void ceiling!)
+    addWallArchitecturalRibbing(-14, -126, 14, 14.0, 'x', 1);
+    addWallArchitecturalRibbing(14, -126, 14, 14.0, 'x', 1);
+    addWallArchitecturalRibbing(-22, -90.5, 16, 14.0, 'z', 1);
+    addWallArchitecturalRibbing(22, -90.5, 16, 14.0, 'z', -1);
+    for (const cx of [-6.0, 6.0]) {
+      const ceilLongBeam = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 42.0), shipMats.gunmetalRib);
+      ceilLongBeam.position.set(cx, 13.5, -104);
+      this.group.add(ceilLongBeam);
+    }
+    for (const cz of [-96, -112]) {
+      const ceilCross = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.65, 0.72), shipMats.gunmetalTrim);
+      ceilCross.position.set(0, 13.55, cz);
+      this.group.add(ceilCross);
+    }
 
     for (const az of [-90, -104, -118]) {
       const aArch = createCathedralBulkheadArch(43.2, 13.5, 'atrium', shipMats, 11.5);
@@ -1481,23 +1651,40 @@ export class AlienShipBuilder {
     potHookRack.rotation.y = Math.PI / 2;
     this.group.add(potHookRack);
 
-    // Dramatic Warm Golden-Tungsten Overhead Light Shaft angling softly from ceiling troffer straight onto the crimson Stand Mixer!
-    const mixerShaftMat = createVolumetricBeamMaterial(0xffdc96, 0.20, { topFade: 0.88, bottomFade: 0.25, edgePower: 1.75 });
-    const mixerShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 3.1, 8.2, 20, 1, true), mixerShaftMat);
+    // Crisp Neutral-White Dusty Kitchen Spotlight Beam cutting through dark slate-olive galley (ZERO opaque mustard-yellow fog washing out cherry-red Stand Mixer!)
+    const mixerShaftMat = createVolumetricBeamMaterial(0xf4f2e8, 0.095, { topFade: 0.90, bottomFade: 0.25, edgePower: 2.35 });
+    const mixerShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 2.85, 8.2, 20, 1, true), mixerShaftMat);
     mixerShaft.position.set(-53.4, 4.1, -103.8);
     mixerShaft.rotation.z = -0.14;
     mixerShaft.userData.skipNormalOutline = true;
     this.group.add(mixerShaft);
     this.animatedShaderMats.push(mixerShaftMat);
-    addLightAnchor(-53.0, 4.6, -103.6, 0xffc66e, 4.8, 16, false, false);
+    // Crisp neutral-white overhead keylight so the glossy cherry-red Stand Mixer & golden batter pop with 100% Concept 3 saturation!
+    addLightAnchor(-52.8, 4.8, -103.6, 0xfff8ec, 2.4, 15, false, false);
     const flourMotes = ModelFactory.createAmbientParticles(
-      115,
-      new THREE.Vector3(-57, 1.0, -107),
-      new THREE.Vector3(-50, 6.4, -100),
-      [0xfff3d4, 0xffd892],
-      0.055
+      155,
+      new THREE.Vector3(-57, 0.8, -107.5),
+      new THREE.Vector3(-49.5, 6.6, -100),
+      [0xffffff, 0xf8f2e4],
+      0.062
     );
     this.group.add(flourMotes);
+    // Soft radial-feathered powdery white flour scatter dusting the steel deck around the floor batter spill (ZERO square border!)
+    const floorFlourScatter = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 2.8),
+      new THREE.MeshStandardMaterial({
+        map: getFlourDustFloorTex(),
+        color: 0xfaf4e8,
+        transparent: true,
+        opacity: 0.72,
+        roughness: 0.94,
+        depthWrite: false,
+      })
+    );
+    floorFlourScatter.rotation.x = -Math.PI / 2;
+    floorFlourScatter.position.set(-52.8, 0.014, -103.5);
+    floorFlourScatter.userData.skipNormalOutline = true;
+    this.group.add(floorFlourScatter);
     this.bubbles.push({
       id: 'bubble_mixer',
       position: new THREE.Vector3(-54, 3.1, -104),
@@ -1564,13 +1751,13 @@ export class AlienShipBuilder {
     monBankBack.rotation.y = Math.PI / 2;
     this.group.add(monBankLeft, monBankLeft2, monBankBack);
 
-    // Commercial Dual-Door Brushed Stainless Pantry Fridge + Upper Louver Grille + Chrome Vertical Handles (exact Act 3 background!)
+    // Commercial Dual-Door Brushed Dark Stainless Pantry Fridge + Upper Louver Grille + Chrome Vertical Handles + Wall Shelving (exact Act 3 background — ZERO bright white box!)
     const fridgeSteelMat = createStylizedMaterial({
-      color: 0x8ea0b2,
-      metalness: 0.78,
-      roughness: 0.24,
-      rimColor: 0xffe4b8,
-      rimStrength: 0.28,
+      color: 0x4b5864,
+      metalness: 0.72,
+      roughness: 0.34,
+      rimColor: 0xd8c8a8,
+      rimStrength: 0.20,
     });
     const fridge = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.9, 2.6), fridgeSteelMat);
     fridge.position.set(-66.7, 1.95, -103.5);
@@ -1585,6 +1772,20 @@ export class AlienShipBuilder {
       this.group.add(fHandle);
     }
     this.group.add(fridge, fridgeSeam, fridgeVent);
+
+    // Commercial Back-Wall Steel Shelving + Copper Stockpot & Stacked Flour Canisters (fills Mess Hall rear depth!)
+    for (const sy of [2.1, 3.1]) {
+      const wShelf = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.08, 4.6), shipMats.gunmetalTrim);
+      wShelf.position.set(-67.2, sy, -107.6);
+      this.group.add(wShelf);
+    }
+    const backPot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.26, 0.34, 14), copperMat);
+    backPot.position.set(-67.15, 2.31, -106.8);
+    addInkOutline(backPot, 1.03);
+    const backCanister = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.38, 12), shipMats.stainlessSteel);
+    backCanister.position.set(-67.15, 2.33, -108.1);
+    addInkOutline(backCanister, 1.03);
+    this.group.add(backPot, backCanister);
 
     // Glowing Floating Illustrated Golden Parchment Recipe Page on the RIGHT negative space (z = -107.2, exact Act 3 concept art, ZERO chef-hat overlap!)
     const decoPageGroup = new THREE.Group();
@@ -1658,11 +1859,23 @@ export class AlienShipBuilder {
       this.group.add(rack);
       physics.addStaticBox(-76, 1.55, fz, 1.5, 3.1, 6.2);
     }
-    // Offset Freezer arches cleanly around Z = -110 so the CRYO-VAULT -40°C rear sign sits centered in an OPEN bay (ZERO pillar clipping!)
+    // Offset Freezer arches cleanly around Z = -110 using icy-cyan 'freezer' style (KILLS the purple/magenta wall cast!)
     for (const fz of [-98.5, -106.2, -113.8, -121.5]) {
-      const fArch = createCathedralBulkheadArch(15.2, 6.7, 'corridor', shipMats, 7.6);
+      const fArch = createCathedralBulkheadArch(15.2, 6.7, 'freezer', shipMats, 7.6);
       fArch.position.set(-76, 0, fz);
       this.group.add(fArch);
+    }
+    // Heavy Frosted Chiller Coolant Pipe Manifolds & Pressure Gauges on Back Freezer Wall (breaks up flat wall grid!)
+    addWallPipeRun(-83.4, 1.2, -110, 28, 'z');
+    addWallPipeRun(-83.4, 3.0, -110, 28, 'z');
+    for (const gz of [-103.5, -116.5]) {
+      const chillerBox = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.4, 2.2), shipMats.gunmetalRib);
+      chillerBox.position.set(-83.4, 1.6, gz);
+      addInkOutline(chillerBox, 1.02);
+      const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 14), new THREE.MeshBasicMaterial({ color: 0x8ef4ff }));
+      gauge.rotation.z = Math.PI / 2;
+      gauge.position.set(-83.02, 2.15, gz);
+      this.group.add(chillerBox, gauge);
     }
     // 2 Heavy Ceiling-Mounted Industrial Cryo Evaporator Fan Coil Units + Hanging Icicles!
     for (const ez of [-102, -116]) {
@@ -1677,17 +1890,12 @@ export class AlienShipBuilder {
     this.group.add(stripCurtain);
     addSign(-83.4, 4.6, -110, Math.PI / 2, 'CRYO-VAULT -40°C', 'SUB-ZERO DOUGH STORAGE', '#7ef4ff');
 
-    // Localized Billowing Cryo Vapor Puffs tucked along Freezer Rack Bases & Corners (ZERO ruler-straight pastel fog bar washing out the dark slate floor!)
-    for (const [fx, fz, fw, fh] of [
-      [-76, -103, 7.5, 1.4],
-      [-76, -115, 7.5, 1.4],
-      [-80.5, -109, 6.2, 1.6],
-    ] as [number, number, number, number][]) {
-      const puff = createVolumetricMistBank(fw, fh, 0xb8eeff, 0.22, 3);
-      puff.position.set(fx, 0.08, fz);
-      puff.rotation.y = Math.PI / 2;
-      this.group.add(puff);
-    }
+    // Subtle Ground-Hugging Dry-Ice Freezer Fog Sheets (lets the glossy dark ice-slicked slate floor reflections shine cleanly!)
+    const freezerMistLow = createLowGroundMistPlane(14.5, 28, 0xb8f0ff, 0.16);
+    freezerMistLow.position.set(-76, 0.12, -110);
+    const freezerMistMid = createLowGroundMistPlane(13.5, 26, 0xd4f8ff, 0.10);
+    freezerMistMid.position.set(-76, 0.34, -110);
+    this.group.add(freezerMistLow, freezerMistMid);
     const freezerSnowMotes = ModelFactory.createAmbientParticles(
       110,
       new THREE.Vector3(-83, 0.3, -124),
@@ -1732,11 +1940,11 @@ export class AlienShipBuilder {
     addBox(-45, 4.2, -121, 46, 0.5, 8, darkMetalMat, true);
     addBox(-45, 2.1, -125, 46, 4.2, 0.6, hullMat, true);
 
-    // Crisp industrial overhead spotlights in Mess Hall (replaces pink flood — exact Act 3 concept match!)
-    addLightAnchor(-32, 6.2, -104, 0xcce8f5, 4.2, 26, false);
-    addLightAnchor(-54, 7.8, -101.5, 0xfff0d4, 5.2, 32, false);
-    addLightAnchor(-56, 3.8, -81, 0xffbe55, 3.6, 18, false);
-    addLightAnchor(-76, 6.2, -110, 0x74e8ff, 4.4, 28, true);
+    // Moody neutral-cool dark slate galley lighting with focused spotlight on the prep island (exact Act 3 concept art contrast!)
+    addLightAnchor(-32, 6.2, -104, 0x9ac6dc, 3.0, 24, false);
+    addLightAnchor(-54, 7.8, -101.5, 0xe8eff4, 2.8, 28, false);
+    addLightAnchor(-56, 3.8, -81, 0xffbe55, 3.0, 18, false);
+    addLightAnchor(-76, 6.2, -110, 0x80ecff, 4.2, 28, true);
 
     // =========================================================================
     // ZONE 4B (EAST): HYDROPONICS BIO-DOME CHASM & UPPER CONTROL DECK
@@ -1767,12 +1975,12 @@ export class AlienShipBuilder {
     addBox(38, 9.5, -104, 0.7, 6.0, 12, hydroWallMat, true);
     addBox(70, 2.0, -101.5, 0.8, 8.0, 31, hydroWallMat, true);
 
-    // Sunken Bio-Dome Deep Dark Wet Obsidian-Slate Reflector + Additive Razor-Sharp Electric-Cyan Voronoi Caustics (exact concept_holding_cell_cryo_wing!)
+    // Sunken Bio-Dome Deep Dark Wet Obsidian-Slate Reflector (1024px) + Selective Organic Liquid Cyan Voronoi Caustics (exact concept_holding_cell_cryo_wing!)
     this.hydroReflector = new Reflector(new THREE.PlaneGeometry(30.4, 29.6), {
       clipBias: 0.003,
-      textureWidth: 512,
-      textureHeight: 512,
-      color: 0x162c34,
+      textureWidth: 1024,
+      textureHeight: 1024,
+      color: 0x26444e,
       multisample: 0,
     });
     this.hydroReflector.rotation.x = -Math.PI / 2;
@@ -1781,13 +1989,16 @@ export class AlienShipBuilder {
     this.hydroReflector.userData.skipNormalOutline = true;
     this.group.add(this.hydroReflector);
 
+    // Puddle-modulated fine Swatch #3 organic cyan caustics so wet obsidian deck reflects emerald vats & central plasma beam cleanly!
     const hydroCausticsMat = createWaterCausticsMaterial({
       baseColor: 0x000000,
       causticColor: 0x4ef6ff,
-      opacity: 0.72,
-      scale: 4.9,
-      speed: 0.76,
+      opacity: 0.48,
+      scale: 2.3,
+      speed: 0.62,
       additive: true,
+      puddleMin: 0.28,
+      puddleMax: 0.68,
     });
     const hydroWater = new THREE.Mesh(new THREE.PlaneGeometry(30.4, 29.6), hydroCausticsMat);
     hydroWater.rotation.x = -Math.PI / 2;
@@ -1831,15 +2042,15 @@ export class AlienShipBuilder {
     const hydroRearSeam = new THREE.Mesh(new THREE.BoxGeometry(0.36, 4.2, 0.10), new THREE.MeshBasicMaterial({ color: 0x3ef2ff }));
     hydroRearSeam.position.set(69.56, 0.2, -102.5);
     this.group.add(hydroRearPortal, hydroRearDoor, hydroRearSeam);
-    // Flanking Detailed Bio-Diagnostic Magenta Wall Terminals (rich telemetry texture + recessed bezel + keyboard desk — ZERO blank solid pink rectangles!)
+    // Flanking Vivid Glowing Magenta/Pink Bio-Diagnostic Wall Terminals (crucial Concept 1 color accent!)
     const bioTex = getBioDiagnosticScreenTex();
     const bioScreenMat = new THREE.MeshStandardMaterial({
       map: bioTex,
       emissiveMap: bioTex,
-      emissive: 0xff58c8,
-      emissiveIntensity: 0.78,
-      roughness: 0.24,
-      metalness: 0.15,
+      emissive: 0xff52cc,
+      emissiveIntensity: 1.45,
+      roughness: 0.20,
+      metalness: 0.12,
     });
     for (const mz of [-96.8, -108.2]) {
       const mFrame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.35, 2.9), shipMats.gunmetalTrim);
@@ -1856,14 +2067,26 @@ export class AlienShipBuilder {
       this.group.add(mFrame, mGlow, mDesk, mKeyboard);
     }
 
-    // Blazing HDR White-Hot Floor-to-Ceiling Cyan Energy Core Beam + Recessed Glowing Emitter Ring + Eye-Level Swirling Mist Banks!
+    // Ceiling Armored Emitter Collar where the Hydroponics Cyan Core Beam exits the pipe-packed roof!
+    const hydroCeilEmitter = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 0.72, 16), shipMats.gunmetalRib);
+    hydroCeilEmitter.position.set(53.5, 12.1, -102.5);
+    addInkOutline(hydroCeilEmitter, 1.02);
+    const hydroCeilRing = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.09, 8, 24), new THREE.MeshBasicMaterial({ color: 0x6efaff }));
+    hydroCeilRing.rotation.x = Math.PI / 2;
+    hydroCeilRing.position.set(53.5, 11.72, -102.5);
+    this.group.add(hydroCeilEmitter, hydroCeilRing);
+
+    // Soft Layered Luminous Floor-to-Ceiling Cyan Energy Core Beam (slim white-hot core + rich volumetric cyan plasma aura + swirling emitter mist!)
     const hydroCoreBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.17, 14.4, 14),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.6, 2.6) })
+      new THREE.CylinderGeometry(0.095, 0.115, 14.4, 14),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 2.5, 2.6) })
     );
     hydroCoreBeam.position.set(53.5, 5.2, -102.5);
     hydroCoreBeam.userData.skipNormalOutline = true;
-    const hydroCoreHalo = ModelFactory.createVolumetricShaft(0.65, 1.75, 14.4, 0x3ef4ff, 0.16);
+    const hydroCoreMidHalo = ModelFactory.createVolumetricShaft(0.38, 0.58, 14.4, 0x52f8ff, 0.34);
+    hydroCoreMidHalo.position.set(53.5, 5.2, -102.5);
+    if (hydroCoreMidHalo.userData.animatedShaderMat) this.animatedShaderMats.push(hydroCoreMidHalo.userData.animatedShaderMat);
+    const hydroCoreHalo = ModelFactory.createVolumetricShaft(0.75, 1.95, 14.4, 0x38e8ff, 0.18);
     hydroCoreHalo.position.set(53.5, 5.2, -102.5);
     if (hydroCoreHalo.userData.animatedShaderMat) this.animatedShaderMats.push(hydroCoreHalo.userData.animatedShaderMat);
     const hydroBeamRing = new THREE.Mesh(
@@ -1880,13 +2103,13 @@ export class AlienShipBuilder {
     hydroBeamGlow.position.set(53.5, -1.84, -102.5);
     hydroBeamGlow.userData.skipNormalOutline = true;
     // Eye-level visible billowing mist banks hugging the central beam emitter & rear emerald vat bases (exact concept_holding_cell_cryo_wing!)
-    const hydroMistBeam = createVolumetricMistBank(11.5, 2.3, 0xa8f2ff, 0.28, 4);
+    const hydroMistBeam = createVolumetricMistBank(12.5, 2.5, 0xb8f6ff, 0.34, 4);
     hydroMistBeam.rotation.y = Math.PI / 2;
     hydroMistBeam.position.set(53.5, -1.85, -102.5);
-    const hydroMistRear = createVolumetricMistBank(18.0, 2.1, 0x86e8e0, 0.22, 4);
+    const hydroMistRear = createVolumetricMistBank(19.0, 2.3, 0x94eee6, 0.28, 4);
     hydroMistRear.rotation.y = Math.PI / 2;
     hydroMistRear.position.set(64.5, -1.85, -102.5);
-    this.group.add(hydroCoreBeam, hydroCoreHalo, hydroBeamRing, hydroBeamGlow, hydroMistBeam, hydroMistRear);
+    this.group.add(hydroCoreBeam, hydroCoreMidHalo, hydroCoreHalo, hydroBeamRing, hydroBeamGlow, hydroMistBeam, hydroMistRear);
 
     // Tuck comedy Frosted Bio-Cactus cleanly into the SW basin corner alcove so main Bio-Dome vista maintains pure Alien: Isolation atmosphere!
     const cactus = createFrostedBioCactus(shipMats);
@@ -2063,17 +2286,27 @@ export class AlienShipBuilder {
     addBox(-20, 9.0, -184, 8, 12.0, 0.8, hullMat, true);
     addBox(20, 9.0, -184, 8, 12.0, 0.8, hullMat, true);
 
-    // Full Symmetric 48m Panoramic Bridge Space Viewport (Z = -236, X = -24..+24) — 0% obstructed by side walls!
+    // Full Symmetric 48m Panoramic Bridge Space Viewport framed by Sweeping Chamfered Cathedral Arch Haunches (exact Act 4 concept art!)
     addBox(0, 9.0, -236, 48, 12.0, 0.3, glassMat, true);
-    addBox(0, 3.35, -235.6, 48, 0.72, 0.7, shipMats.gunmetalRib, false);
-    addBox(0, 14.35, -235.6, 48, 1.0, 0.7, shipMats.gunmetalRib, false);
+    addBox(0, 3.40, -235.5, 48, 0.85, 0.95, shipMats.gunmetalRib, false);
+    addBox(0, 14.35, -235.5, 48, 1.15, 0.95, shipMats.gunmetalRib, false);
+    for (const side of [-1, 1]) {
+      const vpPier = new THREE.Mesh(new THREE.BoxGeometry(3.2, 12.0, 1.25), shipMats.gunmetalRib);
+      vpPier.position.set(side * 22.4, 9.0, -235.4);
+      addInkOutline(vpPier, 1.015);
+      const vpHaunch = new THREE.Mesh(new THREE.BoxGeometry(2.6, 8.2, 1.20), shipMats.gunmetalRib);
+      vpHaunch.position.set(side * 19.8, 12.2, -235.4);
+      vpHaunch.rotation.z = side * 0.78;
+      addInkOutline(vpHaunch, 1.015);
+      this.group.add(vpPier, vpHaunch);
+    }
 
-    // Wide Unobstructed Deep Obsidian Mirror Runway (subtle dark sheen — Gordon-X9 & Golden Ringed Gas Giant mirror crisply!)
-    this.bridgeReflector = new Reflector(new THREE.PlaneGeometry(14.8, 42.0), {
+    // Wide Unobstructed High-Res 1024px Obsidian Mirror Runway (razor-clear reflection of Gordon-X9, Plasma Cleaver, Holo-Toque & Ringed Gas Giant!)
+    this.bridgeReflector = new Reflector(new THREE.PlaneGeometry(15.6, 42.0), {
       clipBias: 0.003,
-      textureWidth: 512,
-      textureHeight: 512,
-      color: 0x4c5e72,
+      textureWidth: 1024,
+      textureHeight: 1024,
+      color: 0x7c92aa,
       multisample: 0,
     });
     this.bridgeReflector.rotation.x = -Math.PI / 2;
@@ -2082,31 +2315,31 @@ export class AlienShipBuilder {
     this.bridgeReflector.userData.skipNormalOutline = true;
     this.group.add(this.bridgeReflector);
 
-    // Whisper-Subtle Dark-Cyan Hairline Caustic Overlay (exact Act 4 obsidian mirror floor!)
+    // Fine Swatch #3 Soft Electric-Cyan Voronoi Caustics across the obsidian mirror floor (Boss + Ringed Planet reflections dominate cleanly!)
     const bridgeCausticMat = createWaterCausticsMaterial({
       baseColor: 0x000000,
-      causticColor: 0x1ca8cc,
-      opacity: 0.18,
-      scale: 5.4,
-      speed: 0.42,
+      causticColor: 0x38d8f0,
+      opacity: 0.20,
+      scale: 2.3,
+      speed: 0.34,
       additive: true,
+      puddleMin: 0.30,
+      puddleMax: 0.70,
     });
-    const bridgeSheen = new THREE.Mesh(new THREE.PlaneGeometry(14.8, 42.0), bridgeCausticMat);
+    const bridgeSheen = new THREE.Mesh(new THREE.PlaneGeometry(15.6, 42.0), bridgeCausticMat);
     bridgeSheen.rotation.x = -Math.PI / 2;
     bridgeSheen.position.set(0, 3.024, -206);
     this.group.add(bridgeSheen);
     this.animatedShaderMats.push(bridgeCausticMat);
 
-    // Beveled Grated Steel Runway Curb Trenches & Subtle Side Gutter Rails framing the obsidian mirror runway!
+    // Sleek Dark Beveled Gunmetal Runway Curbs & Recessed Floor Gutters (exact Act 4 concept — ZERO gaudy neon pink/cyan laser rails!)
     for (const side of [-1, 1]) {
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 42.4), shipMats.gunmetalTrim);
-      curb.position.set(side * 7.62, 3.08, -206);
-      const railGlow = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, 0.06, 42.0),
-        new THREE.MeshBasicMaterial({ color: side < 0 ? 0x3ad6ec : 0xd040a4 })
-      );
-      railGlow.position.set(side * 7.4, 3.12, -206);
-      this.group.add(curb, railGlow);
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 42.4), shipMats.gunmetalTrim);
+      curb.position.set(side * 8.05, 3.08, -206);
+      addInkOutline(curb, 1.015);
+      const innerBevel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.10, 42.4), shipMats.gunmetalRib);
+      innerBevel.position.set(side * 7.66, 3.05, -206);
+      this.group.add(curb, innerBevel);
     }
 
     // Sleek Low-Profile Sloped Tactical Cover Consoles tucked cleanly outside the mirror runway (x = ±15.6) so cathedral vista stays 100% sweeping & open!
@@ -2151,14 +2384,17 @@ export class AlienShipBuilder {
       addJumpPad(jx, 3.12, jz, 6.2, 16.6);
     }
 
-    // Executive Chef Boss Dais (0, 3.45, -230): Stepped Metallic Stairs + Hazard Flanks + Twin Floor Spotlights + Crisp Soft White Oculus Shaft + Billowing Floor Mist!
-    addBox(0, 3.45, -230, 12.6, 0.9, 7, shipMats.gunmetalRib, true);
-    addBox(-4.8, 3.46, -226.45, 3.0, 0.88, 0.18, hazardMat, false);
-    addBox(4.8, 3.46, -226.45, 3.0, 0.88, 0.18, hazardMat, false);
-    for (let s = 0; s < 3; s++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.24, 0.44), shipMats.gunmetalTrim);
-      step.position.set(0, 3.12 + s * 0.26, -225.75 - s * 0.36);
-      this.group.add(step);
+    // Executive Chef Boss Dais (0, 3.45, -230): 5-Step Metallic Staircase + Golden Step Strips + Weathered Hazard Flanks + Twin Floor Spotlights!
+    addBox(0, 3.45, -230, 12.8, 0.9, 7, shipMats.gunmetalRib, true);
+    addBox(-4.85, 3.46, -226.45, 3.1, 0.88, 0.18, hazardMat, false);
+    addBox(4.85, 3.46, -226.45, 3.1, 0.88, 0.18, hazardMat, false);
+    const stepAmberMat = new THREE.MeshBasicMaterial({ color: 0xffb84d });
+    for (let s = 0; s < 5; s++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.17, 0.34), shipMats.gunmetalTrim);
+      step.position.set(0, 3.08 + s * 0.18, -225.45 - s * 0.28);
+      const riserGlow = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.025, 0.03), stepAmberMat);
+      riserGlow.position.set(0, 3.15 + s * 0.18, -225.27 - s * 0.28);
+      this.group.add(step, riserGlow);
     }
     // Twin angled floor spotlight housings flanking Gordon-X9 on the dais (exact Act 4 concept!)
     for (const sx of [-3.6, 3.6]) {
@@ -2171,20 +2407,20 @@ export class AlienShipBuilder {
       spotLens.rotation.y = Math.PI;
       this.group.add(spotBox, spotLens);
     }
-    const bossOculus = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.22, 24), new THREE.MeshBasicMaterial({ color: 0xf4fbff }));
-    bossOculus.position.set(0, 14.62, -230);
-    const bossOculusRing = new THREE.Mesh(new THREE.TorusGeometry(2.42, 0.18, 8, 24), shipMats.gunmetalTrim);
+    const bossOculus = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.16, 24), new THREE.MeshBasicMaterial({ color: 0xe6f8ff }));
+    bossOculus.position.set(0, 14.68, -230.6);
+    const bossOculusRing = new THREE.Mesh(new THREE.TorusGeometry(2.26, 0.20, 8, 24), shipMats.gunmetalTrim);
     bossOculusRing.rotation.x = Math.PI / 2;
-    bossOculusRing.position.set(0, 14.55, -230);
+    bossOculusRing.position.set(0, 14.58, -230.6);
     this.group.add(bossOculus, bossOculusRing);
-    // Iconic Nested Theatrical Cool-White Overhead Oculus Boss Spotlight pouring straight from the ceiling oculus onto Gordon-X9!
-    const bossCoreMat = createVolumetricBeamMaterial(0xf2fbff, 0.36, { topFade: 0.90, bottomFade: 0.24, edgePower: 1.55 });
-    const bossCoreShaft = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 3.45, 11.6, 24, 1, true), bossCoreMat);
-    bossCoreShaft.position.set(0, 8.9, -230);
+    // Theatrical Backlit Volumetric Oculus Halo positioned cleanly behind Gordon-X9 (z = -230.8) so his dark armor, holo-toque & plasma cleaver POP with 100% contrast (ZERO front fog washout!)
+    const bossCoreMat = createVolumetricBeamMaterial(0xe6f8ff, 0.16, { topFade: 0.90, bottomFade: 0.26, edgePower: 1.9 });
+    const bossCoreShaft = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 3.6, 11.6, 24, 1, true), bossCoreMat);
+    bossCoreShaft.position.set(0, 8.9, -230.8);
     bossCoreShaft.userData.skipNormalOutline = true;
-    const bossOuterMat = createVolumetricBeamMaterial(0x94e6ff, 0.18, { topFade: 0.88, bottomFade: 0.26, edgePower: 1.85 });
-    const bossOuterShaft = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 6.4, 11.6, 24, 1, true), bossOuterMat);
-    bossOuterShaft.position.set(0, 8.9, -230);
+    const bossOuterMat = createVolumetricBeamMaterial(0x88e4ff, 0.08, { topFade: 0.88, bottomFade: 0.28, edgePower: 2.1 });
+    const bossOuterShaft = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 6.2, 11.6, 24, 1, true), bossOuterMat);
+    bossOuterShaft.position.set(0, 8.9, -230.8);
     bossOuterShaft.userData.skipNormalOutline = true;
     this.group.add(bossCoreShaft, bossOuterShaft);
     this.animatedShaderMats.push(bossCoreMat, bossOuterMat);
@@ -2259,11 +2495,10 @@ export class AlienShipBuilder {
       onInteract: () => this.callbacks.onEscapeShip(),
     });
 
-    // All Bridge light anchors use showFixture=false so bossOculus is the sole ceiling hero light (ZERO distracting mirror T-bars!),
-    // and Escape Hangar green light is tucked deep at x=32 with tight radius 6.4 (9.3m) -> ZERO green ceiling bleed into the Bridge!
-    addLightAnchor(0, 12.6, -196, 0x3ad6ec, 4.4, 38, false, false);
-    addLightAnchor(0, 12.6, -214, 0xd84ca8, 4.0, 38, false, false);
-    addLightAnchor(0, 13.4, -229, 0xf2fbff, 8.2, 36, false, false);
+    // Balanced dramatic rim lighting on Gordon-X9 (keeps dark cel-inked armor rich & his cyan holo-toque + plasma cleaver blazing — ZERO pale grey blowout!)
+    addLightAnchor(0, 12.6, -196, 0x3ad6ec, 3.6, 36, false, false);
+    addLightAnchor(0, 12.6, -214, 0xd84ca8, 3.2, 36, false, false);
+    addLightAnchor(0, 13.4, -229, 0xdff6ff, 3.2, 32, false, false);
     addLightAnchor(32.5, 7.2, -228, 0x2ee59d, 2.0, 6.4, false, false);
 
     // Smart 30Hz/stationary-cached planar reflectors (50%-75% fewer mirror draw calls, >40 dB visual parity!)
@@ -2364,11 +2599,11 @@ export class AlienShipBuilder {
     nebulaBackdrop.position.set(-4, 22, -395);
     this.group.add(nebulaBackdrop);
 
-    // Giant Banded Golden-Cream & Ochre Ringed Gas Giant with Dramatic Curved Solar Terminator + Gracefully Swept Saturn Rings!
-    // (Exact Act 4 Grand Galley Bridge concept art: right-center third framing, deep indigo night crescent, rings sweeping down-left!)
+    // Giant Banded Golden-Cream & Ochre Ringed Gas Giant positioned CLEANLY in the RIGHT THIRD of the panoramic Bridge viewport!
+    // (Exact Act 4 Grand Galley Bridge concept art: Gordon-X9 silhouetted against dark starry Milky Way on left-center, colossal Saturn planet sweeping right!)
     this.planetMesh = new THREE.Group();
-    const planetRadius = 25;
-    const planetCenter = new THREE.Vector3(26, 15.5, -318);
+    const planetRadius = 24.5;
+    const planetCenter = new THREE.Vector3(42, 16.5, -315);
     const sunDir = new THREE.Vector3(-0.88, 0.34, -0.20).normalize();
 
     const planetMat = new THREE.ShaderMaterial({

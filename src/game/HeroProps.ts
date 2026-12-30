@@ -90,11 +90,13 @@ export function createStandMixer(chaotic = false): {
 } {
   const g = new THREE.Group();
   const redEnamel = createStylizedMaterial({
-    color: chaotic ? 0xd42228 : 0x9b2c32,
-    metalness: chaotic ? 0.30 : 0.28,
-    roughness: chaotic ? 0.22 : 0.30,
-    rimColor: chaotic ? 0xffb8a8 : 0xd9b8ae,
-    rimStrength: chaotic ? 0.28 : 0.16,
+    color: chaotic ? 0xc41016 : 0x9b2c32,
+    emissive: chaotic ? 0x2a0204 : 0x000000,
+    emissiveIntensity: chaotic ? 0.32 : 0.0,
+    metalness: chaotic ? 0.22 : 0.28,
+    roughness: chaotic ? 0.14 : 0.30,
+    rimColor: chaotic ? 0xff9a8a : 0xd9b8ae,
+    rimStrength: chaotic ? 0.20 : 0.16,
   });
   const steelMat = createStylizedMaterial({
     color: 0xdde6f0,
@@ -206,22 +208,35 @@ export function createStandMixer(chaotic = false): {
       opacity: 0.96,
       depthWrite: false,
     });
-    const bowlFill = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.165, 0.16, 16), batterBowlMat);
-    bowlFill.position.set(0.12, 0.21, 0);
-    g.add(bowlFill);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.3;
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.12 + Math.cos(a) * 0.12, 0.27, Math.sin(a) * 0.12),
-        new THREE.Vector3(0.12 + Math.cos(a) * 0.26, 0.39 + (i % 3) * 0.06, Math.sin(a) * 0.26),
-        new THREE.Vector3(0.12 + Math.cos(a) * 0.40, 0.25 + (i % 2) * 0.08, Math.sin(a) * 0.40),
-      ]);
-      const ribbon = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.014, 6, false), batterSplashMat);
-      ribbon.userData.skipNormalOutline = true;
-      const droplet = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), batterSplashMat);
-      droplet.position.set(0.12 + Math.cos(a) * 0.44, 0.24 + (i % 2) * 0.08, Math.sin(a) * 0.44);
+    const bowlFill = new THREE.Mesh(new THREE.CylinderGeometry(0.198, 0.165, 0.17, 16), batterBowlMat);
+    bowlFill.position.set(0.12, 0.22, 0);
+    // Creamy batter overflowing organically down the front lip of the stainless bowl (exact Act 3 concept!)
+    const rimGlop = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), batterBowlMat);
+    rimGlop.scale.set(1.15, 0.65, 1.35);
+    rimGlop.position.set(0.16, 0.31, 0.17);
+    const bowlDrip = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.14, 6, 8), batterBowlMat);
+    bowlDrip.position.set(0.17, 0.21, 0.225);
+    bowlDrip.rotation.x = 0.08;
+    g.add(bowlFill, rimGlop, bowlDrip);
+    // Sculpted organic creamy splash plumes & flying teardrop globs (NOT uniform thin pipe arches!)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.25;
+      const r0 = 0.14 + (i % 2) * 0.04;
+      const r1 = 0.26 + (i % 3) * 0.06;
+      const h1 = 0.34 + (i % 3) * 0.075;
+      // Tapered teardrop splash streak launching upward & outward
+      const streak = new THREE.Mesh(new THREE.ConeGeometry(0.022 + (i % 2) * 0.008, 0.15 + (i % 3) * 0.05, 7), batterSplashMat);
+      streak.position.set(0.12 + Math.cos(a) * r0, 0.32 + (i % 3) * 0.03, Math.sin(a) * r0);
+      streak.rotation.set(Math.sin(a) * 0.65, 0, -Math.cos(a) * 0.65);
+      streak.userData.skipNormalOutline = true;
+      const droplet = new THREE.Mesh(new THREE.SphereGeometry(0.026 + (i % 3) * 0.008, 7, 6), batterSplashMat);
+      droplet.scale.set(1.25, 0.82, 0.88);
+      droplet.position.set(0.12 + Math.cos(a) * r1, h1, Math.sin(a) * r1);
       droplet.userData.skipNormalOutline = true;
-      g.add(ribbon, droplet);
+      const microDrop = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 5), batterSplashMat);
+      microDrop.position.set(0.12 + Math.cos(a + 0.18) * (r1 + 0.08), h1 + 0.05, Math.sin(a + 0.18) * (r1 + 0.08));
+      microDrop.userData.skipNormalOutline = true;
+      g.add(streak, droplet, microDrop);
     }
   }
 
@@ -1199,15 +1214,18 @@ export function createHoldingCellLaserLock(): {
   const g = new THREE.Group();
 
   const housingMat = createStylizedMaterial({
-    color: 0x242a3d,
-    metalness: 0.58,
-    roughness: 0.36,
-    rimColor: 0x2cf4e6,
-    rimStrength: 0.42,
+    color: 0x1b222e,
+    metalness: 0.62,
+    roughness: 0.38,
+    rimColor: 0x42d8e8,
+    rimStrength: 0.30,
   });
+  const hazardPbr = ProceduralPBR.hazardStripePbr(2, 1);
   const hazardMat = createStylizedMaterial({
-    map: ProceduralTextures.hazardStripe(2, 1),
-    roughness: 0.48,
+    map: hazardPbr.map,
+    normalMap: hazardPbr.normalMap,
+    roughnessMap: hazardPbr.roughnessMap,
+    roughness: 0.56,
   });
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0xbfefff,
@@ -1223,21 +1241,30 @@ export function createHoldingCellLaserLock(): {
     emissiveIntensity: 0.45,
     roughness: 0.32,
   });
-  const conduitMat = new THREE.MeshBasicMaterial({ color: 0xff2e55 });
-  const barTopMat = new THREE.MeshBasicMaterial({ color: 0xff2e55 });
+  const conduitMat = new THREE.MeshBasicMaterial({ color: 0x44f4ff });
+  const barTopMat = new THREE.MeshBasicMaterial({ color: 0xffa438 });
   const barBotMat = new THREE.MeshBasicMaterial({ color: 0x2cf4e6 });
+
+  // Charred dark radial blast-scorch backing plate hugging the steel bulkhead behind the short-circuiting keypad (exact concept_holding_cell_cryo_wing!)
+  const scorchBacking = new THREE.Mesh(
+    new THREE.CircleGeometry(0.95, 16),
+    new THREE.MeshBasicMaterial({ color: 0x090b10, transparent: true, opacity: 0.46, depthWrite: false })
+  );
+  scorchBacking.position.set(0, 0, -0.09);
+  scorchBacking.userData.skipNormalOutline = true;
+  g.add(scorchBacking);
 
   // Chamfered industrial control housing
   const mainBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.22), housingMat);
   addInkOutline(mainBox, 1.03);
   g.add(mainBox);
 
-  // Hazard stripe trim bands on left/right & bottom
-  const hazL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.23), hazardMat);
-  hazL.position.x = -0.28;
-  const hazR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.23), hazardMat);
-  hazR.position.x = 0.28;
-  const hazBot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.23), hazardMat);
+  // Subtle dark-framed recessed cracked glowing cyan-amber display border (replaces bright yellow cartoon wrapper!)
+  const hazL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.70, 0.225), hazardMat);
+  hazL.position.x = -0.285;
+  const hazR = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.70, 0.225), hazardMat);
+  hazR.position.x = 0.285;
+  const hazBot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.055, 0.225), hazardMat);
   hazBot.position.y = -0.36;
   g.add(hazL, hazR, hazBot);
 
@@ -1286,36 +1313,61 @@ export function createHoldingCellLaserLock(): {
   botBar.position.set(0.11, -0.2, 0.115);
   g.add(topBar, botBar);
 
-  // Branching Jagged HDR Golden-Yellow Short-Circuit Lightning Arcs (Additive + depthWrite:false -> ZERO black ink outlines, crisp electric bloom!)
+  // Razor-Sharp Jagged Branched Electrical Arcs + Dark Scorched Ink Cracks hugging the steel bulkhead (exact concept_holding_cell_cryo_wing.png!)
   const sparkGroup = new THREE.Group();
+  const scorchMat = new THREE.MeshBasicMaterial({
+    color: 0x090b10,
+    transparent: true,
+    opacity: 0.88,
+    depthWrite: false,
+  });
   const boltMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.4, 2.0, 0.65),
+    color: new THREE.Color(2.2, 1.75, 0.42),
     transparent: true,
     opacity: 0.96,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
   const boltGlowMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(1.6, 0.85, 0.14),
+    color: new THREE.Color(1.5, 0.72, 0.08),
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.44,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
-  const boltPaths: THREE.Vector3[][] = [
-    [new THREE.Vector3(0.22, 0.30, 0.10), new THREE.Vector3(0.38, 0.54, 0.06), new THREE.Vector3(0.26, 0.78, 0.04), new THREE.Vector3(0.48, 1.05, 0.02)],
-    [new THREE.Vector3(0.26, 0.04, 0.10), new THREE.Vector3(0.48, 0.16, 0.05), new THREE.Vector3(0.66, -0.05, 0.03), new THREE.Vector3(0.88, 0.10, 0.02)],
-    [new THREE.Vector3(0.18, -0.28, 0.10), new THREE.Vector3(0.36, -0.52, 0.06), new THREE.Vector3(0.24, -0.76, 0.04), new THREE.Vector3(0.44, -0.98, 0.02)],
-    [new THREE.Vector3(-0.24, 0.24, 0.10), new THREE.Vector3(-0.46, 0.48, 0.06), new THREE.Vector3(-0.34, 0.72, 0.03), new THREE.Vector3(-0.56, 0.94, 0.02)],
-    [new THREE.Vector3(-0.26, -0.18, 0.10), new THREE.Vector3(-0.50, -0.36, 0.06), new THREE.Vector3(-0.68, -0.18, 0.03)],
+  const boltPaths: [number, number, number][][] = [
+    [[0.20, 0.34, 0.06], [0.32, 0.56, 0.04], [0.22, 0.72, 0.03], [0.40, 0.98, 0.02], [0.32, 1.18, 0.01]],
+    [[0.28, 0.54, 0.04], [0.48, 0.64, 0.03], [0.62, 0.58, 0.02]],
+    [[0.26, 0.06, 0.06], [0.44, 0.16, 0.04], [0.56, -0.02, 0.03], [0.76, 0.08, 0.02]],
+    [[0.18, -0.32, 0.06], [0.34, -0.54, 0.04], [0.22, -0.74, 0.03], [0.42, -0.96, 0.02]],
+    [[-0.22, 0.28, 0.06], [-0.42, 0.46, 0.04], [-0.30, 0.68, 0.03], [-0.52, 0.92, 0.02]],
+    [[-0.26, -0.18, 0.06], [-0.46, -0.34, 0.04], [-0.62, -0.18, 0.03], [-0.78, -0.32, 0.02]],
   ];
+  const upVec = new THREE.Vector3(0, 1, 0);
   for (const pts of boltPaths) {
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const core = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.011, 5, false), boltMat);
-    const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.028, 5, false), boltGlowMat);
-    core.userData.skipNormalOutline = true;
-    halo.userData.skipNormalOutline = true;
-    sparkGroup.add(core, halo);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = new THREE.Vector3(...pts[i]);
+      const b = new THREE.Vector3(...pts[i + 1]);
+      const seg = new THREE.Vector3().subVectors(b, a);
+      const len = seg.length();
+      const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+      const q = new THREE.Quaternion().setFromUnitVectors(upVec, seg.clone().normalize());
+      const taper = 1.0 - (i / pts.length) * 0.45;
+      // Dark charred crack outline directly behind each angular lightning segment!
+      const darkCrack = new THREE.Mesh(new THREE.CylinderGeometry(0.016 * taper, 0.020 * taper, len + 0.02, 5), scorchMat);
+      darkCrack.position.set(mid.x, mid.y, mid.z - 0.012);
+      darkCrack.quaternion.copy(q);
+      darkCrack.userData.skipNormalOutline = true;
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.008 * taper, 0.011 * taper, len + 0.01, 5), boltMat);
+      core.position.copy(mid);
+      core.quaternion.copy(q);
+      core.userData.skipNormalOutline = true;
+      const halo = new THREE.Mesh(new THREE.CylinderGeometry(0.020 * taper, 0.025 * taper, len + 0.01, 5), boltGlowMat);
+      halo.position.copy(mid);
+      halo.quaternion.copy(q);
+      halo.userData.skipNormalOutline = true;
+      sparkGroup.add(darkCrack, core, halo);
+    }
   }
   g.add(sparkGroup);
 

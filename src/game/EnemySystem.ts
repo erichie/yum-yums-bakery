@@ -528,6 +528,10 @@ export class EnemySystem {
     }
 
     rig.group.position.copy(pos);
+    // Towering monumental Grand Galley Bridge presence for Overlord Gordon-X9 (exact Act 4 concept art colossus scale!)
+    if (type === 'boss') {
+      rig.group.scale.setScalar(1.42);
+    }
 
     const id = `enemy_${++this.idCounter}`;
     const hitMeshes: THREE.Object3D[] = [];
