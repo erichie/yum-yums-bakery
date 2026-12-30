@@ -23,6 +23,7 @@ export interface StylizedMaterialOptions {
   opacity?: number;
   side?: THREE.Side;
   flatShading?: boolean;
+  opticalCamo?: boolean;
 }
 
 /**
@@ -105,6 +106,7 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
   const sssColor = new THREE.Color(opts.sssColor ?? 0xff9e7d);
   const sssStrength = opts.sssStrength ?? 0.0;
   const halftoneStrength = opts.halftoneStrength ?? 0.22;
+  const opticalCamo = opts.opticalCamo ? 1.0 : 0.0;
 
   mat.userData.rimColor = rimColor;
   mat.userData.rimStrength = rimStrength;
@@ -117,6 +119,7 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
     shader.uniforms.uSssColor = { value: sssColor };
     shader.uniforms.uSssStrength = { value: sssStrength };
     shader.uniforms.uHalftoneStrength = { value: halftoneStrength };
+    shader.uniforms.uOpticalCamo = { value: opticalCamo };
     mat.userData.shader = shader;
 
     shader.fragmentShader =
@@ -127,6 +130,7 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
       uniform vec3 uSssColor;
       uniform float uSssStrength;
       uniform float uHalftoneStrength;
+      uniform float uOpticalCamo;
       ` + shader.fragmentShader;
 
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -178,6 +182,13 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
           float rimVis = mix(0.36, 1.0, smoothstep(0.02, 0.26, clampedLuma));
           celRgb += uRimColor * rimBand * uRimStrength * rimVis;
         }
+        // True Halo/Prey Fresnel-Rim Optical Camo (STRICTLY gated by uOpticalCamo > 0.5 -> zero leak onto glass/jars/FX!)
+        if (uOpticalCamo > 0.5 && gl_FragColor.a < 0.85) {
+          float cloakEdge = pow(oneMinusNdotV, 2.25);
+          float cloakFactor = smoothstep(0.85, 0.26, gl_FragColor.a);
+          gl_FragColor.a = mix(gl_FragColor.a, clamp(gl_FragColor.a * 0.22 + cloakEdge * 0.86, 0.04, 0.92), cloakFactor);
+          celRgb += uRimColor * cloakEdge * 0.58 * cloakFactor;
+        }
       }
 
       gl_FragColor.rgb = clamp(celRgb, vec3(0.0), vec3(16.0));
@@ -187,7 +198,7 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
   };
 
   mat.customProgramCacheKey = () =>
-    `spiderverse-v3-${opts.flatShading ? 'flat' : 'smooth'}-${opts.transparent ? 'tr' : 'op'}-${opts.normalMap ? 'nm' : 'nn'}-${opts.roughnessMap ? 'rm' : 'nr'}`;
+    `spiderverse-v3-${opts.flatShading ? 'flat' : 'smooth'}-${opts.transparent ? 'tr' : 'op'}-${opts.opticalCamo ? 'oc' : 'no'}-${opts.normalMap ? 'nm' : 'nn'}-${opts.roughnessMap ? 'rm' : 'nr'}`;
 
   return mat;
 }

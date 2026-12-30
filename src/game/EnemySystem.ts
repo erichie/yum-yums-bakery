@@ -1497,30 +1497,39 @@ export class EnemySystem {
       }
     }
 
-    // True Prey-style Optical-Camo Phase Cloak: stays ghostly cloaked until telegraph/attack/stagger (NO premature 0.94 decloak while waiting!)
+    // True Solid-vs-Fresnel Optical Camo:
+    // - Uncloaked (>= 0.90): 100% SOLID opaque wet chitin (`transparent=false`, `depthWrite=true`, crisp comic outlines!)
+    // - Cloaked (< 0.90): Halo/Prey single-shell Fresnel cloak (`transparent=true`, `depthWrite=true` -> ZERO internal X-ray joint-sphere rings & ZERO needsUpdate shader recompile hitch!)
     if (e.type === 'stalker' && e.subLimbs.cloakMeshes) {
       const targetOp =
         e.aiState === 'cloak_stalk' || (e.aiState === 'flank' && e.evadeTimer > 0)
-          ? 0.20 + Math.sin(e.animPhase * 1.6) * 0.04
+          ? 0.22 + Math.sin(e.animPhase * 1.6) * 0.04
           : e.aiState === 'telegraph' || e.aiState === 'attack' || e.aiState === 'stagger'
-            ? 0.98
+            ? 1.0
             : 0.34;
+      let avgOpacity = 0;
+      let count = 0;
       for (const cm of e.subLimbs.cloakMeshes) {
         const m = cm.material as THREE.MeshStandardMaterial;
-        if (m && m.transparent) {
-          m.opacity = THREE.MathUtils.lerp(m.opacity, targetOp, Math.min(1, dt * 12));
-          m.depthWrite = m.opacity > 0.65;
+        if (m && (m.userData.isStalkerCloak || m.transparent)) {
+          m.opacity = THREE.MathUtils.lerp(m.opacity, targetOp, Math.min(1, dt * 14));
+          const shouldBeOpaque = m.opacity >= 0.90;
+          m.transparent = !shouldBeOpaque;
+          m.depthWrite = true; // Single-shell depthWrite eliminates internal overlapping limb-joint X-ray artifacts!
+          avgOpacity += m.opacity;
+          count++;
         }
       }
-      const isStealthy = targetOp < 0.45;
+      const curOp = count > 0 ? avgOpacity / count : targetOp;
+      const showOutlines = curOp >= 0.85;
       if (e.subLimbs.cloakOutlines) {
         for (const ol of e.subLimbs.cloakOutlines) {
-          ol.visible = !isStealthy;
+          ol.visible = showOutlines;
         }
       }
       if (e.subLimbs.cloakCoreMats) {
         for (const coreMat of e.subLimbs.cloakCoreMats) {
-          coreMat.opacity = THREE.MathUtils.lerp(coreMat.opacity, isStealthy ? 0.34 : 1.0, Math.min(1, dt * 12));
+          coreMat.opacity = THREE.MathUtils.lerp(coreMat.opacity, showOutlines ? 1.0 : 0.48, Math.min(1, dt * 14));
         }
       }
     }
@@ -1680,6 +1689,11 @@ export class EnemySystem {
       );
       e.headPivot.rotation.x = THREE.MathUtils.lerp(e.headPivot.rotation.x, isStaggered ? -0.42 : -0.14, lerpRate);
       e.headPivot.rotation.y = Math.sin(t * 1.1) * 0.14;
+      if (e.jawMesh) {
+        // Articulated predator jaw snaps wide roaring during telegraph/attack ambush!
+        const jawTarget = e.aiState === 'telegraph' ? 0.58 * telP : e.aiState === 'attack' ? 0.64 : isStaggered ? 0.48 : 0.16 + Math.sin(t * 1.8) * 0.06;
+        e.jawMesh.rotation.x = THREE.MathUtils.lerp(e.jawMesh.rotation.x, jawTarget, lerpRate);
+      }
 
       if (armL && armR) {
         let axL = -0.34 + Math.sin(sp) * 0.42 * moveR;
@@ -1763,8 +1777,12 @@ export class EnemySystem {
       torsoX = e.type === 'trooper' ? 0.10 : -0.20 * telP;
       torsoY = e.type === 'brute' ? -0.34 * telP : e.type === 'boss' ? -0.28 * telP : 0.16 * telP;
     } else if (e.aiState === 'attack') {
-      torsoX = e.type === 'trooper' ? -0.14 : 0.30;
-      torsoY = e.type === 'brute' ? 0.36 : 0;
+      torsoX = e.type === 'trooper' ? -0.14 - Math.sin(e.stateTimer * 36) * 0.06 : 0.30;
+      torsoY = e.type === 'brute' ? 0.36 : e.type === 'boss' && (e.bossAttackKind === 'cleaver_sweep' || e.bossAttackKind === 'cleaver_wave') ? 0.38 : 0;
+    } else if (e.type === 'brute' && e.chargeTimer > 0) {
+      // Heavy bull-rush battering-ram crouch hunch!
+      torsoX = 0.28;
+      headX = -0.18;
     }
 
     e.torsoPivot.rotation.x = THREE.MathUtils.lerp(e.torsoPivot.rotation.x, torsoX, lerpRate);
@@ -1799,22 +1817,25 @@ export class EnemySystem {
     }
 
     if (e.type === 'trooper' && armL && armR) {
-      // True two-handed braced rifle carry (left mitt wraps snugly onto foregrip; cyan chest core 100% unobstructed!)
+      // True two-handed braced rifle carry + counter-extended elbowR so barrel & green telegraph aim laser point DEAD-LEVEL at player!
       let axL = -0.34;
       let ayL = 0.68;
       let azL = 0.16;
       let axR = -0.24;
       let ayR = -0.06;
       let azR = -0.06;
+      let targetElbowRX = -0.92;
       if (e.aiState === 'telegraph') {
-        axR = -0.74;
+        axR = -0.68;
         ayR = -0.06;
-        axL = -0.68;
+        targetElbowRX = -0.42;
+        axL = -0.62;
         ayL = 0.52;
         azL = 0.24;
       } else if (e.aiState === 'attack') {
-        axR = -1.00;
-        axL = -0.92;
+        axR = -0.92;
+        targetElbowRX = -0.16;
+        axL = -0.84;
         ayL = 0.50;
       } else if (isStaggered) {
         // True outward right-hand-rule stagger (armR=+X rolls +Z outward, armL=-X rolls -Z outward) -> ZERO chest/helmet clipping!
@@ -1831,33 +1852,40 @@ export class EnemySystem {
       armR.rotation.x = THREE.MathUtils.lerp(armR.rotation.x, axR, lerpRate);
       armR.rotation.y = THREE.MathUtils.lerp(armR.rotation.y, ayR, lerpRate);
       armR.rotation.z = THREE.MathUtils.lerp(armR.rotation.z, azR, lerpRate);
+      if (e.subLimbs.elbowR) {
+        e.subLimbs.elbowR.rotation.x = THREE.MathUtils.lerp(e.subLimbs.elbowR.rotation.x, targetElbowRX, lerpRate);
+      }
     } else if (e.type === 'scavenger' && armL && armR) {
+      // Right-hand-rule Z abduction: armL (-X) negative = outward, armR (+X) positive = outward!
       let axL = -0.58 + Math.sin(sp) * 0.36 * moveR;
       let axR = -0.46 - Math.sin(sp) * 0.36 * moveR;
-      let azL = 0.08;
-      let azR = -0.10;
+      let azL = -0.10;
+      let azR = 0.16;
       if (e.subLimbs.elbowL) e.subLimbs.elbowL.rotation.x = THREE.MathUtils.lerp(e.subLimbs.elbowL.rotation.x, -0.74, lerpRate);
       if (e.subLimbs.elbowR) e.subLimbs.elbowR.rotation.x = THREE.MathUtils.lerp(e.subLimbs.elbowR.rotation.x, -0.74, lerpRate);
       if (isStaggered) {
-        // Violent backward reeling recoil — arms flung wide & back!
         axL = 0.22;
         axR = 0.22;
-        azL = 1.06;
-        azR = -1.06;
+        azL = -1.06;
+        azR = 1.06;
       } else if (e.aiState === 'alert') {
         axL = -1.75;
         axR = -1.65;
-        azL = 0.55;
-        azR = -0.55;
+        azL = -0.55;
+        azR = 0.55;
       } else if (e.aiState === 'telegraph') {
-        // Raised forward-right whisk windup cleanly clear of chin & chef hat!
         axR = -1.78 * telP;
-        azR = -0.48 * telP;
+        azR = 0.48 * telP;
         axL = -0.92 * telP;
-        azL = 0.65 * telP;
+        azL = -0.65 * telP;
       } else if (e.aiState === 'attack') {
         axR = 0.58;
         axL = -0.45;
+      } else if (e.evadeTimer > 0) {
+        axR = -1.65 + Math.sin(t * 6.5) * 0.42;
+        azR = 0.52;
+        axL = -1.35 - Math.sin(t * 6.5) * 0.35;
+        azL = -0.58;
       }
       armL.rotation.x = THREE.MathUtils.lerp(armL.rotation.x, axL, lerpRate);
       armL.rotation.y = THREE.MathUtils.lerp(armL.rotation.y, 0, lerpRate);
@@ -1866,27 +1894,33 @@ export class EnemySystem {
       armR.rotation.y = THREE.MathUtils.lerp(armR.rotation.y, 0, lerpRate);
       armR.rotation.z = THREE.MathUtils.lerp(armR.rotation.z, azR, lerpRate);
     } else if (e.type === 'brute' && armL && armR) {
+      // Right-hand-rule Z abduction: armL (shield at -X) negative = outward; armR (mallet at +X) positive = outward!
       let shieldArmX = -0.10;
       let shieldArmY = 0.04;
-      let shieldArmZ = 0.02;
+      let shieldArmZ = -0.02;
       let malletArmX = -0.18 + Math.sin(sp) * 0.24 * moveR;
-      let malletArmZ = -0.22;
+      let malletArmZ = 0.18;
       if (e.aiState === 'telegraph') {
         malletArmX = -1.94 * telP;
-        malletArmZ = -0.44 * telP;
+        malletArmZ = 0.44 * telP;
         shieldArmX = 0.22 * telP;
         shieldArmY = -0.58 * telP;
-        shieldArmZ = 0.26 * telP;
+        shieldArmZ = -0.26 * telP;
       } else if (e.aiState === 'attack') {
         malletArmX = 0.66;
-        malletArmZ = 0.14;
+        malletArmZ = -0.14;
         shieldArmX = -0.24;
+      } else if (e.chargeTimer > 0) {
+        shieldArmX = -0.34;
+        shieldArmY = 0.26;
+        malletArmX = -0.78;
+        malletArmZ = 0.36;
       } else if (isStaggered || e.aiState === 'recover') {
         shieldArmY = -1.22;
-        shieldArmZ = 0.56;
+        shieldArmZ = -0.44;
         shieldArmX = 0.18;
         malletArmX = 0.44;
-        malletArmZ = -0.58;
+        malletArmZ = 0.56;
       }
       armL.rotation.x = THREE.MathUtils.lerp(armL.rotation.x, shieldArmX, lerpRate);
       armL.rotation.y = THREE.MathUtils.lerp(armL.rotation.y, shieldArmY, lerpRate);
@@ -1894,30 +1928,31 @@ export class EnemySystem {
       armR.rotation.x = THREE.MathUtils.lerp(armR.rotation.x, malletArmX, lerpRate);
       armR.rotation.z = THREE.MathUtils.lerp(armR.rotation.z, malletArmZ, lerpRate);
     } else if (e.type === 'boss' && armL && armR) {
+      // Right-hand-rule Z abduction: armL (Cleaver at -X) negative = wide outward windup; armR (Plasma Gauntlet at +X) positive = outward!
       let axL = -0.16 + Math.sin(sp) * 0.24 * moveR;
-      let azL = 0.24;
+      let azL = -0.18;
       let axR = -0.24 - Math.sin(sp) * 0.24 * moveR;
-      let azR = -0.22;
+      let azR = 0.18;
       if (e.aiState === 'phase_roar') {
         axL = -1.55;
-        azL = 0.78;
+        azL = -0.78;
         axR = -1.55;
-        azR = -0.78;
+        azR = 0.78;
       } else if (e.aiState === 'telegraph') {
         if (e.bossAttackKind === 'shockwave_slam' || e.bossAttackKind === 'reactor_leap') {
           axR = -2.25 * telP;
           axL = -1.75 * telP;
-          azR = -0.34 * telP;
-          azL = 0.34 * telP;
+          azR = 0.34 * telP;
+          azL = -0.34 * telP;
         } else if (e.bossAttackKind === 'cleaver_sweep' || e.bossAttackKind === 'cleaver_wave') {
           axL = -1.85 * telP;
-          azL = 0.78 * telP;
+          azL = -0.78 * telP;
           axR = -0.35;
         } else {
           axR = -1.02;
-          azR = -0.22;
+          azR = 0.22;
           axL = -1.28 * telP;
-          azL = 0.52 * telP;
+          azL = -0.52 * telP;
         }
       } else if (e.aiState === 'attack') {
         if (e.bossAttackKind === 'shockwave_slam' || e.bossAttackKind === 'reactor_leap') {
@@ -1925,10 +1960,10 @@ export class EnemySystem {
           axL = 0.25;
         } else if (e.bossAttackKind === 'cleaver_sweep' || e.bossAttackKind === 'cleaver_wave') {
           axL = 0.68;
-          azL = -0.45;
+          azL = 0.45;
         } else {
           axR = -1.28;
-          azR = -0.24;
+          azR = 0.24;
         }
       } else if (isStaggered) {
         // True outward right-hand-rule stagger (armL=-X rolls -Z outward, armR=+X rolls +Z outward) -> 100% open frosted chest & reactor!
@@ -2606,6 +2641,20 @@ export class EnemySystem {
           if (e.attackCooldown <= 0 && !e.coverPos && dist < 28 && this.countActiveAttackers('ranged', e.id) < 3) {
             if (this.hasLineOfSight(e.position, playerPos, 1.4)) {
               this.recordTelegraph(e, 0.50);
+              // Destiny/Halo Local Squad Crossfire Staggering: offset nearby (<20m) strafing Troopers for overlapping suppressing fire!
+              for (const ally of this.enemies) {
+                if (
+                  ally.alive &&
+                  ally.id !== e.id &&
+                  ally.type === 'trooper' &&
+                  ally.alerted &&
+                  ally.aiState === 'strafe' &&
+                  ally.attackCooldown < 0.35 &&
+                  ally.position.distanceToSquared(e.position) < 400
+                ) {
+                  ally.attackCooldown = 0.42 + Math.random() * 0.22;
+                }
+              }
             } else {
               this.telemetry.trooperLoSChecksBlocked++;
             }
@@ -2639,14 +2688,14 @@ export class EnemySystem {
           e.aiState = 'shield_advance';
           const bullRush = dist > 5.8 && dist < 14.5 && hasLoSNow && e.repositionTimer <= 0;
           if (bullRush) {
-            e.chargeTimer = 1.15;
+            e.chargeTimer = 1.40; // First 0.25s = telegraphed exhaust-flare crouch startup, then 1.15s full bull-rush sprint!
             e.repositionTimer = 4.2;
             e.lungeDir.copy(dirToPlayer);
             this.audio.playAlienBark(0.62);
           }
           const isCharging = e.chargeTimer > 0;
           if (isCharging) {
-            // Committed Bull-Rush: generous 2.55m shield-bash impact check (ZERO 0.05m frame-step skips!) + wall crash self-stagger!
+            const rushSpeedMult = e.chargeTimer > 1.15 ? 0.55 : 1.72; // 0.25s readable crouch/exhaust startup beat!
             if (dist <= 2.55) {
               e.chargeTimer = 0;
               this.deliverMeleeStrike(e, playerPos, 18, 2.85);
@@ -2656,7 +2705,7 @@ export class EnemySystem {
               this.callbacks.onComicPopup('CRASHED!', e.position.clone().add(new THREE.Vector3(0, 1.9, 0)), '#ffae2b');
               this.audio.playAlienBark(0.55);
             } else {
-              e.moveSpeedRatio = this.steerAndMove(e, e.lungeDir, moveSpeed * 1.72, dt, leashDist);
+              e.moveSpeedRatio = this.steerAndMove(e, e.lungeDir, moveSpeed * rushSpeedMult, dt, leashDist);
             }
           } else if (dist > 2.3) {
             desiredDir.copy(dirToNav).addScaledVector(rightPerp, 0.24 * e.flankSign);

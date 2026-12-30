@@ -123,6 +123,12 @@ export interface EnemyAuditAPI {
       triggerTelegraph?: boolean;
       triggerStagger?: boolean;
       triggerCloak?: boolean;
+      aiState?: string;
+      telegraphTimer?: number;
+      telegraphDuration?: number;
+      bossAttackKind?: string;
+      chargeTimer?: number;
+      lockPos?: [number, number, number];
     }
   ) => void;
   damageEnemy: (id: string, part: 'head' | 'body' | 'shield', amount: number, weaponId?: WeaponId) => void;
@@ -836,6 +842,19 @@ export class Game {
         if (opts.triggerCloak) {
           e.aiState = 'cloak_stalk';
         }
+        if (opts.aiState !== undefined) ext.aiState = opts.aiState;
+        if (opts.telegraphDuration !== undefined) ext.telegraphDuration = opts.telegraphDuration;
+        if (opts.telegraphTimer !== undefined) ext.telegraphTimer = opts.telegraphTimer;
+        if (opts.bossAttackKind !== undefined) {
+          (e as unknown as { bossAttackKind?: string }).bossAttackKind = opts.bossAttackKind;
+        }
+        if (opts.chargeTimer !== undefined) {
+          (e as unknown as { chargeTimer?: number }).chargeTimer = opts.chargeTimer;
+        }
+        if (opts.lockPos !== undefined) {
+          e.position.set(opts.lockPos[0], opts.lockPos[1], opts.lockPos[2]);
+          e.group.position.set(opts.lockPos[0], opts.lockPos[1], opts.lockPos[2]);
+        }
       },
       damageEnemy: (id, part, amount, weaponId = 'knife') => {
         const e = this.enemies.enemies.find((x) => x.id === id);
@@ -1001,7 +1020,8 @@ export class Game {
               this.bakery.update(dt, this.player.position, this.player.yaw);
             } else if (this.mode === 'ship') {
               this.ship.update(dt, this.player.position);
-              this.enemies.update(dt, this.player.position);
+              this._playerFwd.set(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
+              this.enemies.update(dt, this.player.position, this._playerFwd);
             }
             this.weapons.debugStep(dt, this.player, false, false);
             this.post.update(dt, {

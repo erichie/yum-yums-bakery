@@ -134,58 +134,50 @@ export function getTrooperArmorTex(): THREE.CanvasTexture {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle brushed metal / organic chitin micro-grain + comic cross-hatching in lower bevels!
-  ctx.fillStyle = 'rgba(14, 34, 38, 0.14)';
+  // Sleek brushed organic-metallic teal chitin armor with subtle comic cross-hatching & bevels (ZERO boxy grid seams across chest!)
+  ctx.fillStyle = 'rgba(14, 34, 38, 0.12)';
   for (let y = 0; y < 512; y += 6) ctx.fillRect(0, y, 512, 2);
-  ctx.strokeStyle = 'rgba(12, 26, 32, 0.34)';
+  ctx.strokeStyle = 'rgba(12, 26, 32, 0.30)';
   ctx.lineWidth = 2;
   for (let i = -120; i < 540; i += 14) {
     ctx.beginPath();
-    ctx.moveTo(i, 360);
-    ctx.lineTo(i + 85, 495);
+    ctx.moveTo(i, 370);
+    ctx.lineTo(i + 85, 498);
     ctx.stroke();
   }
 
-  // Armored panel plate lines + crisp edge highlight + comic ink seam
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = '#14262b';
-  ctx.strokeRect(20, 20, 472, 216);
-  ctx.strokeRect(20, 256, 472, 236);
+  // Subtle curved anatomical armor contour seams + top specular sheen
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(18, 36, 44, 0.72)';
   ctx.beginPath();
-  ctx.moveTo(256, 20);
-  ctx.lineTo(256, 492);
+  ctx.moveTo(0, 248);
+  ctx.quadraticCurveTo(256, 274, 512, 248);
   ctx.stroke();
-
-  // Top edge specular bevel
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = 'rgba(145, 245, 236, 0.42)';
+  ctx.strokeStyle = 'rgba(155, 248, 240, 0.38)';
   ctx.beginPath();
-  ctx.moveTo(24, 24);
-  ctx.lineTo(488, 24);
-  ctx.moveTo(24, 260);
-  ctx.lineTo(488, 260);
+  ctx.moveTo(0, 242);
+  ctx.quadraticCurveTo(256, 268, 512, 242);
   ctx.stroke();
 
-  // Corner armor hex rivets
+  // Corner armor hex rivets along lower plate edges
   for (const [rx, ry] of [
-    [42, 42],
-    [234, 42],
-    [278, 42],
-    [470, 42],
-    [42, 214],
-    [470, 214],
-    [42, 278],
-    [470, 278],
-    [42, 470],
-    [470, 470],
+    [48, 62],
+    [464, 62],
+    [48, 218],
+    [464, 218],
+    [48, 294],
+    [464, 294],
+    [48, 456],
+    [464, 456],
   ]) {
     ctx.fillStyle = '#182b33';
     ctx.beginPath();
-    ctx.arc(rx, ry, 7, 0, Math.PI * 2);
+    ctx.arc(rx, ry, 6.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#8be4dc';
     ctx.beginPath();
-    ctx.arc(rx - 2, ry - 2, 2.6, 0, Math.PI * 2);
+    ctx.arc(rx - 2, ry - 2, 2.4, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -314,6 +306,51 @@ export function getScavengerSkinTex(): THREE.CanvasTexture {
 }
 
 /**
+ * Clean mottled olive-gray Alien Scavenger head & limb skin (NO horizontal ribcage lines on forehead or arms!).
+ */
+export function getScavengerHeadSkinTex(): THREE.CanvasTexture {
+  const key = 'enemy_scavenger_head_skin';
+  const cached = enemyTexCache.get(key);
+  if (cached) return cached;
+
+  const [c, ctx] = makeCanvas(512, 512);
+  const bg = ctx.createLinearGradient(0, 0, 0, 512);
+  bg.addColorStop(0, '#9fa888');
+  bg.addColorStop(0.5, '#838c6d');
+  bg.addColorStop(1, '#5e664d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Organic mottled olive-sage skin shading & subtle sunken temple hollows (zero rib stripes!)
+  for (const [mx, my, mr, col] of [
+    [135, 130, 82, 'rgba(182, 192, 156, 0.28)'],
+    [375, 145, 78, 'rgba(68, 76, 54, 0.28)'],
+    [256, 260, 110, 'rgba(170, 180, 142, 0.20)'],
+    [120, 360, 74, 'rgba(54, 62, 42, 0.30)'],
+    [392, 360, 74, 'rgba(54, 62, 42, 0.30)'],
+  ] as const) {
+    const mg = ctx.createRadialGradient(mx, my, 6, mx, my, mr);
+    mg.addColorStop(0, col);
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle flour dust smudge on cheek/brow from raiding the kitchen
+  const fg = ctx.createRadialGradient(190, 210, 4, 190, 210, 46);
+  fg.addColorStop(0, 'rgba(252, 248, 238, 0.24)');
+  fg.addColorStop(1, 'rgba(252, 248, 238, 0)');
+  ctx.fillStyle = fg;
+  ctx.beginPath();
+  ctx.arc(190, 210, 46, 0, Math.PI * 2);
+  ctx.fill();
+
+  return finalizeTex(key, c);
+}
+
+/**
  * Pantry Skitter glossy biomechanical violet-indigo chitin carapace
  * with overlapping dorsal armor scute seams & glowing lime bio-veins.
  */
@@ -387,30 +424,29 @@ export function getBruteArmorTex(): THREE.CanvasTexture {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Heavy riveted armor plate panels
+  // Heavy riveted forged siege steel plate seams (hazard stripes rendered via crisp 3D waist trim -> ZERO stretched chest UV decals!)
   ctx.strokeStyle = '#120a1c';
   ctx.lineWidth = 6;
-  ctx.strokeRect(18, 18, 476, 180);
-  ctx.strokeRect(18, 218, 476, 276);
-
-  // Industrial kitchen-oven amber/black hazard stripe along waist band
-  ctx.save();
+  ctx.strokeRect(18, 18, 476, 214);
+  ctx.strokeRect(18, 248, 476, 246);
+  ctx.strokeStyle = 'rgba(205, 168, 235, 0.24)';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.rect(20, 412, 472, 48);
-  ctx.clip();
-  ctx.fillStyle = '#e89d24';
-  ctx.fillRect(20, 412, 472, 48);
-  ctx.fillStyle = '#1a1426';
-  for (let x = -60; x < 560; x += 48) {
+  ctx.moveTo(24, 24);
+  ctx.lineTo(488, 24);
+  ctx.moveTo(24, 254);
+  ctx.lineTo(488, 254);
+  ctx.stroke();
+
+  // Subtle comic cross-hatch shading along lower armor bevel
+  ctx.strokeStyle = 'rgba(14, 8, 24, 0.36)';
+  ctx.lineWidth = 2;
+  for (let i = -80; i < 540; i += 16) {
     ctx.beginPath();
-    ctx.moveTo(x, 412);
-    ctx.lineTo(x + 22, 412);
-    ctx.lineTo(x - 6, 460);
-    ctx.lineTo(x - 28, 460);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(i, 410);
+    ctx.lineTo(i + 68, 496);
+    ctx.stroke();
   }
-  ctx.restore();
 
   // Steel battle scratches & bolts
   ctx.strokeStyle = 'rgba(210, 224, 242, 0.36)';
@@ -487,7 +523,7 @@ export function getCookieSheetTex(): THREE.CanvasTexture {
   ctx.lineWidth = 3;
   ctx.strokeRect(30, 30, 452, 452);
 
-  // 6 Organic Baked-On Grease & Caramelization Halos + Plasma Scorches + Rivet Rim (3D irregular cookies sit cleanly on top!)
+  // 6 Organic Baked-On Grease & Caramelization Halos aligned EXACTLY to 3D cookie UV positions + Rivet Rim!
   const cookieSpots = [
     [152, 118, 56],
     [360, 122, 60],
@@ -578,27 +614,20 @@ export function getGordonCoatTex(): THREE.CanvasTexture {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Crisp double-breasted vertical gold-piped armor jacket trim
-  ctx.strokeStyle = '#e0b144';
-  ctx.lineWidth = 8;
+  // Rich plum-slate tailored chef jacket fabric with subtle double-breasted lapel shadow & comic drapery
+  // (3D gold piping tubes & buttons provide crisp piping — ZERO duplicate painted vertical yellow stripes!)
+  ctx.strokeStyle = 'rgba(16, 8, 28, 0.56)';
+  ctx.lineWidth = 5;
   for (const gx of [176, 336]) {
     ctx.beginPath();
     ctx.moveTo(gx, 0);
     ctx.lineTo(gx, 512);
     ctx.stroke();
   }
-  ctx.strokeStyle = '#140b20';
-  ctx.lineWidth = 3;
-  for (const gx of [170, 182, 330, 342]) {
-    ctx.beginPath();
-    ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, 512);
-    ctx.stroke();
-  }
 
-  // Horizontal armored waist & pocket seam trim
-  ctx.strokeStyle = '#e0b144';
-  ctx.lineWidth = 6;
+  // Horizontal armored waist seam shadow
+  ctx.strokeStyle = 'rgba(18, 10, 30, 0.62)';
+  ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(0, 448);
   ctx.lineTo(512, 448);
@@ -765,50 +794,59 @@ export function getCleaverEnergyTex(): THREE.CanvasTexture {
   if (cached) return cached;
 
   const [c, ctx] = makeCanvas(256, 256);
-  // Vivid cyan-top to hot-magenta cutting-edge plasma gradient (exact gordon_x9_rig_sheet.png!)
+  // Rich high-contrast cyan-to-magenta plasma cleaver blade (exact act4_galley_bridge_boss.jpg & gordon_x9_rig_sheet.png — ZERO white washout!)
   const bg = ctx.createLinearGradient(0, 0, 0, 256);
-  bg.addColorStop(0.0, '#1e4268');
-  bg.addColorStop(0.18, '#38d8f8');
-  bg.addColorStop(0.52, '#7ef4ff');
-  bg.addColorStop(0.76, '#ff68c8');
-  bg.addColorStop(0.92, '#ff2a94');
-  bg.addColorStop(1.0, '#ffe8f8');
+  bg.addColorStop(0.0, '#101828');
+  bg.addColorStop(0.10, '#143b5c');
+  bg.addColorStop(0.32, '#16a8d8');
+  bg.addColorStop(0.56, '#3ceeff');
+  bg.addColorStop(0.76, '#cc38b0');
+  bg.addColorStop(0.90, '#ff1888');
+  bg.addColorStop(1.0, '#ff86d2');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Diagonal metallic plasma sheen bands + edge nicks
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.30)';
+  // Bold diagonal comic metallic specular sheen bands
+  ctx.fillStyle = 'rgba(210, 252, 255, 0.36)';
   ctx.beginPath();
-  ctx.moveTo(42, 0);
-  ctx.lineTo(94, 0);
-  ctx.lineTo(24, 256);
-  ctx.lineTo(-14, 256);
+  ctx.moveTo(42, 16);
+  ctx.lineTo(86, 16);
+  ctx.lineTo(22, 240);
+  ctx.lineTo(-10, 240);
   ctx.closePath();
   ctx.fill();
 
+  ctx.fillStyle = 'rgba(255, 220, 245, 0.28)';
   ctx.beginPath();
-  ctx.moveTo(156, 0);
-  ctx.lineTo(186, 0);
-  ctx.lineTo(116, 256);
-  ctx.lineTo(86, 256);
+  ctx.moveTo(154, 16);
+  ctx.lineTo(182, 16);
+  ctx.lineTo(118, 240);
+  ctx.lineTo(90, 240);
   ctx.closePath();
   ctx.fill();
 
-  // Dark spine edge & comic battle nicks along the glowing plasma razor edge (gordon_x9_rig_sheet.png!)
-  ctx.fillStyle = '#141828';
-  ctx.fillRect(0, 0, 256, 14);
-  ctx.fillStyle = '#ff2a94';
-  ctx.fillRect(0, 224, 256, 18);
-  ctx.fillStyle = '#fff5fc';
-  ctx.fillRect(0, 240, 256, 16);
-  ctx.fillStyle = '#141828';
+  // Dark chamfered forged steel spine along top + razor glowing magenta plasma bevel + crisp comic battle nicks!
+  ctx.fillStyle = '#121626';
+  ctx.fillRect(0, 0, 256, 22);
+  ctx.strokeStyle = '#52f6ff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 24);
+  ctx.lineTo(256, 24);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ff1a8c';
+  ctx.fillRect(0, 226, 256, 18);
+  ctx.fillStyle = '#ffd2f0';
+  ctx.fillRect(0, 244, 256, 12);
+  ctx.fillStyle = '#101422';
   for (const [nx, nw] of [
-    [76, 10],
-    [168, 8],
+    [76, 12],
+    [168, 10],
   ]) {
     ctx.beginPath();
     ctx.moveTo(nx, 256);
-    ctx.lineTo(nx + nw * 0.5, 238);
+    ctx.lineTo(nx + nw * 0.5, 234);
     ctx.lineTo(nx + nw, 256);
     ctx.closePath();
     ctx.fill();
@@ -1155,15 +1193,15 @@ export function getSkitterEyeTex(): THREE.CanvasTexture {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
 
-  // Dark vertical slit arachnid pupil + crisp glossy catchlight
-  ctx.fillStyle = 'rgba(28, 8, 4, 0.72)';
+  // Crisp dark vertical arachnid slit pupil (solid dark so emissiveMap keeps pupil razor-sharp!) + glossy catchlight
+  ctx.fillStyle = '#080204';
   ctx.beginPath();
-  ctx.ellipse(64, 64, 11, 22, 0, 0, Math.PI * 2);
+  ctx.ellipse(64, 64, 15, 30, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
   ctx.beginPath();
-  ctx.ellipse(48, 42, 11, 8, -0.4, 0, Math.PI * 2);
+  ctx.ellipse(46, 40, 12, 9, -0.4, 0, Math.PI * 2);
   ctx.fill();
 
   return finalizeTex(key, c);
@@ -1178,6 +1216,7 @@ export function prewarmEnemyTextures(): void {
   getQuiltedOvenMittTex(true);
   getTrooperArmorTex();
   getScavengerSkinTex();
+  getScavengerHeadSkinTex();
   getScavengerApronTex();
   getStalkerChitinTex();
   getSkitterCarapaceTex();
