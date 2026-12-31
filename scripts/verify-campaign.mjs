@@ -489,6 +489,21 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
     assert(afterCraft.raw.knifeAssembled === true, 'Expected knifeAssembled === true after forging at Cell Workbench');
     assert(afterCraft.weapon === 'knife', `Expected reforging to auto-equip 'knife', got '${afterCraft.weapon}'`);
 
+    // Closed Cell #4 Barrier Melee & Shot Occlusion check (Cell #4 front force-field & vent are both sealed!)
+    {
+      const preBarrier = await getCampaignState(page);
+      assert(preBarrier.raw.cellBroken === false, 'Expected front Cell #4 barrier still intact before stabbing Power Cell');
+      const startVitalTotal = (preBarrier.raw.shield ?? 100) + (preBarrier.raw.health ?? 100);
+      await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0, 0.2, 7.2], 0));
+      await page.waitForTimeout(1200);
+      const postBarrier = await getCampaignState(page);
+      const endVitalTotal = (postBarrier.raw.shield ?? 100) + (postBarrier.raw.health ?? 100);
+      assert(
+        endVitalTotal >= startVitalTotal,
+        `Expected closed Cell #4 barrier to block enemy shots/melee (before=${startVitalTotal}, after=${endVitalTotal})`
+      );
+    }
+
     // Escape Path B (Stealth): Slice open the bolted West Vent Grate with the reforged Plasma Chef's Knife & crouch through!
     await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-3.8, 0.2, 11.0], Math.PI / 2));
     await waitFrames(page, 4);
@@ -519,21 +534,6 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
       afterVentCrouch.position[0] < -6.0,
       `Expected breached West Vent crouch path to pass West through X=-5 (x < -6.0), got x=${afterVentCrouch.position[0].toFixed(2)}`
     );
-
-    // Closed Cell #4 Barrier Melee & Shot Occlusion check (front barrier is still sealed while vent was cut!)
-    {
-      const preBarrier = await getCampaignState(page);
-      assert(preBarrier.raw.cellBroken === false, 'Expected front Cell #4 barrier still intact before stabbing Power Cell');
-      const startVitalTotal = (preBarrier.raw.shield ?? 100) + (preBarrier.raw.health ?? 100);
-      await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0, 0.2, 7.2], 0));
-      await page.waitForTimeout(1200);
-      const postBarrier = await getCampaignState(page);
-      const endVitalTotal = (postBarrier.raw.shield ?? 100) + (postBarrier.raw.health ?? 100);
-      assert(
-        endVitalTotal >= startVitalTotal,
-        `Expected closed Cell #4 barrier to block enemy shots/melee (before=${startVitalTotal}, after=${endVitalTotal})`
-      );
-    }
 
     // Escape Path A (Loud): Stab the Laser Lock Power Cell with the Plasma Chef's Knife (or [E]) -> collapses front cyan barrier!
     await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([2.85, 0.2, 7.55], -0.22));
@@ -597,6 +597,89 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
       await waitFrames(page, 3);
     }
     console.log(`  [B] All ${WEAPON_IDS.length} weapons equipped, fired, alt-fired, and reloaded cleanly.`);
+
+    // -------------------------------------------------------------------------
+    // B2. DESTINY LOOT SYSTEM (0 FLOOR PICKUPS, 3-SLOT LOADOUT, ENGRAMS, INVENTORY & RANGE DROP-OFF)
+    // -------------------------------------------------------------------------
+    console.log('  [B2] Verifying Destiny Loot System (0 floor pickups, 3-slot loadout, engrams, inventory & range drop-off)...');
+    {
+      const loot0 = await page.evaluate(() => window.__YYB_CAMPAIGN__.getLootState());
+      assert(
+        loot0.shipFloorWeaponPickups === 0,
+        `Expected 0 static floor weapon pickups on M.V. Epicurean, got ${loot0.shipFloorWeaponPickups}`
+      );
+      assert(
+        loot0.loadoutSize === 3 && loot0.loadout.length === 3,
+        `Expected strictly 3 Destiny loadout slots, got size=${loot0.loadoutSize}, len=${loot0.loadout.length}`
+      );
+      assert(
+        loot0.inventory.length >= 8,
+        `Expected >= 8 weapons stored in Backpack Inventory, got ${loot0.inventory.length}`
+      );
+
+      // Spawn a glowing Exotic Engram right in front of the player & verify walk-over auto-pickup into Backpack!
+      await page.evaluate(() => {
+        window.__YYB_CAMPAIGN__.teleportPlayer([0, 0.2, 2.0], 0);
+        window.__YYB_CAMPAIGN__.spawnTestEngram([0, 0.2, 1.0], 'cookie', 'exotic');
+      });
+      await waitFrames(page, 20);
+      const lootAfterPickup = await page.evaluate(() => window.__YYB_CAMPAIGN__.getLootState());
+      const exoticDrop = lootAfterPickup.inventory.find((i) => i.rarity === 'exotic' && i.weaponId === 'cookie');
+      assert(
+        Boolean(exoticDrop && exoticDrop.power >= 245 && exoticDrop.perks.length === 2),
+        `Expected collected Exotic Cookie Press Engram in Backpack with power>=245 & 2 perks, got ${JSON.stringify(exoticDrop)}`
+      );
+
+      // Open Destiny Inventory Modal, equip Exotic into Slot 2 (index 1), dismantle a backpack item into Shards, and close!
+      const opened = await page.evaluate(() => window.__YYB_CAMPAIGN__.toggleInventory());
+      assert(opened === true, 'Expected Inventory modal to open cleanly');
+      await waitFrames(page, 3);
+      const equippedOk = await page.evaluate(
+        (uid) => window.__YYB_CAMPAIGN__.equipFromInventory(uid, 1),
+        exoticDrop.uid
+      );
+      assert(equippedOk, 'Expected equipFromInventory() to swap Exotic into Loadout Slot 2');
+      const lootAfterEquip = await page.evaluate(() => window.__YYB_CAMPAIGN__.getLootState());
+      assert(
+        lootAfterEquip.loadout[1]?.uid === exoticDrop.uid,
+        `Expected Slot 2 to hold Exotic ${exoticDrop.uid}, got ${lootAfterEquip.loadout[1]?.uid}`
+      );
+      const shardTarget = lootAfterEquip.inventory[lootAfterEquip.inventory.length - 1];
+      const dismantledOk = await page.evaluate(
+        (uid) => window.__YYB_CAMPAIGN__.dismantleFromInventory(uid),
+        shardTarget.uid
+      );
+      assert(dismantledOk, 'Expected dismantleFromInventory() to succeed');
+      const closed = await page.evaluate(() => window.__YYB_CAMPAIGN__.toggleInventory());
+      assert(closed === false, 'Expected Inventory modal to close cleanly');
+
+      const lootAfterDismantle = await page.evaluate(() => window.__YYB_CAMPAIGN__.getLootState());
+      assert(
+        lootAfterDismantle.shards > 0,
+        `Expected Culinary Shards > 0 after dismantling weapon, got ${lootAfterDismantle.shards}`
+      );
+
+      // Verify Weapon Range Damage Drop-Off (Close = 1.0x, Far = significantly reduced, ADS extends effective range!)
+      const falloff = await page.evaluate(() => ({
+        shotgunClose: window.__YYB_CAMPAIGN__.computeRangeFalloff('shotgun', 4.0, false),
+        shotgunFar: window.__YYB_CAMPAIGN__.computeRangeFalloff('shotgun', 22.0, false),
+        frostingMidHip: window.__YYB_CAMPAIGN__.computeRangeFalloff('frosting', 30.0, false),
+        frostingMidAds: window.__YYB_CAMPAIGN__.computeRangeFalloff('frosting', 30.0, true),
+        knifeMelee: window.__YYB_CAMPAIGN__.computeRangeFalloff('knife', 3.0, false),
+      }));
+      assert(
+        falloff.shotgunClose === 1.0 && falloff.shotgunFar <= 0.45,
+        `Expected Flour Sifter range drop-off (close=1.0, far<=0.45), got ${JSON.stringify(falloff)}`
+      );
+      assert(
+        falloff.frostingMidAds > falloff.frostingMidHip,
+        `Expected ADS to extend Piping Bag effective falloff range, got ${JSON.stringify(falloff)}`
+      );
+      assert(falloff.knifeMelee === 1.0, `Expected melee weapon to have 1.0x falloff, got ${falloff.knifeMelee}`);
+      console.log(
+        `  [B2] Destiny Loot & Range Drop-Off verified: 0 floor pickups, 3 slots, Exotic rolled (pwr=${exoticDrop.power}, perks=${exoticDrop.perks.join('+')}), shards=${lootAfterDismantle.shards}, shotgunClose=${falloff.shotgunClose.toFixed(2)} -> far=${falloff.shotgunFar.toFixed(2)}!`
+      );
+    }
 
     // -------------------------------------------------------------------------
     // C. 6-ZONE DESTINY STRIKE MECHANICS (PYLONS, RELIC ORBS, WAVES, BOSS SHIELD) & VICTORY

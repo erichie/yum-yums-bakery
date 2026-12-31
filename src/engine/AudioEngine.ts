@@ -727,6 +727,36 @@ export class AudioEngine {
     this.tone(880, t + 0.12, 0.38, 'sawtooth', 0.18, this.sfxGain, 2400);
   }
 
+  public playEngramDrop(rarityTier: number): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Iconic crystalline Destiny engram pop — richer & more shimmering for Legendary/Exotic!
+    const base = rarityTier >= 4 ? 740 : rarityTier >= 3 ? 622 : 523;
+    this.tone(base, t, 0.16, 'triangle', 0.22, this.sfxGain);
+    this.tone(base * 1.5, t + 0.06, 0.24, 'sine', 0.24, this.sfxGain);
+    if (rarityTier >= 3) {
+      this.tone(base * 2.0, t + 0.12, 0.34, 'sine', 0.26, this.sfxGain);
+    }
+    if (rarityTier >= 4) {
+      // Exotic harmonic golden fanfare!
+      this.tone(base * 2.5, t + 0.18, 0.55, 'triangle', 0.28, this.sfxGain);
+    }
+  }
+
+  public playEngramPickup(rarityTier: number): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    const notes =
+      rarityTier >= 4
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+        : rarityTier >= 3
+          ? [440, 554.37, 659.25, 880]
+          : [392, 523.25, 659.25];
+    notes.forEach((f, idx) => {
+      this.tone(f, t + idx * 0.055, 0.26 + idx * 0.04, idx === notes.length - 1 ? 'sine' : 'triangle', 0.22, this.sfxGain!);
+    });
+  }
+
   private tone(
     freq: number,
     time: number,

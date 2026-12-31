@@ -47,6 +47,9 @@ export interface ShotHitCallback {
   onBoomerangSweep?: (prevPos: THREE.Vector3, nextPos: THREE.Vector3, damage: number, passId: number) => void;
   queryEnemyHit?: (pos: THREE.Vector3, radius: number) => boolean;
   onComicPopup: (text: string, worldPos: THREE.Vector3, color?: string) => void;
+  onSelectLoadoutSlot?: (slotIdx: number) => void;
+  onCycleLoadout?: (dir: number) => void;
+  onReloadComplete?: (id: WeaponId) => void;
 }
 
 interface ActiveTracer {
@@ -418,6 +421,9 @@ export class WeaponSystem {
   public isAds = false;
   public adsBlend = 0;
   public crosshairBloom = 0;
+  public activeSpecOverride: WeaponSpec | null = null;
+  public loadoutMode = false;
+  public reloadSpeedMult = 1.0;
   public isReloading = false;
   private reloadTimer = 0;
   private reloadDuration = 1.0;
@@ -629,7 +635,7 @@ export class WeaponSystem {
       return;
     }
     if (!this.currentId) return;
-    const spec = WEAPON_SPECS[this.currentId];
+    const spec = this.getCurrentSpec() ?? WEAPON_SPECS[this.currentId];
     if (action === 'reload') {
       if (!spec.isMelee && this.ammo[this.currentId] >= spec.magSize) {
         this.ammo[this.currentId] = Math.max(0, Math.floor(spec.magSize * 0.35));
@@ -677,17 +683,20 @@ export class WeaponSystem {
   public clearAllUnlocked(): void {
     this.unlocked.clear();
     this.currentId = null;
+    this.activeSpecOverride = null;
     this.shieldBlocking = false;
     this.shieldParryTimer = 0;
     this.wasWaffleGuardHeld = false;
     this.hideAllModels();
   }
 
-  public unlockWeapon(id: WeaponId, equipNow = true): void {
+  public unlockWeapon(id: WeaponId, equipNow = true, rolledSpec?: WeaponSpec): void {
     this.unlocked.add(id);
-    this.ammo[id] = WEAPON_SPECS[id].magSize;
+    const spec = rolledSpec ?? WEAPON_SPECS[id];
+    this.ammo[id] = spec.magSize;
     if (equipNow || !this.currentId) {
-      this.equip(id);
+      this.activeSpecOverride = rolledSpec ?? null;
+      this.equip(id, rolledSpec);
     }
   }
 
@@ -740,9 +749,17 @@ export class WeaponSystem {
     return created;
   }
 
-  public equip(id: WeaponId): void {
+  public equip(id: WeaponId, rolledSpec?: WeaponSpec): void {
     if (!this.unlocked.has(id)) return;
     this.currentId = id;
+    if (rolledSpec) {
+      this.activeSpecOverride = rolledSpec;
+      if (!rolledSpec.isMelee && this.ammo[id] > rolledSpec.magSize) {
+        this.ammo[id] = rolledSpec.magSize;
+      }
+    } else if (this.activeSpecOverride && this.activeSpecOverride.id !== id) {
+      this.activeSpecOverride = null;
+    }
     this.isReloading = false;
     this.reloadTimer = 0;
     this.boltKick = 0;
@@ -796,7 +813,19 @@ export class WeaponSystem {
   }
 
   public getCurrentSpec(): WeaponSpec | null {
-    return this.currentId ? WEAPON_SPECS[this.currentId] : null;
+    if (!this.currentId) return null;
+    if (this.activeSpecOverride && this.activeSpecOverride.id === this.currentId) {
+      return this.activeSpecOverride;
+    }
+    return WEAPON_SPECS[this.currentId];
+  }
+
+  public refillAmmoFraction(fraction: number): void {
+    const spec = this.getCurrentSpec();
+    if (!spec || spec.isMelee || spec.magSize <= 0) return;
+    const add = Math.max(1, Math.round(spec.magSize * fraction));
+    this.ammo[spec.id] = Math.min(spec.magSize, this.ammo[spec.id] + add);
+    this.updateDiegeticGauge(spec.id);
   }
 
   /**
@@ -946,7 +975,7 @@ export class WeaponSystem {
   private updateDiegeticGauge(id: WeaponId): void {
     const rig = this.rigs.get(id);
     if (!rig) return;
-    const spec = WEAPON_SPECS[id];
+    const spec = this.activeSpecOverride && this.activeSpecOverride.id === id ? this.activeSpecOverride : WEAPON_SPECS[id];
     const ratio = spec.magSize > 0 ? Math.max(0.04, this.ammo[id] / spec.magSize) : 1.0;
 
     if (id === 'knife') {
@@ -1088,11 +1117,12 @@ export class WeaponSystem {
       return;
     }
 
-    const spec = WEAPON_SPECS[this.currentId];
+    const spec = this.getCurrentSpec() ?? WEAPON_SPECS[this.currentId];
     if (!spec.isMelee && this.ammo[this.currentId] >= spec.magSize) return;
+    const effReload = spec.reloadTime / Math.max(0.5, this.reloadSpeedMult);
     this.isReloading = true;
-    this.reloadTimer = spec.reloadTime;
-    this.reloadDuration = spec.reloadTime;
+    this.reloadTimer = effReload;
+    this.reloadDuration = effReload;
     this.prevReloadP = 0;
     this.reloadStartRatio = spec.magSize > 0 ? Math.max(0.04, this.ammo[this.currentId] / spec.magSize) : 1.0;
     if (spec.id === 'frosting') {
@@ -1297,21 +1327,29 @@ export class WeaponSystem {
       return;
     }
 
-    // 11-Weapon Hotkey Switching + Mouse Wheel Cycle
-    if (input.wasPressed('Digit1')) this.equip('knife');
-    if (input.wasPressed('Digit2')) this.equip('frosting');
-    if (input.wasPressed('Digit3')) this.equip('torch');
-    if (input.wasPressed('Digit4')) this.equip('shotgun');
-    if (input.wasPressed('Digit5')) this.equip('waffle');
-    if (input.wasPressed('Digit6')) this.equip('steam');
-    if (input.wasPressed('Digit7')) this.equip('boomerang');
-    if (input.wasPressed('Digit8')) this.equip('mixer');
-    if (input.wasPressed('Digit9')) this.equip('cookie');
-    if (input.wasPressed('Digit0')) this.equip('siphon');
-    if (input.wasPressed('Minus')) this.equip('rollingpin');
+    // Weapon Switching: Destiny 3-Slot Loadout Mode [1/2/3] in Ship Strike, or 11-Weapon Dev/Bakery Hotkeys!
+    if (this.loadoutMode) {
+      if (input.wasPressed('Digit1')) this.callbacks.onSelectLoadoutSlot?.(0);
+      if (input.wasPressed('Digit2')) this.callbacks.onSelectLoadoutSlot?.(1);
+      if (input.wasPressed('Digit3')) this.callbacks.onSelectLoadoutSlot?.(2);
+      const wheel = input.consumeWheel();
+      if (wheel !== 0) this.callbacks.onCycleLoadout?.(wheel > 0 ? 1 : -1);
+    } else {
+      if (input.wasPressed('Digit1')) this.equip('knife');
+      if (input.wasPressed('Digit2')) this.equip('frosting');
+      if (input.wasPressed('Digit3')) this.equip('torch');
+      if (input.wasPressed('Digit4')) this.equip('shotgun');
+      if (input.wasPressed('Digit5')) this.equip('waffle');
+      if (input.wasPressed('Digit6')) this.equip('steam');
+      if (input.wasPressed('Digit7')) this.equip('boomerang');
+      if (input.wasPressed('Digit8')) this.equip('mixer');
+      if (input.wasPressed('Digit9')) this.equip('cookie');
+      if (input.wasPressed('Digit0')) this.equip('siphon');
+      if (input.wasPressed('Minus')) this.equip('rollingpin');
 
-    const wheel = input.consumeWheel();
-    if (wheel !== 0) this.cycleWeapon(wheel > 0 ? 1 : -1);
+      const wheel = input.consumeWheel();
+      if (wheel !== 0) this.cycleWeapon(wheel > 0 ? 1 : -1);
+    }
 
     if (input.wasPressed('KeyR')) this.startReload();
     if (input.wasPressed('KeyQ')) this.throwSourdoughGrenade(player);
@@ -1438,7 +1476,7 @@ export class WeaponSystem {
       if (this.reloadTimer <= 0) {
         this.isReloading = false;
         this.prevReloadP = 0;
-        const spec = WEAPON_SPECS[this.currentId];
+        const spec = this.getCurrentSpec() ?? WEAPON_SPECS[this.currentId];
         if (this.currentId === 'frosting') {
           this.frostingFlavor = this.nextFrostingFlavor;
         }
@@ -1448,6 +1486,7 @@ export class WeaponSystem {
         const rig = this.rigs.get(this.currentId);
         if (rig) this.resetRigParts(this.currentId, rig);
         this.updateDiegeticGauge(this.currentId);
+        this.callbacks.onReloadComplete?.(this.currentId);
       }
     }
 

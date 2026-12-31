@@ -1233,7 +1233,7 @@ export class AlienShipBuilder {
     frostCrate.position.set(-3.45, 0.39, -21.0);
     this.group.add(frostCrate);
     physics.addStaticBox(-3.45, 0.39, -21.0, 1.1, 0.78, 1.3);
-    this.spawnWeaponPickup('frosting', new THREE.Vector3(-3.45, 0.98, -21.0));
+    // Weapons now drop exclusively as Destiny-style glowing Engrams from defeated enemies & Strike encounters!
     addSign(0, 3.65, -25.4, 0, 'CRYO-CARGO TRENCH', 'SECTOR 2 CONVEYOR BAY', '#2cf4e6');
 
     // Warm amber beacon rim glow bathing top of Cell #4 doorframe & ceiling pipes (offset clear of lintel -> ZERO white specular dot!) + cool blue-cyan Detention atmosphere
@@ -1311,9 +1311,7 @@ export class AlienShipBuilder {
     });
     addJumpPad(15.0, 0.12, -31.5, 5.8, 16.0);
 
-    // Weapon #3 (Hand Mixer) on Mid-Trench Cross-Bridge, Weapon #4 (Boomerang) on East Crane Gantry
-    this.spawnWeaponPickup('mixer', new THREE.Vector3(0.0, 5.15, -54.0));
-    this.spawnWeaponPickup('boomerang', new THREE.Vector3(15.25, 5.15, -64.0));
+    // Weapons drop dynamically as Destiny Engrams from defeated Cargo Trench guards & Strike rewards!
 
     // Recipe Page #2 (West Gantry) + Medkit
     addPagePedestalBase(2, -15.5, 4.625, -72.0, 0xff5da2);
@@ -1541,7 +1539,6 @@ export class AlienShipBuilder {
     ]) {
       addJumpPad(jx, 0.12, jz, 5.2, 15.6);
     }
-    this.spawnWeaponPickup('waffle', new THREE.Vector3(-19.75, 4.95, -104.0));
 
     // Tier 3 Upper Reactor Gantry (Y = 8.4m) + Structural Steel I-Beam Support Girders + Guardrails + Tier-2 Jump Pads + Recipe Page #3
     addBox(0, 8.4, -104, 35.0, 0.45, 4.2, catwalkMat, true);
@@ -1599,7 +1596,6 @@ export class AlienShipBuilder {
       yEnd: 3.8,
     });
     addBox(-42, 3.8, -89.5, 12, 0.45, 7.0, catwalkMat, true);
-    this.spawnWeaponPickup('cookie', new THREE.Vector3(-42.0, 4.55, -89.5));
 
     // 4A-2 Test Kitchen Comedy Arena (X: -38..-68, Z: -86..-117, H: 8.5m)
     // EXACT ACT 3 MESS HALL CONCEPT ART: Warm Weathered Olive-Gunmetal Galley Steel + Solid Stained Steel Deck Plates!
@@ -1692,9 +1688,8 @@ export class AlienShipBuilder {
       active: true,
     });
 
-    // 2. Rolling Pin Binoculars Vignette (-48, 0.55, -96) + Weapon #7 (Rolling Pin)
+    // 2. Rolling Pin Binoculars Vignette (-48, 0.55, -96)
     addStainlessPrepTable(-48, -96, 1.8, 3.2, false);
-    this.spawnWeaponPickup('rollingpin', new THREE.Vector3(-48.0, 1.65, -96.0));
     this.bubbles.push({
       id: 'bubble_rollingpin',
       position: new THREE.Vector3(-48, 2.7, -96),
@@ -1722,7 +1717,6 @@ export class AlienShipBuilder {
     microGlass.position.set(-60.11, 1.42, -112.4);
     microGlass.rotation.y = Math.PI / 2;
     this.group.add(microGlass);
-    this.spawnWeaponPickup('torch', new THREE.Vector3(-60.0, 1.65, -112.0));
     this.bubbles.push({
       id: 'bubble_microwave',
       position: new THREE.Vector3(-60, 2.7, -112),
@@ -2126,7 +2120,6 @@ export class AlienShipBuilder {
     addJumpPad(41.5, -1.88, -104, 5.8, 17.6);
     // Tuck East basin jump pad cleanly into the NE corner bay so central aisle to rear airlock door stays 100% pure!
     addJumpPad(66.5, -1.88, -90.5, 5.8, 17.6);
-    this.spawnWeaponPickup('steam', new THREE.Vector3(55.0, 5.35, -88.2));
     this.spawnMedkit(new THREE.Vector3(66.5, 5.35, -101.5));
 
     // 4B-3 Upper Irrigation Control Deck (X: +68..+84, Z: -88..-125, Floor Y = 6.0m) + Handrail + Weapon #10 (Shotgun)
@@ -2139,7 +2132,6 @@ export class AlienShipBuilder {
     // Ground both mezzanine boost pads SOLIDLY onto the Y=4.6m East Perimeter Mezzanine Deck (ZERO floating jump pads in midair!)
     addJumpPad(66.5, 4.82, -94, 5.2, 13.8);
     addJumpPad(66.5, 4.82, -110, 5.2, 13.8);
-    this.spawnWeaponPickup('shotgun', new THREE.Vector3(74.0, 6.75, -96.0));
 
     // East Power Coupling Console (78, 7.5, -114) — powered via StrikeMechanics Sync Plate Wave Defense or Sunken Basin Bio-Orb dunk!
     addBox(78, 6.65, -114, 1.6, 1.3, 1.6, hazardMat, true);
@@ -2218,7 +2210,6 @@ export class AlienShipBuilder {
     addBox(-13.5, 4.5, -159, 5.0, 0.45, 14, catwalkMat, true);
     addBox(13.5, 4.5, -159, 5.0, 0.45, 14, catwalkMat, true);
 
-    this.spawnWeaponPickup('siphon', new THREE.Vector3(-11.5, 3.85, -174.0));
     this.spawnMedkit(new THREE.Vector3(-11.5, 3.85, -178.0));
 
     for (const pz of [-136, -150, -164, -176]) {

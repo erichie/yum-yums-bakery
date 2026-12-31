@@ -4,6 +4,12 @@ import { WEAPON_ORDER, WEAPON_SPECS, WeaponId, WeaponSpec } from './WeaponSystem
 import { WorldBubbleAnchor } from './AlienShipBuilder';
 import { GrayboxWing } from './GrayboxWorld';
 import type { StrikeHudStatus, RelicCarryHudStatus } from './StrikeMechanics';
+import {
+  LootWeaponItem,
+  MAX_INVENTORY_SIZE,
+  PERK_SPECS,
+  RARITY_META,
+} from './LootSystem';
 
 export type ChapterId = 'bakery' | 'dev_bakery' | 'detention' | 'messhall' | 'hydroponics' | 'bridge';
 
@@ -14,6 +20,10 @@ export interface HudCallbacks {
   onResume: () => void;
   onRespawn: () => void;
   onCloseRecipeBook: () => void;
+  onCloseInventory?: () => void;
+  onEquipFromInventory?: (uid: string, slotIdx: number) => void;
+  onSelectLoadoutSlot?: (slotIdx: number) => void;
+  onDismantleFromInventory?: (uid: string) => void;
   onToggleTouch: (enabled: boolean) => void;
   onSensitivityChange: (sens: number) => void;
   onVolumeChange: (vol: number) => void;
@@ -32,6 +42,17 @@ export class HUD {
   private gameOverOverlay!: HTMLDivElement;
   private victoryOverlay!: HTMLDivElement;
   private recipeModal!: HTMLDivElement;
+  private inventoryModal!: HTMLDivElement;
+  private invLoadoutList!: HTMLDivElement;
+  private invInspector!: HTMLDivElement;
+  private invBackpackList!: HTMLDivElement;
+  private invHeaderMeta!: HTMLSpanElement;
+  private lootFeedEl!: HTMLDivElement;
+  private loadoutStripEl!: HTMLDivElement;
+  private perkBuffStripEl!: HTMLDivElement;
+  private weaponCardEl!: HTMLDivElement;
+  private weaponRarityEl!: HTMLDivElement;
+  private weaponPerksEl!: HTMLDivElement;
 
   private zoneTag!: HTMLDivElement;
   private objectiveText!: HTMLDivElement;
@@ -86,6 +107,15 @@ export class HUD {
   private selectedPageId = 1;
   private recipeBookDirty = true;
   public isRecipeBookOpen = false;
+  public isInventoryOpen = false;
+  private invSelectedSlot = 0;
+  private invSelectedUid: string | null = null;
+  private invSnapshot: {
+    loadout: (LootWeaponItem | null)[];
+    activeSlot: number;
+    inventory: LootWeaponItem[];
+    shards: number;
+  } = { loadout: [null, null, null], activeSlot: 0, inventory: [], shards: 0 };
 
   // Cached HUD state strings to eliminate 60Hz DOM / innerHTML thrashing!
   private lastZoneText = '';
@@ -104,6 +134,9 @@ export class HUD {
   private lastBossWidth = '';
   private lastStrikeKey = '';
   private lastRelicKey = '';
+  private lastLoadoutKey = '';
+  private lastBuffKey = '';
+  private lastRarityKey = '';
   private lastScreenFlashKey = '';
 
   private currentWaypoint: { pos: THREE.Vector3; label: string } | null = null;
@@ -204,8 +237,10 @@ export class HUD {
       </div>
 
       <div id="toast-banner"></div>
+      <div id="loot-feed"></div>
 
       <div class="hud-bottom-left">
+        <div id="perk-buff-strip"></div>
         <div class="rig-spine">
           <div class="spine-bars">
             <div class="bar-track" title="Kinetic Shield"><div class="bar-fill shield" id="shield-fill" style="width:100%"></div></div>
@@ -220,12 +255,15 @@ export class HUD {
       </div>
 
       <div class="hud-bottom-right">
+        <div class="loadout-strip" id="loadout-strip" style="display:none"></div>
         <div class="weapon-slots" id="weapon-slots">
           ${weaponSlotsHtml}
         </div>
-        <div class="weapon-card">
+        <div class="weapon-card" id="weapon-card">
+          <div class="weapon-rarity-line" id="weapon-rarity-line" style="display:none"></div>
           <div class="weapon-name" id="weapon-name">BARE HANDS</div>
           <div class="weapon-ammo-readout" id="weapon-ammo">BAKERY MODE</div>
+          <div class="weapon-perks-line" id="weapon-perks-line" style="display:none"></div>
         </div>
       </div>
 
@@ -272,7 +310,8 @@ export class HUD {
           <span><span class="kbd">C/CTRL</span>Destiny Slide</span>
           <span><span class="kbd">SPACE×2</span>Double-Jump / Hold Glide</span>
           <span><span class="kbd">LMB/RMB</span>Fire / ADS / Slash</span>
-          <span><span class="kbd">1-9/0/-</span>Weapons</span>
+          <span><span class="kbd">1-3</span>3-Weapon Loadout</span>
+          <span><span class="kbd">I</span>Inventory &amp; Gear</span>
           <span><span class="kbd">Q</span>Sourdough Bomb</span>
           <span><span class="kbd">F</span>450°F Super</span>
           <span><span class="kbd">E</span>Bake / Interact</span>
@@ -305,6 +344,7 @@ export class HUD {
         </div>
         <div class="menu-actions">
           <button class="comic-btn" id="btn-resume">RESUME BAKING</button>
+          <button class="comic-btn secondary" id="btn-open-inv-pause">LOADOUT &amp; GEAR [I]</button>
           <button class="comic-btn secondary" id="btn-open-book-pause">OPEN RECIPE BOOK</button>
           <button class="comic-btn secondary" id="btn-back-title">MAIN MENU</button>
         </div>
@@ -344,6 +384,31 @@ export class HUD {
           <div class="recipe-body" id="recipe-body"></div>
         </div>
       </div>
+
+      <!-- DESTINY-STYLE 3-SLOT LOADOUT & BACKPACK INVENTORY MODAL -->
+      <div class="inv-modal hidden" id="inventory-modal">
+        <div class="inv-frame">
+          <div class="inv-header">
+            <div>
+              <h3 class="comic-title inv-title">CHEF LOADOUT &amp; ARMORY</h3>
+              <span class="inv-meta" id="inv-header-meta">3 EQUIPPED SLOTS • BACKPACK 0 / 18 • 0 SHARDS</span>
+            </div>
+            <button class="comic-btn secondary" id="btn-close-inv" style="font-size:1rem;padding:6px 14px;">CLOSE [I]</button>
+          </div>
+          <div class="inv-grid">
+            <div class="inv-col-left">
+              <div class="inv-section-label">EQUIPPED LOADOUT (HOLD UP TO 3 WEAPONS)</div>
+              <div id="inv-loadout-list" class="inv-loadout-list"></div>
+              <div class="inv-section-label" style="margin-top:10px;">WEAPON INSPECTOR &amp; STATS</div>
+              <div id="inv-inspector" class="inv-inspector"></div>
+            </div>
+            <div class="inv-col-right">
+              <div class="inv-section-label">BACKPACK INVENTORY (CLICK TO COMPARE / EQUIP)</div>
+              <div id="inv-backpack-list" class="inv-backpack-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
     `;
 
     this.titleOverlay = this.root.querySelector('#title-overlay')!;
@@ -351,6 +416,17 @@ export class HUD {
     this.gameOverOverlay = this.root.querySelector('#gameover-overlay')!;
     this.victoryOverlay = this.root.querySelector('#victory-overlay')!;
     this.recipeModal = this.root.querySelector('#recipe-modal')!;
+    this.inventoryModal = this.root.querySelector('#inventory-modal')!;
+    this.invLoadoutList = this.root.querySelector('#inv-loadout-list')!;
+    this.invInspector = this.root.querySelector('#inv-inspector')!;
+    this.invBackpackList = this.root.querySelector('#inv-backpack-list')!;
+    this.invHeaderMeta = this.root.querySelector('#inv-header-meta')!;
+    this.lootFeedEl = this.root.querySelector('#loot-feed')!;
+    this.loadoutStripEl = this.root.querySelector('#loadout-strip')!;
+    this.perkBuffStripEl = this.root.querySelector('#perk-buff-strip')!;
+    this.weaponCardEl = this.root.querySelector('#weapon-card')!;
+    this.weaponRarityEl = this.root.querySelector('#weapon-rarity-line')!;
+    this.weaponPerksEl = this.root.querySelector('#weapon-perks-line')!;
 
     this.zoneTag = this.root.querySelector('#zone-tag')!;
     this.objectiveText = this.root.querySelector('#objective-text')!;
@@ -442,6 +518,10 @@ export class HUD {
     this.root.querySelector('#btn-toggle-touch-pause')!.addEventListener('click', toggleTouch);
 
     this.root.querySelector('#btn-resume')!.addEventListener('click', () => this.callbacks.onResume());
+    this.root.querySelector('#btn-open-inv-pause')!.addEventListener('click', () => {
+      this.showPause(false);
+      this.setInventoryOpen(true);
+    });
     this.root.querySelector('#btn-open-book-pause')!.addEventListener('click', () => this.setRecipeBookOpen(true));
     this.root.querySelector('#btn-back-title')!.addEventListener('click', () => this.showTitle());
     this.root.querySelector('#btn-respawn')!.addEventListener('click', () => this.callbacks.onRespawn());
@@ -449,6 +529,7 @@ export class HUD {
     this.root.querySelector('#btn-play-again')!.addEventListener('click', () => this.callbacks.onStartChapter('bakery'));
     this.root.querySelector('#btn-victory-book')!.addEventListener('click', () => this.setRecipeBookOpen(true));
     this.root.querySelector('#btn-close-book')!.addEventListener('click', () => this.callbacks.onCloseRecipeBook());
+    this.root.querySelector('#btn-close-inv')!.addEventListener('click', () => this.callbacks.onCloseInventory?.());
 
     const sensSlider = this.root.querySelector('#sens-slider') as HTMLInputElement;
     sensSlider.addEventListener('input', () => {
@@ -488,6 +569,7 @@ export class HUD {
     this.gameOverOverlay.classList.add('hidden');
     this.victoryOverlay.classList.add('hidden');
     this.setRecipeBookOpen(false);
+    this.setInventoryOpen(false);
   }
 
   public hideAllMenus(): void {
@@ -496,6 +578,239 @@ export class HUD {
     this.gameOverOverlay.classList.add('hidden');
     this.victoryOverlay.classList.add('hidden');
     this.setRecipeBookOpen(false);
+    this.setInventoryOpen(false);
+  }
+
+  public setInventoryOpen(open: boolean): void {
+    this.isInventoryOpen = open;
+    this.inventoryModal.classList.toggle('hidden', !open);
+    if (open) {
+      this.setRecipeBookOpen(false);
+      this.invSelectedSlot = this.invSnapshot.activeSlot;
+      this.renderInventoryModal();
+    }
+  }
+
+  public syncLootInventory(data: {
+    loadout: (LootWeaponItem | null)[];
+    activeSlot: number;
+    inventory: LootWeaponItem[];
+    shards: number;
+  }): void {
+    this.invSnapshot = {
+      loadout: [...data.loadout],
+      activeSlot: data.activeSlot,
+      inventory: [...data.inventory],
+      shards: data.shards,
+    };
+    if (this.isInventoryOpen) {
+      this.renderInventoryModal();
+    }
+  }
+
+  public showLootFeedDrop(item: LootWeaponItem, autoEquippedSlot: number | null): void {
+    const meta = RARITY_META[item.rarity];
+    const el = document.createElement('div');
+    el.className = 'loot-feed-card';
+    el.style.borderColor = meta.css;
+    el.style.background = `linear-gradient(90deg, ${meta.bgTint}, rgba(10, 9, 24, 0.94))`;
+    const perksStr =
+      item.perks.length > 0
+        ? item.perks.map((p) => PERK_SPECS[p].name.toUpperCase()).join(' • ')
+        : 'STANDARD ISSUE';
+    const destTag =
+      autoEquippedSlot !== null
+        ? `EQUIPPED SLOT ${autoEquippedSlot + 1}`
+        : 'SENT TO BACKPACK [I]';
+    el.innerHTML = `
+      <div class="lf-top" style="color:${meta.css}">
+        <span>${meta.label}</span>
+        <span>PWR ${item.power}</span>
+      </div>
+      <div class="lf-name">${item.displayName}</div>
+      <div class="lf-sub">${perksStr} • ${destTag}</div>
+    `;
+    this.lootFeedEl.appendChild(el);
+    while (this.lootFeedEl.children.length > 3) {
+      this.lootFeedEl.firstElementChild?.remove();
+    }
+    setTimeout(() => {
+      el.classList.add('fade-out');
+      setTimeout(() => el.remove(), 300);
+    }, 4000);
+  }
+
+  private renderInventoryModal(): void {
+    const { loadout, activeSlot, inventory, shards } = this.invSnapshot;
+    const filledCount = loadout.filter(Boolean).length;
+    this.invHeaderMeta.textContent = `LOADOUT ${filledCount} / 3 • BACKPACK ${inventory.length} / ${MAX_INVENTORY_SIZE} • ${shards} CULINARY SHARDS`;
+
+    // 1. Render 3 Equipped Loadout Slots
+    this.invLoadoutList.innerHTML = loadout
+      .map((item, idx) => {
+        const isSelected = this.invSelectedSlot === idx;
+        const isActive = activeSlot === idx;
+        if (!item) {
+          return `
+            <button type="button" class="inv-slot-card empty ${isSelected ? 'selected' : ''}" data-slot="${idx}">
+              <div class="inv-slot-num">[${idx + 1}] SLOT ${idx + 1}</div>
+              <div class="inv-slot-empty-txt">EMPTY — DEFEAT ALIENS FOR ENGRAM DROPS</div>
+            </button>
+          `;
+        }
+        const meta = RARITY_META[item.rarity];
+        const perkPills = item.perks
+          .map((p) => `<span class="inv-perk-mini">${PERK_SPECS[p].shortTag}</span>`)
+          .join('');
+        return `
+          <button type="button" class="inv-slot-card ${isSelected ? 'selected' : ''}" data-slot="${idx}" style="border-left:5px solid ${meta.css};background:linear-gradient(90deg,${meta.bgTint},rgba(14,12,30,0.92));">
+            <div class="inv-slot-top">
+              <span class="inv-slot-num">[${idx + 1}] ${isActive ? '★ ACTIVE' : `SLOT ${idx + 1}`}</span>
+              <span style="color:${meta.css};font-weight:800;">${meta.label} • PWR ${item.power}</span>
+            </div>
+            <div class="inv-slot-name">${item.displayName}</div>
+            <div class="inv-slot-bottom">
+              <span>DMG ${item.rolledSpec.damage} • ${item.rolledSpec.isMelee ? 'MELEE' : `FALLOFF ${item.rolledSpec.falloffStart}m–${item.rolledSpec.falloffEnd}m`}</span>
+              <span>${perkPills}</span>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+
+    this.invLoadoutList.querySelectorAll<HTMLButtonElement>('.inv-slot-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = Number(btn.dataset.slot);
+        this.invSelectedSlot = s;
+        this.invSelectedUid = null;
+        if (loadout[s]) {
+          this.callbacks.onSelectLoadoutSlot?.(s);
+        }
+        this.renderInventoryModal();
+      });
+    });
+
+    // 2. Render Backpack Inventory Cards
+    if (inventory.length === 0) {
+      this.invBackpackList.innerHTML = `
+        <div class="inv-empty-backpack">
+          Backpack is empty. Eliminate alien guards, Brutes &amp; complete Strike encounters to earn Rare, Legendary &amp; Exotic weapon Engrams!
+        </div>
+      `;
+    } else {
+      this.invBackpackList.innerHTML = inventory
+        .map((item) => {
+          const meta = RARITY_META[item.rarity];
+          const isSel = this.invSelectedUid === item.uid;
+          const perks = item.perks.map((p) => PERK_SPECS[p].shortTag).join(' • ') || 'BASE';
+          return `
+            <div class="inv-bp-card ${isSel ? 'selected' : ''}" data-uid="${item.uid}" style="border-left:5px solid ${meta.css};background:linear-gradient(90deg,${meta.bgTint},rgba(14,12,30,0.92));">
+              <div class="inv-slot-top">
+                <span style="color:${meta.css};font-weight:800;">${meta.label}</span>
+                <span style="color:#ffae2b;font-weight:800;">PWR ${item.power}</span>
+              </div>
+              <div class="inv-slot-name">${item.displayName}</div>
+              <div class="inv-bp-meta">DMG ${item.rolledSpec.damage} • ${perks}</div>
+              <div class="inv-bp-actions">
+                <button type="button" class="inv-mini-btn equip" data-equip-uid="${item.uid}" data-slot="0">SLOT 1</button>
+                <button type="button" class="inv-mini-btn equip" data-equip-uid="${item.uid}" data-slot="1">SLOT 2</button>
+                <button type="button" class="inv-mini-btn equip" data-equip-uid="${item.uid}" data-slot="2">SLOT 3</button>
+                <button type="button" class="inv-mini-btn dismantle" data-dis-uid="${item.uid}">SHARD</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      this.invBackpackList.querySelectorAll<HTMLDivElement>('.inv-bp-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          this.invSelectedUid = card.dataset.uid ?? null;
+          this.renderInventoryModal();
+        });
+      });
+      this.invBackpackList.querySelectorAll<HTMLButtonElement>('[data-equip-uid]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const uid = btn.dataset.equipUid!;
+          const slot = Number(btn.dataset.slot);
+          this.invSelectedSlot = slot;
+          this.invSelectedUid = null;
+          this.callbacks.onEquipFromInventory?.(uid, slot);
+        });
+      });
+      this.invBackpackList.querySelectorAll<HTMLButtonElement>('[data-dis-uid]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const uid = btn.dataset.disUid!;
+          if (this.invSelectedUid === uid) this.invSelectedUid = null;
+          this.callbacks.onDismantleFromInventory?.(uid);
+        });
+      });
+    }
+
+    // 3. Render Detailed Stat Inspector (with +/- Comparison against currently selected Loadout slot!)
+    const inspected =
+      (this.invSelectedUid ? inventory.find((i) => i.uid === this.invSelectedUid) : null) ??
+      loadout[this.invSelectedSlot] ??
+      loadout.find(Boolean) ??
+      null;
+    const compareBase =
+      this.invSelectedUid && loadout[this.invSelectedSlot] ? loadout[this.invSelectedSlot] : null;
+
+    if (!inspected) {
+      this.invInspector.innerHTML = `<div class="inv-empty-backpack">No weapon equipped yet. Reforge your Chef's Knife or collect an Engram!</div>`;
+      return;
+    }
+
+    const meta = RARITY_META[inspected.rarity];
+    const renderStatRow = (label: string, val: number, cmpVal?: number) => {
+      let deltaHtml = '';
+      if (cmpVal !== undefined && val !== cmpVal) {
+        const diff = val - cmpVal;
+        deltaHtml = `<span style="color:${diff > 0 ? '#36c968' : '#ff4d6d'};margin-left:6px;">${diff > 0 ? '+' : ''}${diff}</span>`;
+      }
+      return `
+        <div class="inv-stat-row">
+          <span class="inv-stat-lbl">${label}</span>
+          <div class="inv-stat-track"><div class="inv-stat-fill" style="width:${val}%;background:${meta.css};"></div></div>
+          <span class="inv-stat-num">${val}${deltaHtml}</span>
+        </div>
+      `;
+    };
+
+    const falloffLine = inspected.rolledSpec.isMelee
+      ? `MELEE REACH: ${inspected.rolledSpec.range.toFixed(1)}m (NO DROP-OFF)`
+      : `FULL DMG TO ${inspected.rolledSpec.falloffStart}m • DROP-OFF TO ${inspected.rolledSpec.falloffEnd}m (${Math.round(inspected.rolledSpec.minFalloffMult * 100)}% FLOOR)`;
+
+    const perksHtml =
+      inspected.perks.length > 0
+        ? inspected.perks
+            .map((pid) => {
+              const p = PERK_SPECS[pid];
+              return `<div class="inv-perk-row"><strong>${p.name}</strong> — ${p.description}</div>`;
+            })
+            .join('')
+        : `<div class="inv-perk-row" style="opacity:0.7;">No bonus perks on Common gear — hunt Rare, Legendary &amp; Exotic Engrams!</div>`;
+
+    this.invInspector.innerHTML = `
+      <div class="inv-insp-head" style="border-bottom:2px solid ${meta.css};">
+        <div>
+          <div style="color:${meta.css};font-size:0.72rem;font-weight:800;letter-spacing:0.08em;">${meta.label} • ${inspected.weaponId.toUpperCase()}</div>
+          <div class="inv-insp-name">${inspected.displayName}</div>
+        </div>
+        <div class="inv-insp-pwr" style="color:${meta.css};">PWR ${inspected.power}</div>
+      </div>
+      ${inspected.exoticTrait ? `<div class="inv-exotic-trait">${inspected.exoticTrait}</div>` : ''}
+      <div class="inv-stat-bars">
+        ${renderStatRow('IMPACT', inspected.stats.impact, compareBase?.stats.impact)}
+        ${renderStatRow('RANGE', inspected.stats.range, compareBase?.stats.range)}
+        ${renderStatRow('STABILITY', inspected.stats.stability, compareBase?.stats.stability)}
+        ${renderStatRow('RELOAD', inspected.stats.reload, compareBase?.stats.reload)}
+        ${renderStatRow('HANDLING', inspected.stats.handling, compareBase?.stats.handling)}
+      </div>
+      <div class="inv-falloff-note">${falloffLine}</div>
+      <div class="inv-perks-box">${perksHtml}</div>
+    `;
   }
 
   public showPause(show: boolean): void {
@@ -707,6 +1022,12 @@ export class HUD {
       bossImmune?: boolean;
       strikeStatus?: StrikeHudStatus;
       relicStatus?: RelicCarryHudStatus;
+      lootMode?: boolean;
+      loadout?: (LootWeaponItem | null)[];
+      activeLoadoutSlot?: number;
+      activeLootItem?: LootWeaponItem | null;
+      activeBuffTags?: string[];
+      backpackCount?: number;
       bubbles: WorldBubbleAnchor[];
       playerPos: THREE.Vector3;
     }
@@ -749,11 +1070,12 @@ export class HUD {
       this.superChip.innerHTML = superHtml;
     }
 
-    // Weapon info
+    // Weapon info + Destiny Rarity / Perk / Range Roll Banner
     let wName = 'CHEF HANDS';
     let wAmmo = 'PRESS [E] TO INTERACT';
+    const activeLoot = state.lootMode ? (state.activeLootItem ?? null) : null;
     if (state.weapon) {
-      wName = state.weapon.name;
+      wName = activeLoot ? activeLoot.displayName : state.weapon.name;
       if (state.weapon.isMelee) {
         wAmmo = state.weapon.altLabel ?? 'MELEE • RMB';
       } else if (state.isReloading) {
@@ -775,16 +1097,85 @@ export class HUD {
       this.weaponAmmoEl.textContent = wAmmo;
     }
 
-    const slotsParent = this.slotPips[0]?.parentElement;
-    if (slotsParent) {
-      slotsParent.style.display = state.unlockedWeapons.size > 0 ? '' : 'none';
+    const rKey = activeLoot
+      ? `${activeLoot.uid}|${activeLoot.rarity}|${activeLoot.power}|${activeLoot.perks.join(',')}`
+      : 'NONE';
+    if (this.lastRarityKey !== rKey) {
+      this.lastRarityKey = rKey;
+      if (activeLoot) {
+        const meta = RARITY_META[activeLoot.rarity];
+        this.weaponCardEl.style.borderColor = meta.css;
+        this.weaponRarityEl.style.display = 'flex';
+        this.weaponRarityEl.style.color = meta.css;
+        const rangeTag = activeLoot.rolledSpec.isMelee
+          ? 'MELEE'
+          : `${activeLoot.rolledSpec.falloffStart}m`;
+        this.weaponRarityEl.innerHTML = `<span>${meta.label}</span><span>PWR ${activeLoot.power} • RNG ${rangeTag}</span>`;
+        if (activeLoot.perks.length > 0) {
+          this.weaponPerksEl.style.display = 'flex';
+          this.weaponPerksEl.innerHTML = activeLoot.perks
+            .map((p) => `<span class="hud-perk-tag">${PERK_SPECS[p].shortTag}</span>`)
+            .join('');
+        } else {
+          this.weaponPerksEl.style.display = 'none';
+        }
+      } else {
+        this.weaponCardEl.style.borderColor = '';
+        this.weaponRarityEl.style.display = 'none';
+        this.weaponPerksEl.style.display = 'none';
+      }
     }
-    this.slotPips.forEach((pip, i) => {
-      const id = WEAPON_ORDER[i];
-      if (!id) return;
-      pip.classList.toggle('unlocked', state.unlockedWeapons.has(id));
-      pip.classList.toggle('active', state.weapon?.id === id);
-    });
+
+    // 3-Slot Destiny Loadout Strip (Ship Mode) vs 11-Weapon Dev/Bakery Slot Strip
+    const slotsParent = this.slotPips[0]?.parentElement;
+    if (state.lootMode && state.loadout) {
+      if (slotsParent) slotsParent.style.display = 'none';
+      this.loadoutStripEl.style.display = 'flex';
+      const lKey = `${state.activeLoadoutSlot ?? 0}|${state.backpackCount ?? 0}|${state.loadout
+        .map((i) => (i ? `${i.uid}:${i.rarity}` : '-'))
+        .join('|')}`;
+      if (this.lastLoadoutKey !== lKey) {
+        this.lastLoadoutKey = lKey;
+        const slotsHtml = state.loadout
+          .map((item, idx) => {
+            const active = idx === (state.activeLoadoutSlot ?? 0) && Boolean(item);
+            if (!item) {
+              return `<div class="loadout-pip empty"><span class="lp-key">${idx + 1}</span><span class="lp-name">EMPTY</span></div>`;
+            }
+            const meta = RARITY_META[item.rarity];
+            return `<div class="loadout-pip ${active ? 'active' : ''}" style="border-left:4px solid ${meta.css};"><span class="lp-key">${idx + 1}</span><span class="lp-name">${item.rolledSpec.shortName}</span><span class="lp-pwr" style="color:${meta.css}">${item.power}</span></div>`;
+          })
+          .join('');
+        const bagHint = `<div class="loadout-bag-pill"><span class="kbd">I</span> GEAR (${state.backpackCount ?? 0})</div>`;
+        this.loadoutStripEl.innerHTML = slotsHtml + bagHint;
+      }
+    } else {
+      this.loadoutStripEl.style.display = 'none';
+      if (slotsParent) {
+        slotsParent.style.display = state.unlockedWeapons.size > 0 ? '' : 'none';
+      }
+      this.slotPips.forEach((pip, i) => {
+        const id = WEAPON_ORDER[i];
+        if (!id) return;
+        pip.classList.toggle('unlocked', state.unlockedWeapons.has(id));
+        pip.classList.toggle('active', state.weapon?.id === id);
+      });
+    }
+
+    // Live Active Destiny Perk Buffs (Bottom-Left)
+    const buffTags = state.activeBuffTags ?? [];
+    const bKey = buffTags.join('|');
+    if (this.lastBuffKey !== bKey) {
+      this.lastBuffKey = bKey;
+      if (buffTags.length > 0) {
+        this.perkBuffStripEl.style.display = 'flex';
+        this.perkBuffStripEl.innerHTML = buffTags
+          .map((t) => `<div class="perk-buff-chip">✦ ${t}</div>`)
+          .join('');
+      } else {
+        this.perkBuffStripEl.style.display = 'none';
+      }
+    }
 
     const chScale = ((state.isAds ? 0.65 : 1.0) + state.crosshairBloom * 0.52).toFixed(2);
     if (this.lastCrosshairScale !== chScale) {

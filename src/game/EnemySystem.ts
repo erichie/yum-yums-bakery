@@ -190,7 +190,7 @@ export interface EnemySystemCallbacks {
   };
   castWorldRay?: (origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number) => { distance: number } | null;
   isZoneVisible?: (x: number, z: number) => boolean;
-  onEnemyKilled: (enemy: EnemyInstance) => void;
+  onEnemyKilled: (enemy: EnemyInstance, wasCrit?: boolean) => void;
   onBossPhase2?: (pos: THREE.Vector3) => void;
   onBossDefeated: (pos: THREE.Vector3) => void;
   onSubtitle: (speaker: string, text: string, duration?: number) => void;
@@ -1033,7 +1033,7 @@ export class EnemySystem {
       knockDir.y = 0;
       if (knockDir.lengthSq() > 0.001) knockDir.normalize();
       else knockDir.set(0, 0, -1);
-      this.killEnemy(e, knockDir);
+      this.killEnemy(e, knockDir, isCrit);
     }
   }
 
@@ -1290,7 +1290,7 @@ export class EnemySystem {
     return 0;
   }
 
-  private killEnemy(e: EnemyInstance, knockDir?: THREE.Vector3): void {
+  private killEnemy(e: EnemyInstance, knockDir?: THREE.Vector3, wasCrit = false): void {
     e.alive = false;
     this.raycastTargetsDirty = true;
     e.aiState = 'dying';
@@ -1309,7 +1309,7 @@ export class EnemySystem {
       deathPos,
       '#ffae2b'
     );
-    this.callbacks.onEnemyKilled(e);
+    this.callbacks.onEnemyKilled(e, wasCrit);
     // Squadmate-death tactical reactions: Scavengers panic-evade, Troopers juke, Brutes enrage bull-rush, Stalkers instant re-cloak flank!
     for (const ally of this.enemies) {
       if (!ally.alive || ally.id === e.id || !ally.alerted) continue;

@@ -7,6 +7,8 @@ import { createStylizedEnvMap } from '../engine/SpiderVerseShader';
 import { assignRenderLayers } from '../engine/SceneOptimizer';
 import { PlayerController } from './PlayerController';
 import { WeaponSystem, WeaponSpec, WeaponId, WEAPON_ORDER } from './WeaponSystem';
+import { computeRangeDamageMult, WEAPON_SPECS } from './WeaponTypes';
+import { LootSystem, LootRarity, RARITY_META, MAX_LOADOUT_SLOTS } from './LootSystem';
 import { prewarmSculptedHandTextures } from './SculptedChefHand';
 import { prewarmSkinnedChefHandTextures } from './SkinnedChefHand';
 import { BakeryPrologue, BakeryTimeOfDay, Interactable } from './BakeryPrologue';
@@ -98,6 +100,24 @@ export interface CampaignDebugAPI {
     hp: number;
     position: [number, number, number];
   }>;
+  getLootState: () => {
+    loadoutSize: number;
+    activeSlot: number;
+    loadout: Array<{ uid: string; weaponId: WeaponId; rarity: LootRarity; power: number; perks: string[]; damage: number; falloffStart: number; falloffEnd: number } | null>;
+    inventory: Array<{ uid: string; weaponId: WeaponId; rarity: LootRarity; power: number; perks: string[]; damage: number; falloffStart: number; falloffEnd: number }>;
+    engramsInWorld: number;
+    shards: number;
+    shipFloorWeaponPickups: number;
+    lastShotDistance: number;
+    lastShotFalloffMult: number;
+    inventoryOpen: boolean;
+  };
+  spawnTestEngram: (pos: [number, number, number], weaponId?: WeaponId, rarity?: LootRarity) => boolean;
+  selectLoadoutSlot: (slotIdx: number) => boolean;
+  equipFromInventory: (uid: string, slotIdx: number) => boolean;
+  dismantleFromInventory: (uid: string) => boolean;
+  toggleInventory: () => boolean;
+  computeRangeFalloff: (weaponId: WeaponId, distMeters: number, isAds?: boolean) => number;
   openAllDoors: () => void;
   getEnemyCount: () => number;
   getBossState: () => {
@@ -230,7 +250,10 @@ export class Game {
   private bakery: BakeryPrologue;
   private ship: AlienShipBuilder;
   private strike: StrikeMechanics;
+  private loot: LootSystem;
   private graybox: GrayboxWorld;
+  private lastShotDistance = 0;
+  private lastShotFalloffMult = 1.0;
   private enemies: EnemySystem;
   private readonly _playerFwd = new THREE.Vector3(0, 0, -1);
   private hud: HUD;
@@ -316,6 +339,23 @@ export class Game {
         onResume: () => this.resumeGame(),
         onRespawn: () => this.respawnAtCheckpoint(),
         onCloseRecipeBook: () => this.toggleRecipeBook(),
+        onCloseInventory: () => this.toggleInventory(),
+        onSelectLoadoutSlot: (slotIdx) => {
+          this.loot.selectSlot(slotIdx);
+        },
+        onEquipFromInventory: (uid, slotIdx) => {
+          if (this.loot.equipFromInventory(uid, slotIdx)) {
+            this.audio.playPickup(false);
+          }
+        },
+        onDismantleFromInventory: (uid) => {
+          const res = this.loot.dismantleFromInventory(uid);
+          if (res.dismantled) {
+            this.audio.playMetalClang();
+            this.player.addSuperCharge(6);
+            this.hud.showToast(`DISMANTLED FOR +${res.shardsGained} CULINARY SHARDS`);
+          }
+        },
         onToggleTouch: (enabled) => {
           this.input.touchMode = enabled;
           if (!enabled) this.input.touchActive = false;
@@ -340,7 +380,33 @@ export class Game {
     this.hud.setTouchLayout(this.input.touchMode);
     this.touchControls.onPausePress = () => this.pauseGame();
     this.touchControls.onBookPress = () => this.toggleRecipeBook();
-    this.touchControls.onWeaponCycle = () => this.weapons.cycleWeapon(1);
+    this.touchControls.onInventoryPress = () => this.toggleInventory();
+    this.touchControls.onWeaponCycle = () => {
+      if (this.mode === 'ship') {
+        this.loot.cycleSlot(1);
+      } else {
+        this.weapons.cycleWeapon(1);
+      }
+    };
+
+    this.loot = new LootSystem({
+      onEngramDropped: (drop) => {
+        this.audio.playEngramDrop(RARITY_META[drop.item.rarity].tier);
+      },
+      onEngramCollected: (item, autoEquippedSlot) => {
+        this.audio.playEngramPickup(RARITY_META[item.rarity].tier);
+        this.hud.showLootFeedDrop(item, autoEquippedSlot);
+        if (autoEquippedSlot !== null && (!this.loot.getActiveItem() || this.loot.activeSlot === autoEquippedSlot || this.weapons.currentId === null)) {
+          this.loot.activeSlot = autoEquippedSlot;
+          this.syncActiveLootWeapon(true);
+        }
+        this.syncLootHudSnapshot();
+      },
+      onLoadoutChanged: () => {
+        this.syncActiveLootWeapon(false);
+        this.syncLootHudSnapshot();
+      },
+    });
 
     this.weapons = new WeaponSystem(this.scene, this.camera, this.physics, this.audio, {
       onWeaponFire: (spec, origin, dir, isHeavy) => this.handleWeaponFire(spec, origin, dir, isHeavy),
@@ -406,6 +472,17 @@ export class Game {
           ? this.bakery.queryDevTargetsInRadius(pos, radius).length > 0
           : Boolean(this.enemies.findNearestEnemyHit(pos, radius)),
       onComicPopup: (text, pos, color) => this.hud.spawnComicPopup(text, pos, this.camera, color),
+      onSelectLoadoutSlot: (slotIdx) => {
+        this.loot.selectSlot(slotIdx);
+      },
+      onCycleLoadout: (dir) => {
+        this.loot.cycleSlot(dir);
+      },
+      onReloadComplete: () => {
+        if (this.mode === 'ship' && this.loot.onReloadCompleted()) {
+          this.hud.showToast('DOUBLE BATCH ACTIVE (+28% DMG • 5s)!', 2.0);
+        }
+      },
     });
     prewarmSculptedHandTextures(this.renderer);
     prewarmSkinnedChefHandTextures(this.renderer);
@@ -485,11 +562,13 @@ export class Game {
       },
       onCraftChefKnife: () => {
         this.audio.playKnifeForge();
-        this.weapons.unlockWeapon('knife', true);
+        const starterKnife = this.loot.ensureWeaponInLoadout('knife', 'common', true);
+        this.weapons.unlockWeapon('knife', true, starterKnife.rolledSpec);
+        this.hud.showLootFeedDrop(starterKnife, 0);
         this.hud.showToast("REFORGED: PLASMA CHEF'S KNIFE! [1]");
         this.hud.showSubtitle(
           'CHEF',
-          "Back in business! Now STAB the sparking Power Cell by the barrier OR SLICE the welded West Vent Grate to escape!",
+          "Back in business! STAB the Power Cell or SLICE the West Vent — then eliminate alien guards for Destiny Weapon Engrams!",
           5.8
         );
         this.updateShipObjective();
@@ -576,12 +655,19 @@ export class Game {
       },
       onWestCouplingComplete: () => {
         this.ship.activateWestCouplingVisual();
+        this.loot.spawnEngramAt(new THREE.Vector3(-74.5, 0.2, -118.5), { rarity: 'legendary', zoneDepth: 4 });
       },
       onEastCouplingComplete: () => {
         this.ship.activateEastCouplingVisual();
+        this.loot.spawnEngramAt(new THREE.Vector3(74.5, 6.2, -112.5), { rarity: 'legendary', zoneDepth: 4 });
       },
-      onGateOpened: () => {
+      onGateOpened: (gate) => {
         this.audio.playDoorOpen();
+        if (gate === 'detention') {
+          this.loot.spawnEngramAt(new THREE.Vector3(0, 0.2, -14.0), { rarity: 'rare', zoneDepth: 2 });
+        } else if (gate === 'cargo') {
+          this.loot.spawnEngramAt(new THREE.Vector3(0, 0.2, -79.0), { rarity: 'legendary', zoneDepth: 3 });
+        }
       },
       onBossShieldShattered: () => {
         this.audio.playShieldShatter();
@@ -678,9 +764,45 @@ export class Game {
       },
       castWorldRay: (origin, dir, maxDist) => this.physics.castWorldRay(origin, dir, maxDist, this.player.collider),
       isZoneVisible: (x, z) => (this.mode === 'ship' ? this.ship.isPointInVisibleZone(x, z) : true),
-      onEnemyKilled: (e) => {
+      onEnemyKilled: (e, wasCrit = false) => {
         this.kills++;
         this.player.addSuperCharge(e.type === 'boss' ? 100 : e.type === 'brute' ? 24 : 15);
+        if (this.mode === 'ship') {
+          const perkFx = this.loot.onWeaponKill(wasCrit);
+          if (perkFx.refillFraction > 0) {
+            this.weapons.refillAmmoFraction(perkFx.refillFraction);
+          }
+          if (perkFx.grenadeRefundFraction > 0) {
+            this.player.grenadeCooldown = Math.max(
+              0,
+              this.player.grenadeCooldown - this.player.grenadeMaxCooldown * perkFx.grenadeRefundFraction
+            );
+          }
+          if (perkFx.superBonus > 0) {
+            this.player.addSuperCharge(perkFx.superBonus);
+          }
+          if (perkFx.healHp > 0) {
+            this.player.heal(perkFx.healHp);
+          }
+          if (perkFx.healShield > 0) {
+            this.player.shield = Math.min(this.player.maxShield, this.player.shield + perkFx.healShield);
+          }
+          if (perkFx.triggerDragonfly) {
+            const blastPos = e.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+            this.enemies.applyAreaDamage(blastPos, 4.5, 85, 'grenade');
+            this.audio.playSourdoughExplosion();
+            this.hud.spawnComicPopup('SUGAR RUSH!!', blastPos.clone().add(new THREE.Vector3(0, 0.8, 0)), this.camera, '#ffcb3d');
+          } else if (perkFx.triggeredLabels.length > 0) {
+            this.hud.spawnComicPopup(
+              perkFx.triggeredLabels[0],
+              e.position.clone().add(new THREE.Vector3(0, 1.8, 0)),
+              this.camera,
+              '#4ef6ff'
+            );
+          }
+          // Roll & drop a glowing 3D Destiny Engram from the defeated alien!
+          this.loot.handleEnemyDeathDrop(e.type, e.position, this.getShipZoneDepth());
+        }
       },
       onBossPhase2: (pos) => {
         if (this.mode === 'ship') {
@@ -732,7 +854,8 @@ export class Game {
         !locked &&
         !this.input.touchMode &&
         (this.mode === 'bakery' || this.mode === 'ship' || this.mode === 'graybox') &&
-        !this.hud.isRecipeBookOpen
+        !this.hud.isRecipeBookOpen &&
+        !this.hud.isInventoryOpen
       ) {
         this.pauseGame();
       }
@@ -741,7 +864,8 @@ export class Game {
     this.input.onCanvasClickRequestLock = () => {
       if (
         (this.mode === 'bakery' || this.mode === 'ship' || this.mode === 'graybox') &&
-        !this.hud.isRecipeBookOpen
+        !this.hud.isRecipeBookOpen &&
+        !this.hud.isInventoryOpen
       ) {
         this.input.requestLock();
       }
@@ -807,6 +931,24 @@ export class Game {
         this.camera.rotation.set(0, yaw, 0);
       },
       unlockAllWeapons: () => {
+        if (this.mode === 'ship') {
+          const keep = this.weapons.currentId ?? 'knife';
+          // Put knife, frosting, torch into the 3 active Destiny Loadout slots, and the remaining 8 rolled weapons in Backpack!
+          this.loot.loadout = [
+            this.loot.rollWeapon('knife', 'uncommon', 2),
+            this.loot.rollWeapon('frosting', 'rare', 3),
+            this.loot.rollWeapon('torch', 'legendary', 4),
+          ];
+          this.loot.inventory = WEAPON_ORDER.filter((w) => w !== 'knife' && w !== 'frosting' && w !== 'torch').map(
+            (w, idx) => this.loot.rollWeapon(w, idx % 3 === 0 ? 'exotic' : idx % 2 === 0 ? 'legendary' : 'rare', 4)
+          );
+          this.loot.sortInventory();
+          const keepSlot = this.loot.loadout.findIndex((i) => i?.weaponId === keep);
+          this.loot.activeSlot = keepSlot >= 0 ? keepSlot : 0;
+          this.syncActiveLootWeapon(true);
+          this.syncLootHudSnapshot();
+          return;
+        }
         const keep = this.weapons.currentId ?? 'knife';
         for (const w of WEAPON_ORDER) {
           this.weapons.unlockWeapon(w, false);
@@ -814,12 +956,42 @@ export class Game {
         this.weapons.equip(keep);
       },
       equipWeapon: (id: WeaponId) => {
+        if (this.mode === 'ship') {
+          // Check active 3-slot loadout first, then backpack inventory!
+          const lIdx = this.loot.loadout.findIndex((i) => i?.weaponId === id);
+          if (lIdx !== -1) {
+            this.loot.selectSlot(lIdx);
+            return this.weapons.currentId === id;
+          }
+          const invItem = this.loot.inventory.find((i) => i.weaponId === id);
+          if (invItem) {
+            this.loot.equipFromInventory(invItem.uid, this.loot.activeSlot);
+            return this.weapons.currentId === id;
+          }
+          return false;
+        }
         if (!this.weapons.unlocked.has(id)) return false;
         this.weapons.equip(id);
         return this.weapons.currentId === id;
       },
-      getUnlockedWeapons: () => WEAPON_ORDER.filter((w) => this.weapons.unlocked.has(w)),
-      getWeaponCount: () => this.weapons.unlocked.size,
+      getUnlockedWeapons: () => {
+        if (this.mode === 'ship') {
+          const owned = new Set<WeaponId>();
+          for (const item of this.loot.loadout) if (item) owned.add(item.weaponId);
+          for (const item of this.loot.inventory) owned.add(item.weaponId);
+          return WEAPON_ORDER.filter((w) => owned.has(w));
+        }
+        return WEAPON_ORDER.filter((w) => this.weapons.unlocked.has(w));
+      },
+      getWeaponCount: () => {
+        if (this.mode === 'ship') {
+          const owned = new Set<WeaponId>();
+          for (const item of this.loot.loadout) if (item) owned.add(item.weaponId);
+          for (const item of this.loot.inventory) owned.add(item.weaponId);
+          return owned.size;
+        }
+        return this.weapons.unlocked.size;
+      },
       triggerInteract: () => {
         const closest = this.findClosestInteractable();
         if (!closest) return false;
@@ -848,6 +1020,55 @@ export class Game {
             position: [p.x, p.y, p.z] as [number, number, number],
           };
         }),
+      getLootState: () => {
+        const fmt = (i: ReturnType<LootSystem['getActiveItem']>) =>
+          i
+            ? {
+                uid: i.uid,
+                weaponId: i.weaponId,
+                rarity: i.rarity,
+                power: i.power,
+                perks: [...i.perks],
+                damage: i.rolledSpec.damage,
+                falloffStart: i.rolledSpec.falloffStart,
+                falloffEnd: i.rolledSpec.falloffEnd,
+              }
+            : null;
+        return {
+          loadoutSize: MAX_LOADOUT_SLOTS,
+          activeSlot: this.loot.activeSlot,
+          loadout: this.loot.loadout.map((i) => fmt(i)),
+          inventory: this.loot.inventory.map((i) => fmt(i)!),
+          engramsInWorld: this.loot.engrams.length,
+          shards: this.loot.shards,
+          shipFloorWeaponPickups: this.ship.pickups.filter((p) => p.kind === 'weapon').length,
+          lastShotDistance: this.lastShotDistance,
+          lastShotFalloffMult: this.lastShotFalloffMult,
+          inventoryOpen: this.hud.isInventoryOpen,
+        };
+      },
+      spawnTestEngram: (pos, weaponId, rarity) => {
+        return Boolean(
+          this.loot.spawnEngramAt(new THREE.Vector3(pos[0], pos[1], pos[2]), {
+            weaponId,
+            rarity,
+            zoneDepth: this.getShipZoneDepth(),
+          })
+        );
+      },
+      selectLoadoutSlot: (slotIdx) => Boolean(this.loot.selectSlot(slotIdx)),
+      equipFromInventory: (uid, slotIdx) => this.loot.equipFromInventory(uid, slotIdx),
+      dismantleFromInventory: (uid) => this.loot.dismantleFromInventory(uid).dismantled,
+      toggleInventory: () => {
+        this.toggleInventory();
+        return this.hud.isInventoryOpen;
+      },
+      computeRangeFalloff: (weaponId, distMeters, isAds = false) => {
+        const active = this.loot.getActiveItem();
+        const spec = active && active.weaponId === weaponId ? active.rolledSpec : WEAPON_SPECS[weaponId];
+        const rf = active && active.weaponId === weaponId ? this.loot.getRangefinderAdsBonus(isAds) : 1.0;
+        return computeRangeDamageMult(spec, distMeters, isAds, rf);
+      },
       openAllDoors: () => {
         if (this.mode === 'graybox') {
           this.graybox.openAllDoors();
@@ -1317,7 +1538,10 @@ export class Game {
     this.scene.remove(this.ship.group);
     this.ship.dispose();
     this.strike.dispose();
+    this.loot.dispose();
     this.graybox?.dispose();
+    this.weapons.loadoutMode = false;
+    this.weapons.reloadSpeedMult = 1.0;
     this.weapons.clearEffects();
     this.weapons.clearAllUnlocked();
     this.enemies.clear();
@@ -1540,6 +1764,8 @@ export class Game {
     this.weapons.clearAllUnlocked();
     this.ship.build(this.scene, this.physics);
     this.strike.build(this.scene, this.camera, this.physics);
+    this.loot.reset(this.scene);
+    this.weapons.loadoutMode = true;
     this.enemies.populateStrikeCampaign();
     assignRenderLayers(this.camera);
     this.post.invalidateShadows();
@@ -1568,11 +1794,18 @@ export class Game {
       this.ship.openHoldingCell(true);
       this.ship.openVentGrate(true);
       this.strike.openAllGates();
-      this.weapons.unlockWeapon('knife', false);
-      this.weapons.unlockWeapon('frosting', true);
-      this.weapons.unlockWeapon('mixer', false);
-      this.weapons.unlockWeapon('boomerang', false);
-      this.weapons.unlockWeapon('waffle', false);
+      this.loot.loadout = [
+        this.loot.rollWeapon('knife', 'uncommon', 2),
+        this.loot.rollWeapon('frosting', 'rare', 3),
+        this.loot.rollWeapon('mixer', 'rare', 3),
+      ];
+      this.loot.inventory = [
+        this.loot.rollWeapon('boomerang', 'uncommon', 2),
+        this.loot.rollWeapon('waffle', 'rare', 3),
+      ];
+      this.loot.activeSlot = 1;
+      this.syncActiveLootWeapon(true);
+      this.syncLootHudSnapshot();
       this.collectedPages.add(1);
       this.collectedPages.add(2);
       this.collectedPages.add(3);
@@ -1584,14 +1817,19 @@ export class Game {
       this.ship.openHoldingCell(true);
       this.ship.openVentGrate(true);
       this.strike.openAllGates();
-      this.weapons.unlockWeapon('knife', false);
-      this.weapons.unlockWeapon('frosting', false);
-      this.weapons.unlockWeapon('mixer', false);
-      this.weapons.unlockWeapon('boomerang', false);
-      this.weapons.unlockWeapon('waffle', false);
-      this.weapons.unlockWeapon('cookie', false);
-      this.weapons.unlockWeapon('rollingpin', false);
-      this.weapons.unlockWeapon('torch', true);
+      this.loot.loadout = [
+        this.loot.rollWeapon('frosting', 'rare', 4),
+        this.loot.rollWeapon('torch', 'legendary', 4),
+        this.loot.rollWeapon('cookie', 'legendary', 4),
+      ];
+      this.loot.inventory = [
+        this.loot.rollWeapon('knife', 'rare', 3),
+        this.loot.rollWeapon('mixer', 'rare', 3),
+        this.loot.rollWeapon('rollingpin', 'legendary', 4),
+      ];
+      this.loot.activeSlot = 1;
+      this.syncActiveLootWeapon(true);
+      this.syncLootHudSnapshot();
       for (const p of [1, 2, 3, 4, 5]) this.collectedPages.add(p);
       spawnPos = new THREE.Vector3(26, 0.2, -104);
       spawnYaw = -Math.PI / 2;
@@ -1601,9 +1839,21 @@ export class Game {
       this.ship.openVentGrate(true);
       this.strike.openAllGates();
       this.ship.unlockNorthDoor(true);
-      for (const w of WEAPON_ORDER) {
-        this.weapons.unlockWeapon(w, w === 'frosting');
-      }
+      this.loot.loadout = [
+        this.loot.rollWeapon('frosting', 'exotic', 6),
+        this.loot.rollWeapon('torch', 'legendary', 6),
+        this.loot.rollWeapon('cookie', 'exotic', 6),
+      ];
+      this.loot.inventory = [
+        this.loot.rollWeapon('knife', 'legendary', 5),
+        this.loot.rollWeapon('shotgun', 'legendary', 5),
+        this.loot.rollWeapon('mixer', 'legendary', 5),
+        this.loot.rollWeapon('siphon', 'exotic', 6),
+        this.loot.rollWeapon('boomerang', 'rare', 4),
+      ];
+      this.loot.activeSlot = 0;
+      this.syncActiveLootWeapon(true);
+      this.syncLootHudSnapshot();
       for (const p of [1, 2, 3, 4, 5, 6]) this.collectedPages.add(p);
       this.player.superCharge = 100;
       spawnPos = new THREE.Vector3(0, 3.2, -189.2);
@@ -2039,6 +2289,17 @@ export class Game {
       const strikeTargets = this.mode === 'ship' ? this.strike.getShootableTargets() : [];
       const strikeHits = strikeTargets.length > 0 ? this.raycaster.intersectObjects(strikeTargets, false) : [];
       const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
+      const rangefinderMult = this.mode === 'ship' ? this.loot.getRangefinderAdsBonus(this.weapons.isAds) : 1.0;
+      const ammoRatio = spec.magSize > 0 ? this.weapons.ammo[spec.id] / spec.magSize : 1.0;
+      const computeShotDamage = (hitPoint: THREE.Vector3, isEliteOrBoss: boolean, multOverride = 1.0): number => {
+        const dist = origin.distanceTo(hitPoint);
+        const falloff = computeRangeDamageMult(spec, dist, this.weapons.isAds, rangefinderMult);
+        this.lastShotDistance = dist;
+        this.lastShotFalloffMult = falloff;
+        const perkMult =
+          this.mode === 'ship' ? this.loot.getActiveDamageBonusMult({ isEliteOrBoss, ammoRatio }) : 1.0;
+        return spec.damage * (isHeavyAlt ? 1.75 : 1.0) * superMult * falloff * perkMult * multOverride;
+      };
 
       // Prioritize closer hit between Strike Pylons/Shield Drones and Alien Enemies!
       const strikeCloser =
@@ -2047,7 +2308,7 @@ export class Game {
       if (strikeCloser) {
         const sh = strikeHits[0];
         const targetId = sh.object.userData.strikeTargetId as string;
-        const dmg = spec.damage * (isHeavyAlt ? 1.75 : 1.0) * superMult;
+        const dmg = computeShotDamage(sh.point, true);
         this.strike.damageTarget(targetId, dmg, sh.point);
         endPoint = sh.point;
         hitEnemy = true;
@@ -2058,7 +2319,9 @@ export class Game {
           if (pierced.has(enemyId)) continue;
           pierced.add(enemyId);
           const critAdjust = part === 'head' ? 2.2 / 1.95 : 1.0;
-          const dmg = spec.damage * superMult * critAdjust;
+          const targetEnemy = this.enemies.enemies.find((en) => en.id === enemyId);
+          const isElite = targetEnemy?.type === 'boss' || targetEnemy?.type === 'brute';
+          const dmg = computeShotDamage(h.point, Boolean(isElite), critAdjust);
           this.enemies.damageEnemy(enemyId, part, dmg, 'cookie', h.point);
           endPoint = h.point;
           hitEnemy = true;
@@ -2067,7 +2330,9 @@ export class Game {
       } else if (hits.length > 0) {
         const h = hits[0];
         const { enemyId, part } = h.object.userData as { enemyId: string; part: 'head' | 'body' | 'shield' };
-        const dmg = spec.damage * (isHeavyAlt ? 1.75 : 1.0) * superMult;
+        const targetEnemy = this.enemies.enemies.find((en) => en.id === enemyId);
+        const isElite = targetEnemy?.type === 'boss' || targetEnemy?.type === 'brute';
+        const dmg = computeShotDamage(h.point, Boolean(isElite));
         this.enemies.damageEnemy(enemyId, part, dmg, spec.id, h.point);
         endPoint = h.point;
         hitEnemy = true;
@@ -2086,10 +2351,11 @@ export class Game {
                 const meleeWallHit = this.physics.castWorldRay(origin, toEDir, dist - 0.15, this.player.collider);
                 if (meleeWallHit) continue;
               }
+              const isElite = e.type === 'boss' || e.type === 'brute';
               this.enemies.damageEnemy(
                 e.id,
                 'body',
-                spec.damage * (isHeavyAlt ? 1.75 : 1.0) * superMult,
+                computeShotDamage(targetCenter, isElite),
                 spec.id,
                 targetCenter
               );
@@ -2108,7 +2374,7 @@ export class Game {
               if (toSt.divideScalar(Math.max(1e-5, dist)).dot(dir) > 0.58) {
                 this.strike.damageTarget(
                   st.userData.strikeTargetId as string,
-                  spec.damage * (isHeavyAlt ? 1.75 : 1.0) * superMult,
+                  computeShotDamage(stPos, true),
                   stPos
                 );
                 hitEnemy = true;
@@ -2170,8 +2436,68 @@ export class Game {
     this.mode = this.previousActiveMode;
     this.hud.showPause(false);
     this.hud.setRecipeBookOpen(false);
+    this.hud.setInventoryOpen(false);
     this.input.requestLock();
     this.touchControls.setVisible(!this.cellCutsceneActive);
+  }
+
+  private getShipZoneDepth(): number {
+    const p = this.player.position;
+    if (p.z < -184) return 6;
+    if (p.z < -126) return 5;
+    if (p.x < -22 || p.x > 22) return 4;
+    if (p.z < -82) return 3;
+    if (p.z < -26) return 2;
+    return 1;
+  }
+
+  private syncActiveLootWeapon(refillMag = false): void {
+    const active = this.loot.getActiveItem();
+    if (!active) {
+      this.weapons.clearAllUnlocked();
+      return;
+    }
+    this.weapons.unlocked.add(active.weaponId);
+    if (refillMag || this.weapons.ammo[active.weaponId] === undefined) {
+      this.weapons.ammo[active.weaponId] = active.rolledSpec.magSize;
+    } else if (this.weapons.ammo[active.weaponId] > active.rolledSpec.magSize) {
+      this.weapons.ammo[active.weaponId] = active.rolledSpec.magSize;
+    }
+    this.weapons.equip(active.weaponId, active.rolledSpec);
+  }
+
+  private syncLootHudSnapshot(): void {
+    this.hud.syncLootInventory({
+      loadout: this.loot.loadout,
+      activeSlot: this.loot.activeSlot,
+      inventory: this.loot.inventory,
+      shards: this.loot.shards,
+    });
+  }
+
+  private toggleInventory(): void {
+    if (this.mode !== 'ship' && !(this.mode === 'paused' && this.previousActiveMode === 'ship')) {
+      return;
+    }
+    if (this.hud.isInventoryOpen) {
+      this.hud.setInventoryOpen(false);
+      if (this.mode === 'paused') {
+        this.resumeGame();
+      } else {
+        this.input.requestLock();
+        this.touchControls.setVisible(!this.cellCutsceneActive);
+      }
+    } else {
+      if (this.mode === 'ship') {
+        this.previousActiveMode = 'ship';
+        this.mode = 'paused';
+      }
+      this.input.exitLock();
+      this.touchControls.setVisible(false);
+      this.hud.showPause(false);
+      this.syncLootHudSnapshot();
+      this.hud.setInventoryOpen(true);
+    }
   }
 
   private toggleRecipeBook(): void {
@@ -2316,11 +2642,21 @@ export class Game {
     // Global menu shortcuts
     let shortcutConsumed = false;
     if (this.input.wasPressed('Tab') || this.input.wasPressed('KeyJ')) {
+      if (this.hud.isInventoryOpen) this.hud.setInventoryOpen(false);
       this.toggleRecipeBook();
       shortcutConsumed = true;
     }
-    if (this.input.wasPressed('KeyP') || (this.input.wasPressed('Escape') && this.hud.isRecipeBookOpen)) {
-      if (this.hud.isRecipeBookOpen) this.toggleRecipeBook();
+    if (this.input.wasPressed('KeyI')) {
+      if (this.hud.isRecipeBookOpen) this.hud.setRecipeBookOpen(false);
+      this.toggleInventory();
+      shortcutConsumed = true;
+    }
+    if (
+      this.input.wasPressed('KeyP') ||
+      (this.input.wasPressed('Escape') && (this.hud.isRecipeBookOpen || this.hud.isInventoryOpen))
+    ) {
+      if (this.hud.isInventoryOpen) this.toggleInventory();
+      else if (this.hud.isRecipeBookOpen) this.toggleRecipeBook();
       else if (this.mode === 'paused') this.resumeGame();
       else if (this.mode === 'bakery' || this.mode === 'ship' || this.mode === 'graybox') this.pauseGame();
       shortcutConsumed = true;
@@ -2540,10 +2876,12 @@ export class Game {
           this._playerFwd.set(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
           this.enemies.bossImmune = this.strike.bossShieldActive;
           this.enemies.bossVulnerable = this.strike.bossVulnerableTimer > 0;
+          this.weapons.reloadSpeedMult = this.loot.getReloadSpeedMult();
           this.enemies.update(dt, this.player.position, this._playerFwd);
           const activeBoss = this.enemies.getBoss();
           const moveSpeedSq = this.player.velocity.x * this.player.velocity.x + this.player.velocity.z * this.player.velocity.z;
           this.strike.update(dt, this.player.position, activeBoss ? activeBoss.position : null, moveSpeedSq > 0.3, this.player.isSprinting);
+          this.loot.update(dt, this.player.position);
           this.updateShipZoneAndTriggers();
 
           // Adaptive horror <-> combat <-> boss music!
@@ -2594,6 +2932,12 @@ export class Game {
           this.mode === 'ship' && !this.cellCutsceneActive
             ? this.strike.getRelicCarryHudStatus()
             : undefined,
+        lootMode: this.mode === 'ship',
+        loadout: this.mode === 'ship' ? this.loot.loadout : undefined,
+        activeLoadoutSlot: this.mode === 'ship' ? this.loot.activeSlot : 0,
+        activeLootItem: this.mode === 'ship' ? this.loot.getActiveItem() : null,
+        activeBuffTags: this.mode === 'ship' ? this.loot.getActiveBuffTags() : [],
+        backpackCount: this.mode === 'ship' ? this.loot.inventory.length : 0,
         bubbles: this.mode === 'ship' ? this.ship.bubbles : this.mode === 'bakery' ? this.bakery.bubbles : [],
         playerPos: this.player.position,
       });

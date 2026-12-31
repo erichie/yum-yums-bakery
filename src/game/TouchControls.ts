@@ -52,6 +52,7 @@ export class TouchControls {
   private input: InputManager;
   public onPausePress?: () => void;
   public onBookPress?: () => void;
+  public onInventoryPress?: () => void;
   public onWeaponCycle?: () => void;
 
   constructor(container: HTMLElement, input: InputManager) {
@@ -513,7 +514,7 @@ export class TouchControls {
       },
     });
 
-    // Top-right compact BOOK & MENU pills
+    // Top-right compact GEAR, BOOK & MENU pills
     makeMiniPill('MENU', 'right: 12px; top: 40px; width: 52px; height: 26px; font-size: 0.76rem;', {
       onTap: () => this.onPausePress?.(),
     });
@@ -521,6 +522,11 @@ export class TouchControls {
       onTap: () => this.onBookPress?.(),
       bg: 'rgba(255, 174, 43, 0.9)',
       color: '#0a0914',
+    });
+    makeMiniPill('GEAR', 'right: 122px; top: 40px; width: 48px; height: 26px; font-size: 0.76rem;', {
+      onTap: () => this.onInventoryPress?.(),
+      bg: 'rgba(181, 92, 255, 0.92)',
+      color: '#fff6e5',
     });
 
     // Center-bottom compact Interact prompt button
