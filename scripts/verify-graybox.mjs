@@ -297,8 +297,8 @@ async function run() {
 
       assert(titleInfo.canvasWidth >= 1200 && titleInfo.canvasHeight >= 700, 'Canvas should fill 1280x720 viewport');
       assert(
-        titleInfo.buttons.some((text) => /gray-?box\s*blockout/i.test(text)),
-        `Expected GRAY-BOX BLOCKOUT button in .menu-actions, got: ${JSON.stringify(titleInfo.buttons)}`
+        titleInfo.buttons.some((text) => /skip\s*to\s*alien\s*ship/i.test(text)),
+        `Expected SKIP TO ALIEN SHIP button in .menu-actions, got: ${JSON.stringify(titleInfo.buttons)}`
       );
       assert(titleInfo.chapterCards === 4, `Expected 4 .chapter-card items, got ${titleInfo.chapterCards}`);
       console.log(`  Title screen verified: .menu-actions=${JSON.stringify(titleInfo.buttons)}`);

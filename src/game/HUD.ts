@@ -239,7 +239,7 @@ export class HUD {
         </p>
         <div class="menu-actions">
           <button class="comic-btn" id="btn-play-campaign">PLAY FULL CAMPAIGN</button>
-          <button class="comic-btn secondary" id="btn-play-graybox">GRAY-BOX BLOCKOUT</button>
+          <button class="comic-btn secondary" id="btn-skip-to-ship">SKIP TO ALIEN SHIP</button>
           <button class="comic-btn secondary" id="btn-toggle-touch-title">
             MOBILE TOUCH: ${initialTouchMode ? 'ON' : 'OFF'}
           </button>
@@ -408,8 +408,8 @@ export class HUD {
       this.callbacks.onStartChapter('bakery');
     });
 
-    this.root.querySelector('#btn-play-graybox')!.addEventListener('click', () => {
-      this.callbacks.onStartGraybox('bakery');
+    this.root.querySelector('#btn-skip-to-ship')!.addEventListener('click', () => {
+      this.callbacks.onStartChapter('detention');
     });
 
     this.root.querySelector('#btn-dev-bakery')!.addEventListener('click', () => {
