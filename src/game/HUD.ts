@@ -3,6 +3,7 @@ import { RECIPE_PAGES } from './NarrativeData';
 import { WEAPON_ORDER, WEAPON_SPECS, WeaponId, WeaponSpec } from './WeaponSystem';
 import { WorldBubbleAnchor } from './AlienShipBuilder';
 import { GrayboxWing } from './GrayboxWorld';
+import type { StrikeHudStatus, RelicCarryHudStatus } from './StrikeMechanics';
 
 export type ChapterId = 'bakery' | 'dev_bakery' | 'detention' | 'messhall' | 'hydroponics' | 'bridge';
 
@@ -57,6 +58,14 @@ export class HUD {
   private bossBar!: HTMLDivElement;
   private bossFill!: HTMLDivElement;
   private bossPhaseText!: HTMLSpanElement;
+  private strikeEncounterBar!: HTMLDivElement;
+  private strikeEncounterTitle!: HTMLDivElement;
+  private strikeEncounterSub!: HTMLDivElement;
+  private strikeEncounterTrack!: HTMLDivElement;
+  private strikeEncounterFill!: HTMLDivElement;
+  private relicCarryPill!: HTMLDivElement;
+  private relicCarryLabel!: HTMLDivElement;
+  private relicCarryHint!: HTMLDivElement;
   private grayboxWingPill!: HTMLButtonElement;
 
   private waypointEl!: HTMLDivElement;
@@ -93,6 +102,8 @@ export class HUD {
   private lastOnTarget: boolean | null = null;
   private lastBossPhaseText = '';
   private lastBossWidth = '';
+  private lastStrikeKey = '';
+  private lastRelicKey = '';
   private lastScreenFlashKey = '';
 
   private currentWaypoint: { pos: THREE.Vector3; label: string } | null = null;
@@ -166,6 +177,17 @@ export class HUD {
           <span id="boss-phase-text">PHASE I</span>
         </div>
         <div class="boss-track"><div class="boss-fill" id="boss-fill" style="width:100%"></div></div>
+      </div>
+
+      <div id="strike-encounter-bar">
+        <div class="strike-enc-title" id="strike-enc-title">DETENTION AIRLOCK SEALED</div>
+        <div class="strike-enc-track" id="strike-enc-track"><div class="strike-enc-fill" id="strike-enc-fill" style="width:0%"></div></div>
+        <div class="strike-enc-sub" id="strike-enc-sub">DESTROY BOTH CATWALK TETHER PYLONS</div>
+      </div>
+
+      <div id="relic-carry-pill">
+        <div class="relic-label" id="relic-carry-label">CARRYING RELIC ORB</div>
+        <div class="relic-hint" id="relic-carry-hint">[E] DUNK • [LMB] THROW • [Q] DROP</div>
       </div>
 
       <button type="button" id="graybox-wing-pill" class="graybox-wing-pill">
@@ -355,6 +377,14 @@ export class HUD {
     this.bossBar = this.root.querySelector('#boss-bar')!;
     this.bossFill = this.root.querySelector('#boss-fill')!;
     this.bossPhaseText = this.root.querySelector('#boss-phase-text')!;
+    this.strikeEncounterBar = this.root.querySelector('#strike-encounter-bar')!;
+    this.strikeEncounterTitle = this.root.querySelector('#strike-enc-title')!;
+    this.strikeEncounterSub = this.root.querySelector('#strike-enc-sub')!;
+    this.strikeEncounterTrack = this.root.querySelector('#strike-enc-track')!;
+    this.strikeEncounterFill = this.root.querySelector('#strike-enc-fill')!;
+    this.relicCarryPill = this.root.querySelector('#relic-carry-pill')!;
+    this.relicCarryLabel = this.root.querySelector('#relic-carry-label')!;
+    this.relicCarryHint = this.root.querySelector('#relic-carry-hint')!;
     this.grayboxWingPill = this.root.querySelector('#graybox-wing-pill')!;
 
     this.waypointEl = this.root.querySelector('#waypoint-marker')!;
@@ -674,6 +704,9 @@ export class HUD {
       unlockedWeapons: Set<WeaponId>;
       bossHpRatio: number | null;
       bossPhase: number;
+      bossImmune?: boolean;
+      strikeStatus?: StrikeHudStatus;
+      relicStatus?: RelicCarryHudStatus;
       bubbles: WorldBubbleAnchor[];
       playerPos: THREE.Vector3;
     }
@@ -771,13 +804,60 @@ export class HUD {
         this.lastBossWidth = bw;
         this.bossFill.style.width = bw;
       }
-      const bp = state.bossPhase === 3 ? 'PHASE III • ENRAGED' : state.bossPhase === 2 ? 'PHASE II • SUPERNOVA' : 'PHASE I';
+      const bp = state.bossImmune
+        ? 'PHASE II • SHIELDED (IMMUNE!)'
+        : state.bossPhase === 3
+          ? 'PHASE III • ENRAGED'
+          : state.bossPhase === 2
+            ? 'PHASE II • SUPERNOVA'
+            : 'PHASE I';
       if (this.lastBossPhaseText !== bp) {
         this.lastBossPhaseText = bp;
         this.bossPhaseText.textContent = bp;
       }
     } else {
       this.bossBar.classList.remove('visible');
+    }
+
+    // Destiny Strike Encounter Tracker Bar
+    const st = state.strikeStatus;
+    const stPct = st && st.active ? Math.max(0, Math.min(100, Math.round((st.progress ?? 0) * 100))) : -1;
+    const stKey = st && st.active ? `${st.title}|${st.sub}|${stPct}|${st.accent}|${state.bossHpRatio !== null ? '1' : '0'}` : 'OFF';
+    if (this.lastStrikeKey !== stKey) {
+      this.lastStrikeKey = stKey;
+      if (st && st.active) {
+        this.strikeEncounterBar.classList.add('visible');
+        this.strikeEncounterBar.classList.toggle('below-boss', state.bossHpRatio !== null);
+        this.strikeEncounterBar.style.borderColor = st.accent;
+        this.strikeEncounterTitle.textContent = st.title;
+        this.strikeEncounterTitle.style.color = st.accent;
+        this.strikeEncounterSub.textContent = st.sub;
+        if (st.progress >= 0) {
+          this.strikeEncounterTrack.style.display = 'block';
+          this.strikeEncounterFill.style.width = `${stPct}%`;
+          this.strikeEncounterFill.style.background = st.accent;
+        } else {
+          this.strikeEncounterTrack.style.display = 'none';
+        }
+      } else {
+        this.strikeEncounterBar.classList.remove('visible', 'below-boss');
+      }
+    }
+
+    // Destiny Held Relic Orb Banner
+    const rc = state.relicStatus;
+    const rcKey = rc && rc.carrying ? `${rc.label}|${rc.hint}|${rc.accent}` : 'OFF';
+    if (this.lastRelicKey !== rcKey) {
+      this.lastRelicKey = rcKey;
+      if (rc && rc.carrying) {
+        this.relicCarryPill.classList.add('visible');
+        this.relicCarryPill.style.borderColor = rc.accent;
+        this.relicCarryLabel.textContent = rc.label;
+        this.relicCarryLabel.style.color = rc.accent;
+        this.relicCarryHint.textContent = rc.hint;
+      } else {
+        this.relicCarryPill.classList.remove('visible');
+      }
     }
 
     // Timers

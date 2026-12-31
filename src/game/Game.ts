@@ -11,6 +11,7 @@ import { prewarmSculptedHandTextures } from './SculptedChefHand';
 import { prewarmSkinnedChefHandTextures } from './SkinnedChefHand';
 import { BakeryPrologue, BakeryTimeOfDay, Interactable } from './BakeryPrologue';
 import { AlienShipBuilder } from './AlienShipBuilder';
+import { StrikeMechanics, type RelicKind } from './StrikeMechanics';
 import { GrayboxWorld, GrayboxWing } from './GrayboxWorld';
 import { EnemySystem, type EnemyType, type VignettePose } from './EnemySystem';
 import { HUD, ChapterId } from './HUD';
@@ -70,6 +71,15 @@ export interface CampaignDebugAPI {
     northDoorOpen: boolean;
     bossTriggered: boolean;
     escapeUnlocked: boolean;
+    detentionGateOpen: boolean;
+    detentionPylonsDestroyed: number;
+    cargoGateOpen: boolean;
+    cargoOrbsDunked: number;
+    carriedRelic: RelicKind | null;
+    westOverclockActive: boolean;
+    eastSyncActive: boolean;
+    bossShieldActive: boolean;
+    bossShieldBrokenCount: number;
   };
   skipCellCutscene: () => void;
   setCellCutsceneTime: (t: number) => void;
@@ -79,6 +89,15 @@ export interface CampaignDebugAPI {
   getUnlockedWeapons: () => WeaponId[];
   getWeaponCount: () => number;
   triggerInteract: () => boolean;
+  throwCarriedRelic: () => boolean;
+  damageStrikeTarget: (id: string, amount: number) => boolean;
+  getStrikeTargets: () => Array<{
+    id: string;
+    role: string;
+    alive: boolean;
+    hp: number;
+    position: [number, number, number];
+  }>;
   openAllDoors: () => void;
   getEnemyCount: () => number;
   getBossState: () => {
@@ -210,6 +229,7 @@ export class Game {
   private weapons: WeaponSystem;
   private bakery: BakeryPrologue;
   private ship: AlienShipBuilder;
+  private strike: StrikeMechanics;
   private graybox: GrayboxWorld;
   private enemies: EnemySystem;
   private readonly _playerFwd = new THREE.Vector3(0, 0, -1);
@@ -334,6 +354,14 @@ export class Game {
           }
         } else {
           this.enemies.applyAreaDamage(pos, radius, damage * superMult, source);
+          if (this.mode === 'ship') {
+            for (const proxy of this.strike.getShootableTargets()) {
+              const targetPos = proxy.getWorldPosition(new THREE.Vector3());
+              if (targetPos.distanceTo(pos) <= radius + 1.4) {
+                this.strike.damageTarget(proxy.userData.strikeTargetId as string, damage * superMult, targetPos);
+              }
+            }
+          }
           if (!(this.mode === 'ship' && this.player.position.z > 6.0 && !this.ship.cellEscaped)) {
             this.enemies.alertSound(pos, 26);
           }
@@ -505,6 +533,69 @@ export class Game {
       onToast: (m) => this.hud.showToast(m),
     });
 
+    this.strike = new StrikeMechanics({
+      onSpawnEnemy: (type, pos) => {
+        const spawned = this.enemies.spawn(type, pos, 36);
+        spawned.alerted = true;
+      },
+      onAreaDamage: (center, radius, damage) => {
+        this.enemies.applyAreaDamage(center, radius, damage, 'grenade');
+        this.enemies.alertSound(center, 28);
+      },
+      queryEnemyHit: (pos, radius) => Boolean(this.enemies.findNearestEnemyHit(pos, radius)),
+      onToast: (msg, dur) => this.hud.showToast(msg, dur),
+      onSubtitle: (s, t, d) => this.hud.showSubtitle(s, t, d),
+      onComicPopup: (text, pos, color) => this.hud.spawnComicPopup(text, pos, this.camera, color),
+      onDamageNumber: (amt, crit, pos) => this.hud.spawnDamageNumber(amt, crit, pos, this.camera),
+      onHitConfirm: (crit, kill) => {
+        this.hud.showHitmarker(crit, kill);
+        if (crit || kill) this.hitstopTimer = 0.024;
+      },
+      onRelicPickup: () => {
+        this.audio.playRelicPickup();
+        this.weapons.setViewmodelVisible(false);
+      },
+      onRelicDunk: () => {
+        this.audio.playRelicDunk();
+        this.weapons.setViewmodelVisible(true);
+        this.player.screenShake = Math.min(0.42, this.player.screenShake + 0.24);
+      },
+      onRelicThrow: () => {
+        this.audio.playRelicThrow();
+        this.weapons.setViewmodelVisible(true);
+        this.player.screenShake = Math.min(0.32, this.player.screenShake + 0.14);
+      },
+      onRelicExplode: () => {
+        this.audio.playSourdoughExplosion();
+        this.player.screenShake = Math.min(0.42, this.player.screenShake + 0.22);
+      },
+      onPylonShatter: (_pos, isFinal) => {
+        this.audio.playPlasmaCut(isFinal);
+        this.audio.playSourdoughExplosion();
+        this.player.screenShake = Math.min(0.38, this.player.screenShake + 0.18);
+      },
+      onWestCouplingComplete: () => {
+        this.ship.activateWestCouplingVisual();
+      },
+      onEastCouplingComplete: () => {
+        this.ship.activateEastCouplingVisual();
+      },
+      onGateOpened: () => {
+        this.audio.playDoorOpen();
+      },
+      onBossShieldShattered: () => {
+        this.audio.playShieldShatter();
+        this.enemies.staggerBossFromShieldBreak();
+        this.player.screenShake = Math.min(0.42, this.player.screenShake + 0.3);
+      },
+      onScreenFlash: (color, opacity) => {
+        this.hud.setScreenFlash(color, opacity);
+      },
+      onObjectiveDirty: () => {
+        this.updateShipObjective();
+      },
+    });
+
     this.graybox = new GrayboxWorld({
       onPickupPage: (pageId) => this.handlePagePickup(pageId),
       onPickupMedkit: () => {
@@ -591,8 +682,16 @@ export class Game {
         this.kills++;
         this.player.addSuperCharge(e.type === 'boss' ? 100 : e.type === 'brute' ? 24 : 15);
       },
+      onBossPhase2: (pos) => {
+        if (this.mode === 'ship') {
+          this.strike.activateBossShield(pos);
+        }
+      },
       onBossDefeated: (pos) => {
         this.hitstopTimer = 0.08;
+        if (this.mode === 'ship' && this.strike.bossShieldActive) {
+          this.strike.shatterBossShield(pos);
+        }
         if (this.mode === 'graybox') {
           this.graybox.spawnPagePickup(7, pos.clone().add(new THREE.Vector3(0, 1.3, 0)));
           this.graybox.unlockEscapePod();
@@ -683,6 +782,15 @@ export class Game {
         northDoorOpen: this.ship.northDoorOpen,
         bossTriggered: this.ship.bossTriggered,
         escapeUnlocked: this.ship.escapeUnlocked,
+        detentionGateOpen: this.strike.detentionGateOpen,
+        detentionPylonsDestroyed: this.strike.detentionPylonsDestroyed,
+        cargoGateOpen: this.strike.cargoGateOpen,
+        cargoOrbsDunked: this.strike.cargoOrbsDunked,
+        carriedRelic: this.strike.carriedRelic ? this.strike.carriedRelic.kind : null,
+        westOverclockActive: this.strike.westOverclockActive,
+        eastSyncActive: this.strike.eastSyncActive,
+        bossShieldActive: this.strike.bossShieldActive,
+        bossShieldBrokenCount: this.strike.bossShieldBrokenCount,
       }),
       skipCellCutscene: () => this.endCellCutscene(true),
       setCellCutsceneTime: (t: number) => {
@@ -719,11 +827,33 @@ export class Game {
         closest.onInteract();
         return true;
       },
+      throwCarriedRelic: () => {
+        if (!this.strike.carriedRelic) return false;
+        return this.strike.throwCarriedRelic(this.player.getEyePosition(), this.player.getForward());
+      },
+      damageStrikeTarget: (id: string, amount: number) => {
+        const proxy = this.strike.getShootableTargets().find((m) => m.userData.strikeTargetId === id);
+        if (!proxy) return false;
+        const pos = proxy.getWorldPosition(new THREE.Vector3());
+        return this.strike.damageTarget(id, amount, pos);
+      },
+      getStrikeTargets: () =>
+        this.strike.getShootableTargets().map((m) => {
+          const p = m.getWorldPosition(new THREE.Vector3());
+          return {
+            id: m.userData.strikeTargetId as string,
+            role: (m.userData.strikeTargetRole as string) ?? 'unknown',
+            alive: true,
+            hp: (m.userData.strikeTargetHp as number) ?? 0,
+            position: [p.x, p.y, p.z] as [number, number, number],
+          };
+        }),
       openAllDoors: () => {
         if (this.mode === 'graybox') {
           this.graybox.openAllDoors();
         } else {
           this.ship.openAllDoors();
+          this.strike.openAllGates();
         }
       },
       getEnemyCount: () => this.enemies.enemies.filter((e) => e.alive).length,
@@ -1186,6 +1316,7 @@ export class Game {
     this.bakery.dispose();
     this.scene.remove(this.ship.group);
     this.ship.dispose();
+    this.strike.dispose();
     this.graybox?.dispose();
     this.weapons.clearEffects();
     this.weapons.clearAllUnlocked();
@@ -1408,6 +1539,7 @@ export class Game {
     this.clearActiveWorlds();
     this.weapons.clearAllUnlocked();
     this.ship.build(this.scene, this.physics);
+    this.strike.build(this.scene, this.camera, this.physics);
     this.enemies.populateStrikeCampaign();
     assignRenderLayers(this.camera);
     this.post.invalidateShadows();
@@ -1435,6 +1567,7 @@ export class Game {
       this.ship.assembleChefKnife(true);
       this.ship.openHoldingCell(true);
       this.ship.openVentGrate(true);
+      this.strike.openAllGates();
       this.weapons.unlockWeapon('knife', false);
       this.weapons.unlockWeapon('frosting', true);
       this.weapons.unlockWeapon('mixer', false);
@@ -1450,6 +1583,7 @@ export class Game {
       this.ship.assembleChefKnife(true);
       this.ship.openHoldingCell(true);
       this.ship.openVentGrate(true);
+      this.strike.openAllGates();
       this.weapons.unlockWeapon('knife', false);
       this.weapons.unlockWeapon('frosting', false);
       this.weapons.unlockWeapon('mixer', false);
@@ -1465,6 +1599,7 @@ export class Game {
       this.ship.assembleChefKnife(true);
       this.ship.openHoldingCell(true);
       this.ship.openVentGrate(true);
+      this.strike.openAllGates();
       this.ship.unlockNorthDoor(true);
       for (const w of WEAPON_ORDER) {
         this.weapons.unlockWeapon(w, w === 'frosting');
@@ -1702,20 +1837,76 @@ export class Game {
       return;
     }
     if (this.ship.bossTriggered) {
-      this.hud.setObjective('Defeat Grand Overlord Gordon-X9 on the Grand Galley Bridge!');
+      if (this.strike.bossShieldActive) {
+        this.hud.setObjective(
+          'Gordon-X9 IMMUNE! Destroy Tether Drones OR grab & HURL a Bridge Aegis Orb [LMB]!',
+          new THREE.Vector3(-13.5, 4.5, -206.0),
+          'AEGIS ORB'
+        );
+      } else {
+        this.hud.setObjective('Defeat Grand Overlord Gordon-X9 on the Grand Galley Bridge!');
+      }
+      return;
+    }
+    if (!this.strike.detentionGateOpen) {
+      const livePylon = this.strike.getShootableTargets().find((m) => m.userData.strikeTargetRole === 'detention_pylon');
+      const pPos = livePylon ? livePylon.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(-9.6, 5.2, -12.0);
+      this.hud.setObjective(
+        `Break Detention Airlock Seal: Destroy Catwalk Security Tether Pylons (${this.strike.detentionPylonsDestroyed}/2)`,
+        pPos,
+        'TETHER PYLON'
+      );
+      return;
+    }
+    if (!this.strike.cargoGateOpen) {
+      if (this.strike.carriedRelic?.kind === 'thermal') {
+        const targetSocket = this.strike.interactables.find((i) => i.active && i.id.startsWith('cargo_socket'));
+        this.hud.setObjective(
+          `SLAM-DUNK Thermal Dough-Core into North Cargo Gate Socket [E] (${this.strike.cargoOrbsDunked}/2)`,
+          targetSocket ? targetSocket.position.clone() : new THREE.Vector3(-5.8, 1.5, -79.4),
+          'DUNK SOCKET'
+        );
+      } else {
+        const nextCradle = this.strike.interactables.find((i) => i.active && i.id.startsWith('cargo_orb'));
+        this.hud.setObjective(
+          `Cryo-Cargo Trench: Grab Thermal Dough-Core Charges from Gantries & Dunk at North Gate (${this.strike.cargoOrbsDunked}/2)`,
+          nextCradle ? nextCradle.position.clone() : new THREE.Vector3(0, 5.8, -56.2),
+          'THERMAL ORB'
+        );
+      }
       return;
     }
     const powered = (this.ship.westCouplingActive ? 1 : 0) + (this.ship.eastCouplingActive ? 1 : 0);
     if (!this.ship.northDoorOpen && powered < 2) {
-      const targetPos = !this.ship.westCouplingActive
-        ? new THREE.Vector3(-78, 2.2, -121)
-        : new THREE.Vector3(78, 8.2, -114);
-      const targetLbl = !this.ship.westCouplingActive ? 'WEST COUPLING' : 'EAST COUPLING';
-      this.hud.setObjective(
-        `Strike Push: Fight through Cargo Trench & Atrium — Power West & East Couplings (${powered}/2)`,
-        targetPos,
-        targetLbl
-      );
+      if (this.strike.carriedRelic?.kind === 'thermal' && !this.ship.westCouplingActive) {
+        this.hud.setObjective(
+          'Carry Thermal Batter Core into Sub-Zero Freezer & SLAM-DUNK at West Coupling [E]!',
+          new THREE.Vector3(-76.2, 1.5, -120.8),
+          'FREEZER DUNK'
+        );
+        return;
+      }
+      if (this.strike.carriedRelic?.kind === 'bio' && !this.ship.eastCouplingActive) {
+        this.hud.setObjective(
+          'Ride Jump Pad to Control Deck & SLAM-DUNK Bio-Spice Core into East Coupling [E]!',
+          new THREE.Vector3(76.2, 7.5, -114.0),
+          'CONTROL DUNK'
+        );
+        return;
+      }
+      if (!this.ship.westCouplingActive) {
+        this.hud.setObjective(
+          `West Wing (${powered}/2): Grab Thermal Core in Mess Hall & dunk in Freezer (or hold Cryo Overclock Plate)`,
+          new THREE.Vector3(-51.6, 1.5, -104.0),
+          'MESS HALL ORB'
+        );
+      } else {
+        this.hud.setObjective(
+          `East Wing (${powered}/2): Defend Hydroponics Sync Plate (2 Waves) OR dunk Sunken Basin Bio-Orb`,
+          new THREE.Vector3(53.5, -0.5, -99.2),
+          'BIO-SPICE ORB'
+        );
+      }
       return;
     }
     if (!this.ship.northDoorOpen) {
@@ -1845,9 +2036,22 @@ export class Game {
       this.raycaster.far = maxHitDist;
       const targets = this.enemies.getRaycastTargets();
       const hits = this.raycaster.intersectObjects(targets, false);
+      const strikeTargets = this.mode === 'ship' ? this.strike.getShootableTargets() : [];
+      const strikeHits = strikeTargets.length > 0 ? this.raycaster.intersectObjects(strikeTargets, false) : [];
       const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
 
-      if (spec.id === 'cookie' && hits.length > 0) {
+      // Prioritize closer hit between Strike Pylons/Shield Drones and Alien Enemies!
+      const strikeCloser =
+        strikeHits.length > 0 && (hits.length === 0 || strikeHits[0].distance <= hits[0].distance);
+
+      if (strikeCloser) {
+        const sh = strikeHits[0];
+        const targetId = sh.object.userData.strikeTargetId as string;
+        const dmg = spec.damage * (isHeavyAlt ? 1.75 : 1.0) * superMult;
+        this.strike.damageTarget(targetId, dmg, sh.point);
+        endPoint = sh.point;
+        hitEnemy = true;
+      } else if (spec.id === 'cookie' && hits.length > 0) {
         const pierced = new Set<string>();
         for (const h of hits) {
           const { enemyId, part } = h.object.userData as { enemyId: string; part: 'head' | 'body' | 'shield' };
@@ -1891,6 +2095,25 @@ export class Game {
               );
               hitEnemy = true;
               break;
+            }
+          }
+        }
+        // Also allow close-quarters melee strikes on Detention Tether Pylons or low Shield Drones!
+        if (!hitEnemy && strikeTargets.length > 0) {
+          for (const st of strikeTargets) {
+            const stPos = st.getWorldPosition(new THREE.Vector3());
+            const toSt = stPos.clone().sub(origin);
+            const dist = toSt.length();
+            if (dist < spec.range + (isHeavyAlt ? 1.2 : 0.7)) {
+              if (toSt.divideScalar(Math.max(1e-5, dist)).dot(dir) > 0.58) {
+                this.strike.damageTarget(
+                  st.userData.strikeTargetId as string,
+                  spec.damage * (isHeavyAlt ? 1.75 : 1.0) * superMult,
+                  stPos
+                );
+                hitEnemy = true;
+                break;
+              }
             }
           }
         }
@@ -2012,7 +2235,7 @@ export class Game {
         ? this.bakery.interactables
         : this.mode === 'graybox'
           ? this.graybox.interactables
-          : this.ship.interactables;
+          : [...this.ship.interactables, ...this.strike.interactables];
     let best: Interactable | null = null;
     let bestDist = Infinity;
     const pPos = this.player.getEyePosition();
@@ -2164,7 +2387,11 @@ export class Game {
         const wHit = this.physics.castWorldRay(eyePos, fwd, 58, this.player.collider);
         this.raycaster.set(eyePos, fwd);
         this.raycaster.far = wHit ? wHit.distance : 58;
-        onTarget = this.raycaster.intersectObjects(this.enemies.getRaycastTargets(), false).length > 0;
+        const aimTargets =
+          this.mode === 'ship'
+            ? [...this.enemies.getRaycastTargets(), ...this.strike.getShootableTargets()]
+            : this.enemies.getRaycastTargets();
+        onTarget = this.raycaster.intersectObjects(aimTargets, false).length > 0;
       } else if (this.mode === 'bakery') {
         this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
         this.raycaster.far = 16;
@@ -2196,12 +2423,32 @@ export class Game {
       if (strikeCombatActive) {
         this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
         this.raycaster.far = 58;
-        onTarget = this.raycaster.intersectObjects(this.enemies.getRaycastTargets(), false).length > 0;
+        const aimTargets =
+          this.mode === 'ship'
+            ? [...this.enemies.getRaycastTargets(), ...this.strike.getShootableTargets()]
+            : this.enemies.getRaycastTargets();
+        onTarget = this.raycaster.intersectObjects(aimTargets, false).length > 0;
       }
       this.input.autoFireTrigger = this.input.autoFireArmed && onTarget;
 
-      // Weapons (active in Bakery, Ship, and Gray-Box Ship Strike!)
-      const weaponsEnabled = !frozen && (this.mode !== 'graybox' || (this.grayboxWing === 'ship' && !this.grayboxCameraOverride));
+      // Destiny Relic Orb Carry Actions: [LMB]/FIRE throws explosive Relic Orb, [Q] drops cleanly!
+      let carryingRelic = this.mode === 'ship' && !frozen && this.strike.carriedRelic !== null;
+      if (carryingRelic) {
+        if (this.input.wasMousePressed(0)) {
+          this.strike.throwCarriedRelic(this.player.getEyePosition(), this.player.getForward());
+          carryingRelic = false;
+          shortcutConsumed = true;
+        } else if (this.input.wasPressed('KeyQ')) {
+          this.strike.dropCarriedRelic();
+          this.weapons.setViewmodelVisible(true);
+          carryingRelic = false;
+          shortcutConsumed = true;
+        }
+      }
+
+      // Weapons (active in Bakery, Ship when not carrying a Relic Orb, and Gray-Box Ship Strike!)
+      const weaponsEnabled =
+        !frozen && !carryingRelic && (this.mode !== 'graybox' || (this.grayboxWing === 'ship' && !this.grayboxCameraOverride));
       this.weapons.update(dt, this.input, this.player, weaponsEnabled);
 
       // Interactable Check (E)
@@ -2291,11 +2538,16 @@ export class Game {
             this.hud.spawnComicPopup('BOOST!', this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), this.camera, '#2cf4e6');
           }
           this._playerFwd.set(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
+          this.enemies.bossImmune = this.strike.bossShieldActive;
+          this.enemies.bossVulnerable = this.strike.bossVulnerableTimer > 0;
           this.enemies.update(dt, this.player.position, this._playerFwd);
+          const activeBoss = this.enemies.getBoss();
+          const moveSpeedSq = this.player.velocity.x * this.player.velocity.x + this.player.velocity.z * this.player.velocity.z;
+          this.strike.update(dt, this.player.position, activeBoss ? activeBoss.position : null, moveSpeedSq > 0.3, this.player.isSprinting);
           this.updateShipZoneAndTriggers();
 
           // Adaptive horror <-> combat <-> boss music!
-          const boss = this.enemies.getBoss();
+          const boss = activeBoss;
           if (boss) {
             this.audio.setMood('boss');
           } else if (this.enemies.getActiveCombatCount() > 0) {
@@ -2333,6 +2585,15 @@ export class Game {
         unlockedWeapons: this.weapons.unlocked,
         bossHpRatio: boss ? boss.hp / boss.maxHp : null,
         bossPhase: boss ? boss.bossPhase : 1,
+        bossImmune: this.mode === 'ship' ? this.enemies.bossImmune : false,
+        strikeStatus:
+          this.mode === 'ship' && !this.cellCutsceneActive
+            ? this.strike.getActiveHudStatus(this.player.position)
+            : undefined,
+        relicStatus:
+          this.mode === 'ship' && !this.cellCutsceneActive
+            ? this.strike.getRelicCarryHudStatus()
+            : undefined,
         bubbles: this.mode === 'ship' ? this.ship.bubbles : this.mode === 'bakery' ? this.bakery.bubbles : [],
         playerPos: this.player.position,
       });

@@ -679,6 +679,54 @@ export class AudioEngine {
     }
   }
 
+  public playRelicPickup(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    this.tone(330, t, 0.14, 'triangle', 0.22, this.sfxGain);
+    this.tone(495, t + 0.07, 0.18, 'triangle', 0.22, this.sfxGain);
+    this.tone(660, t + 0.14, 0.26, 'sine', 0.24, this.sfxGain);
+  }
+
+  public playRelicDunk(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Iconic Destiny slam-dunk sub-bass drop + resonant metallic lock chime!
+    this.playKick(t, 1.0, this.sfxGain);
+    this.noiseBurst(t, 0.28, 920, 'bandpass', 0.52);
+    this.tone(110, t, 0.42, 'sawtooth', 0.30, this.sfxGain, 680);
+    this.tone(523.25, t + 0.08, 0.22, 'triangle', 0.24, this.sfxGain);
+    this.tone(783.99, t + 0.16, 0.36, 'triangle', 0.26, this.sfxGain);
+    this.tone(1046.5, t + 0.24, 0.44, 'sine', 0.22, this.sfxGain);
+  }
+
+  public playRelicThrow(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.exponentialRampToValueAtTime(190, t + 0.22);
+    g.gain.setValueAtTime(0.28, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.26);
+    this.noiseBurst(t, 0.16, 1400, 'highpass', 0.24);
+  }
+
+  public playShieldShatter(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    // Crystalline Destiny immunity-dome shatter + bass impact!
+    this.playKick(t, 0.95, this.sfxGain);
+    this.noiseBurst(t, 0.48, 2200, 'bandpass', 0.62);
+    this.tone(1480, t, 0.24, 'triangle', 0.24, this.sfxGain);
+    this.tone(1108, t + 0.06, 0.30, 'triangle', 0.22, this.sfxGain);
+    this.tone(880, t + 0.12, 0.38, 'sawtooth', 0.18, this.sfxGain, 2400);
+  }
+
   private tone(
     freq: number,
     time: number,

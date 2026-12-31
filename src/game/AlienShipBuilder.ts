@@ -1907,7 +1907,7 @@ export class AlienShipBuilder {
     addPagePedestalBase(5, -80.0, 0.0, -98.0, 0xc77dff);
     this.spawnPagePickup(5, new THREE.Vector3(-80, 1.25, -98));
 
-    // West Power Coupling Console (-78, 1.5, -121)
+    // West Power Coupling Console (-78, 1.5, -121) — powered via StrikeMechanics Thermal Batter Core dunk or Cryo Overclock Plate!
     addBox(-78, 0.65, -121, 1.6, 1.3, 1.6, hazardMat, true);
     this.westCouplingMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 1.8, 14),
@@ -1915,25 +1915,6 @@ export class AlienShipBuilder {
     );
     this.westCouplingMesh.position.set(-78, 2.2, -121);
     this.group.add(this.westCouplingMesh);
-    this.interactables.push({
-      id: 'west_coupling',
-      label: 'POWER WEST CRYO COUPLING [E]',
-      position: new THREE.Vector3(-78, 1.5, -121),
-      radius: 3.4,
-      active: true,
-      onInteract: () => {
-        if (this.westCouplingActive) return;
-        this.westCouplingActive = true;
-        if (this.westCouplingMesh && this.greenActiveMat) {
-          this.westCouplingMesh.material = this.greenActiveMat;
-        }
-        const item = this.interactables.find((i) => i.id === 'west_coupling');
-        if (item) item.active = false;
-        const total = (this.westCouplingActive ? 1 : 0) + (this.eastCouplingActive ? 1 : 0);
-        this.callbacks.onCouplingActivated('west', total);
-        if (total >= 2) this.unlockNorthDoor();
-      },
-    });
 
     // Zero-Backtrack Cryo Service Return Tunnel (X: -68..-22, Z: -117..-125, H: 4.2m)
     addBox(-45, -0.25, -121, 46, 0.5, 8, floorMat, true);
@@ -2160,7 +2141,7 @@ export class AlienShipBuilder {
     addJumpPad(66.5, 4.82, -110, 5.2, 13.8);
     this.spawnWeaponPickup('shotgun', new THREE.Vector3(74.0, 6.75, -96.0));
 
-    // East Power Coupling Console (78, 7.5, -114)
+    // East Power Coupling Console (78, 7.5, -114) — powered via StrikeMechanics Sync Plate Wave Defense or Sunken Basin Bio-Orb dunk!
     addBox(78, 6.65, -114, 1.6, 1.3, 1.6, hazardMat, true);
     this.eastCouplingMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 1.8, 14),
@@ -2168,25 +2149,6 @@ export class AlienShipBuilder {
     );
     this.eastCouplingMesh.position.set(78, 8.2, -114);
     this.group.add(this.eastCouplingMesh);
-    this.interactables.push({
-      id: 'east_coupling',
-      label: 'POWER EAST HYDROPONICS COUPLING [E]',
-      position: new THREE.Vector3(78, 7.5, -114),
-      radius: 3.4,
-      active: true,
-      onInteract: () => {
-        if (this.eastCouplingActive) return;
-        this.eastCouplingActive = true;
-        if (this.eastCouplingMesh && this.greenActiveMat) {
-          this.eastCouplingMesh.material = this.greenActiveMat;
-        }
-        const item = this.interactables.find((i) => i.id === 'east_coupling');
-        if (item) item.active = false;
-        const total = (this.westCouplingActive ? 1 : 0) + (this.eastCouplingActive ? 1 : 0);
-        this.callbacks.onCouplingActivated('east', total);
-        if (total >= 2) this.unlockNorthDoor();
-      },
-    });
 
     // Zero-Backtrack High Return Walkway (X: +22..+68, Z: -117..-125, Y = 4.2m -> Atrium Tier 2)
     addSteppedRamp({
@@ -3075,6 +3037,32 @@ export class AlienShipBuilder {
       this.knifePartMeshes.blade.visible = true;
       this.knifePartMeshes.blade.position.set(0.35, 0.14, 8.85);
       this.knifePartMeshes.blade.rotation.set(0, -0.65, 0);
+    }
+  }
+
+  public activateWestCouplingVisual(silent = false): void {
+    if (this.westCouplingActive) return;
+    this.westCouplingActive = true;
+    if (this.westCouplingMesh && this.greenActiveMat) {
+      this.westCouplingMesh.material = this.greenActiveMat;
+    }
+    const total = (this.westCouplingActive ? 1 : 0) + (this.eastCouplingActive ? 1 : 0);
+    if (!silent) {
+      this.callbacks.onCouplingActivated('west', total);
+      if (total >= 2) this.unlockNorthDoor();
+    }
+  }
+
+  public activateEastCouplingVisual(silent = false): void {
+    if (this.eastCouplingActive) return;
+    this.eastCouplingActive = true;
+    if (this.eastCouplingMesh && this.greenActiveMat) {
+      this.eastCouplingMesh.material = this.greenActiveMat;
+    }
+    const total = (this.westCouplingActive ? 1 : 0) + (this.eastCouplingActive ? 1 : 0);
+    if (!silent) {
+      this.callbacks.onCouplingActivated('east', total);
+      if (total >= 2) this.unlockNorthDoor();
     }
   }
 

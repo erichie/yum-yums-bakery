@@ -191,6 +191,7 @@ export interface EnemySystemCallbacks {
   castWorldRay?: (origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number) => { distance: number } | null;
   isZoneVisible?: (x: number, z: number) => boolean;
   onEnemyKilled: (enemy: EnemyInstance) => void;
+  onBossPhase2?: (pos: THREE.Vector3) => void;
   onBossDefeated: (pos: THREE.Vector3) => void;
   onSubtitle: (speaker: string, text: string, duration?: number) => void;
   onComicPopup: (text: string, worldPos: THREE.Vector3, color?: string) => void;
@@ -220,6 +221,8 @@ function turnAngleTowards(current: number, target: number, maxStep: number): num
  */
 export class EnemySystem {
   public enemies: EnemyInstance[] = [];
+  public bossImmune = false;
+  public bossVulnerable = false;
   private projectiles: EnemyProjectile[] = [];
   private shockwaves: ShockwaveRing[] = [];
   private deathBursts: DeathBurst[] = [];
@@ -332,6 +335,8 @@ export class EnemySystem {
       telegraphDurationsMs: {},
       bossAttacksByPhase: { 1: 0, 2: 0, 3: 0 },
     };
+    this.bossImmune = false;
+    this.bossVulnerable = false;
   }
 
   public populateAlienShip(): void {
@@ -804,6 +809,14 @@ export class EnemySystem {
     e.attackCooldown = Math.max(e.attackCooldown, 0.75);
   }
 
+  public staggerBossFromShieldBreak(): void {
+    const boss = this.enemies.find((e) => e.type === 'boss' && e.alive);
+    if (!boss) return;
+    boss.staggerImmunityTimer = 0;
+    this.triggerStagger(boss, 2.6);
+    this.callbacks.onComicPopup('STAGGERED!!', boss.position.clone().add(new THREE.Vector3(0, 3.6, 0)), '#ffe03d');
+  }
+
   public damageEnemy(
     enemyId: string,
     part: 'head' | 'body' | 'shield',
@@ -813,6 +826,13 @@ export class EnemySystem {
   ): void {
     const e = this.enemies.find((x) => x.id === enemyId && x.alive);
     if (!e) return;
+
+    // Destiny Boss Immunity Dome gate: block damage until Tether Drones or Bridge Relic Orb breaks the shield!
+    if (e.type === 'boss' && this.bossImmune) {
+      this.audio.playMetalClang();
+      this.callbacks.onComicPopup('IMMUNE!', hitPoint.clone().add(new THREE.Vector3(0, 0.4, 0)), '#52f6ff');
+      return;
+    }
 
     if (!e.alerted) {
       e.alerted = true;
@@ -844,6 +864,10 @@ export class EnemySystem {
       if (isCrit) {
         dmg *= 1.95;
       }
+    }
+
+    if (e.type === 'boss' && this.bossVulnerable) {
+      dmg *= 1.35;
     }
 
     // Elemental Frosting / Siphon / Steam + Torch "BRÛLÉED SHATTER!" Combo!!
@@ -979,6 +1003,7 @@ export class EnemySystem {
         this.spawn('skitter', new THREE.Vector3(-8, arenaFloorY, addZ), 40);
         this.spawn('skitter', new THREE.Vector3(8, arenaFloorY, addZ), 40);
         this.spawnShockwave(new THREE.Vector3(e.position.x, arenaFloorY, e.position.z));
+        this.callbacks.onBossPhase2?.(e.position.clone());
       } else if (e.bossPhase === 2 && ratio < 0.32) {
         e.hp = Math.max(e.hp, Math.ceil(e.maxHp * 0.31));
         e.bossPhase = 3;

@@ -599,20 +599,81 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
     console.log(`  [B] All ${WEAPON_IDS.length} weapons equipped, fired, alt-fired, and reloaded cleanly.`);
 
     // -------------------------------------------------------------------------
-    // C. 6-ZONE STRIKE SHIP (168m x 264m) & GORDON-X9 + ESCAPE SHUTTLE VICTORY
+    // C. 6-ZONE DESTINY STRIKE MECHANICS (PYLONS, RELIC ORBS, WAVES, BOSS SHIELD) & VICTORY
     // -------------------------------------------------------------------------
-    console.log('  [C] Verifying 6-Zone Strike Ship traversal, doors, couplings, boss & escape shuttle...');
+    console.log('  [C] Verifying 6-Zone Destiny Strike mechanics (Detention Pylons, Cargo Orbs, Cross-Room Carry, Bio-Orb, Boss Shield)...');
 
-    // Zone 2 Cryo-Cargo Trench & Mid-Trench Crane Gantry (0, 5.2, -54)
-    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0, 5.2, -54], 0));
+    // C1. Zone 1 -> 2 Destructible Catwalk Security Tether Pylons sealing Detention Airlock Gate
+    const preDetGate = await getCampaignState(page);
+    assert(
+      preDetGate.raw.detentionGateOpen === false,
+      `Expected detentionGateOpen === false before destroying Catwalk Tether Pylons, got ${preDetGate.raw.detentionGateOpen}`
+    );
+    const detTargets = await page.evaluate(() => window.__YYB_CAMPAIGN__.getStrikeTargets());
+    const detPylons = detTargets.filter((t) => t.role === 'detention_pylon');
+    assert(detPylons.length === 2, `Expected 2 Detention Tether Pylons, got ${detPylons.length}`);
+    await page.evaluate(() => {
+      window.__YYB_CAMPAIGN__.damageStrikeTarget('det_pylon_L', 120);
+      window.__YYB_CAMPAIGN__.damageStrikeTarget('det_pylon_R', 120);
+    });
+    await waitFrames(page, 6);
+    const postDetGate = await getCampaignState(page);
+    assert(
+      postDetGate.raw.detentionGateOpen === true && postDetGate.raw.detentionPylonsDestroyed === 2,
+      `Expected Detention Airlock Gate unlocked after shattering 2/2 pylons, got open=${postDetGate.raw.detentionGateOpen}, destroyed=${postDetGate.raw.detentionPylonsDestroyed}`
+    );
+    console.log('  [C1] Detention Catwalk Security Tether Pylons (2/2) shattered -> Airlock Gate unlocked!');
+
+    // C2. Zone 2 Cryo-Cargo Trench & Thermal Dough-Core Relic Orbs (Carry + Dunk 2/2 to unlock Atrium Gate!)
+    const preCargoGate = await getCampaignState(page);
+    assert(
+      preCargoGate.raw.cargoGateOpen === false,
+      `Expected cargoGateOpen === false before dunking Thermal Orbs, got ${preCargoGate.raw.cargoGateOpen}`
+    );
+    // Grab Cargo Orb #1 on Mid-Trench Cross-Bridge (0, 4.8, -56.2)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0, 4.8, -55.0], 0));
     await waitFrames(page, 10);
     const z2State = await getCampaignState(page);
     assert(
       z2State.position[1] >= 4.2 && z2State.position[2] <= -50,
-      `Expected Zone 2 Crane Gantry settlement near (0, 5.2, -54), got ${JSON.stringify(z2State.position)}`
+      `Expected Zone 2 Crane Gantry settlement near (0, 4.8, -55), got ${JSON.stringify(z2State.position)}`
+    );
+    const pickedCargo1 = await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+    assert(pickedCargo1, 'Expected Cargo Orb #1 pickup triggerInteract() to succeed');
+    await waitFrames(page, 4);
+    const holdingCargo1 = await getCampaignState(page);
+    assert(
+      holdingCargo1.raw.carriedRelic === 'thermal',
+      `Expected carriedRelic === 'thermal' after grabbing Cargo Orb #1, got ${holdingCargo1.raw.carriedRelic}`
+    );
+    // Dunk Cargo Orb #1 at West Cargo Socket (-5.8, 0.2, -78.2)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-5.8, 0.2, -78.0], 0));
+    await waitFrames(page, 6);
+    const dunkedCargo1 = await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+    assert(dunkedCargo1, 'Expected Cargo Socket #1 slam-dunk triggerInteract() to succeed');
+    await waitFrames(page, 4);
+    const afterCargo1 = await getCampaignState(page);
+    assert(
+      afterCargo1.raw.cargoOrbsDunked === 1 && afterCargo1.raw.carriedRelic === null,
+      `Expected cargoOrbsDunked === 1 after first dunk, got dunked=${afterCargo1.raw.cargoOrbsDunked}, carried=${afterCargo1.raw.carriedRelic}`
+    );
+    // Grab Cargo Orb #2 on East Crane Gantry (15.2, 4.8, -58.8) -> Dunk at East Cargo Socket (5.8, 0.2, -78.0)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([15.2, 4.8, -58.8], 0));
+    await waitFrames(page, 6);
+    assert(await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract()), 'Expected Cargo Orb #2 pickup to succeed');
+    await waitFrames(page, 4);
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([5.8, 0.2, -78.0], 0));
+    await waitFrames(page, 6);
+    assert(await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract()), 'Expected Cargo Socket #2 dunk to succeed');
+    await waitFrames(page, 4);
+    const afterCargo2 = await getCampaignState(page);
+    assert(
+      afterCargo2.raw.cargoGateOpen === true && afterCargo2.raw.cargoOrbsDunked === 2,
+      `Expected Cargo Thermal Gate unlocked after 2/2 dunks, got open=${afterCargo2.raw.cargoGateOpen}, dunked=${afterCargo2.raw.cargoOrbsDunked}`
     );
     const enemyCountZ2 = await page.evaluate(() => window.__YYB_CAMPAIGN__.getEnemyCount());
     assert(enemyCountZ2 >= 20, `Expected full Strike enemy roster (>=20 alive), got ${enemyCountZ2}`);
+    console.log('  [C2] Cryo-Cargo Thermal Relic Orbs (2/2) carried & slammed -> Atrium Blast Gate unlocked!');
 
     // Zone 3 3-Tier Atrium: Tier 3 Reactor Gantry (0, 8.6, -104)
     await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([0, 8.6, -104], 0));
@@ -623,39 +684,57 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
       `Expected Zone 3 Tier 3 Reactor Gantry elevation (y >= 8.0), got y=${z3State.position[1].toFixed(2)}`
     );
 
-    // Zone 4A West: Test Kitchen Comedy Vignettes (-54, 0.2, -104) + Sub-Zero Freezer West Coupling (-78, 1.5, -121)
-    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-54, 0.2, -104], 0));
+    // C3. Zone 4A West Cross-Room Orb Carry: Grab Thermal Batter Core in Mess Hall (-51.6, 0.2, -104) -> Dunk in Sub-Zero Freezer (-76.2, 0.2, -120.8)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-51.6, 0.2, -102.6], 0));
     await waitFrames(page, 8);
-    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-78, 0.2, -119.5], 0));
+    const pickedWestOrb = await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+    assert(pickedWestOrb, 'Expected Mess Hall Thermal Batter Core pickup to succeed');
+    await waitFrames(page, 4);
+    const holdingWestOrb = await getCampaignState(page);
+    assert(
+      holdingWestOrb.raw.carriedRelic === 'thermal',
+      `Expected carriedRelic === 'thermal' in Mess Hall, got ${holdingWestOrb.raw.carriedRelic}`
+    );
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-76.2, 0.2, -119.5], 0));
     await waitFrames(page, 6);
     const westCouplingTriggered = await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
-    assert(westCouplingTriggered, 'Expected West Coupling triggerInteract() to succeed');
+    assert(westCouplingTriggered, 'Expected West Freezer Socket dunk triggerInteract() to succeed');
     await waitFrames(page, 4);
     const afterWestCoupling = await getCampaignState(page);
     assert(
       afterWestCoupling.raw.westCouplingActive === true,
-      `Expected westCouplingActive === true after West Coupling interact, got ${afterWestCoupling.raw.westCouplingActive}`
+      `Expected westCouplingActive === true after West Freezer Orb Dunk, got ${afterWestCoupling.raw.westCouplingActive}`
     );
+    console.log('  [C3] Mess Hall -> Sub-Zero Freezer Cross-Room Thermal Orb Carry & Dunk verified!');
 
-    // Zone 4B East: Sunken Hydroponics Basin (56, -1.8, -114, Y=-2.0m) + Upper Deck East Coupling (78, 7.5, -114)
-    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([56, -1.8, -114], 0));
+    // C4. Zone 4B East: Sunken Hydroponics Basin Bio-Orb (53.5, -1.8, -99.2) -> Upper Deck Control Sync Plate & Dunk (76.2, 6.2, -114)
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([53.5, -1.8, -100.5], 0));
     await waitFrames(page, 12);
     const z4bBasin = await getCampaignState(page);
     assert(
       z4bBasin.position[1] <= -1.0,
       `Expected Sunken Hydroponics Basin floor around Y=-2.0m (y <= -1.0), got y=${z4bBasin.position[1].toFixed(2)}`
     );
+    const pickedBioOrb = await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+    assert(pickedBioOrb, 'Expected Sunken Basin Bio-Spice Core pickup to succeed');
+    await waitFrames(page, 4);
+    const holdingBioOrb = await getCampaignState(page);
+    assert(
+      holdingBioOrb.raw.carriedRelic === 'bio',
+      `Expected carriedRelic === 'bio' in Hydroponics Basin, got ${holdingBioOrb.raw.carriedRelic}`
+    );
 
-    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([76.5, 6.2, -114], -Math.PI / 2));
+    await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([76.2, 6.2, -112.8], -Math.PI / 2));
     await waitFrames(page, 8);
     const eastCouplingTriggered = await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
-    assert(eastCouplingTriggered, 'Expected East Coupling triggerInteract() to succeed');
+    assert(eastCouplingTriggered, 'Expected East Control Deck Bio-Orb dunk triggerInteract() to succeed');
     await waitFrames(page, 4);
     const afterEastCoupling = await getCampaignState(page);
     assert(
       afterEastCoupling.raw.eastCouplingActive === true,
-      `Expected eastCouplingActive === true after East Coupling interact, got ${afterEastCoupling.raw.eastCouplingActive}`
+      `Expected eastCouplingActive === true after East Bio-Orb dunk, got ${afterEastCoupling.raw.eastCouplingActive}`
     );
+    console.log('  [C4] Hydroponics Sunken Basin Bio-Orb Carry & Control Deck Dunk verified!');
 
     // Zone 3 North Blast Door Lock Contract (console at 7.5, 1.4, -124.2 — verify unlocked BEFORE openAllDoors())
     await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([7.5, 0.2, -122.8], 0));
@@ -734,8 +813,9 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
     let lastBossPos = bossSpawned.position ?? [0, 4.0, -230];
     const bossStartTime = Date.now();
     let rounds = 0;
+    let sawBossShield = false;
     const bossArsenal = ['frosting', 'torch', 'mixer', 'cookie'];
-    while (Date.now() - bossStartTime < 40000) {
+    while (Date.now() - bossStartTime < 45000) {
       const stateNow = await getCampaignState(page);
       assert(stateNow.mode === 'ship', `Player died or left ship mode during Gordon-X9 fight (mode='${stateNow.mode}')`);
       const b = await page.evaluate(() => window.__YYB_CAMPAIGN__.getBossState());
@@ -748,6 +828,41 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
       const bx = lastBossPos[0] ?? 0;
       const by = lastBossPos[1] ?? 4.0;
       const bz = lastBossPos[2] ?? -230;
+
+      // C5. When Gordon-X9 raises his Phase 2 Destiny Immunity Dome, grab a Bridge Aegis Orb & HURL IT straight at him!
+      if (stateNow.raw.bossShieldActive === true) {
+        sawBossShield = true;
+        // Pick up West Bridge Aegis Orb (-13.5, 3.2, -206.0)
+        await page.evaluate(() => window.__YYB_CAMPAIGN__.teleportPlayer([-13.5, 3.2, -205.0], 0));
+        await waitFrames(page, 4);
+        const grabbedBridgeOrb = await page.evaluate(() => window.__YYB_CAMPAIGN__.triggerInteract());
+        if (grabbedBridgeOrb) {
+          // Teleport cleanly in front of Gordon-X9 and HURL the Aegis Relic Orb into his Immunity Dome!
+          const tx = bx;
+          const tz = Math.min(-194, bz + 9.0);
+          await page.evaluate(
+            ([x, z]) => window.__YYB_CAMPAIGN__.teleportPlayer([x, 3.2, z], 0),
+            [tx, tz]
+          );
+          await waitFrames(page, 2);
+          await page.evaluate(() => window.__YYB_CAMPAIGN__.throwCarriedRelic());
+          await waitFrames(page, 24);
+        } else {
+          // Fallback: destroy both orbiting Tether Shield Drones!
+          await page.evaluate(() => {
+            window.__YYB_CAMPAIGN__.damageStrikeTarget('boss_drone_L', 120);
+            window.__YYB_CAMPAIGN__.damageStrikeTarget('boss_drone_R', 120);
+          });
+          await waitFrames(page, 6);
+        }
+        const afterShield = await getCampaignState(page);
+        assert(
+          afterShield.raw.bossShieldActive === false && afterShield.raw.bossShieldBrokenCount >= 1,
+          `Expected Gordon-X9 Phase 2 Immunity Dome shattered by Aegis Orb/Drones, got active=${afterShield.raw.bossShieldActive}, broken=${afterShield.raw.bossShieldBrokenCount}`
+        );
+        console.log('  [C5] Gordon-X9 Phase 2 Immunity Dome shattered by Bridge Aegis Orb -> 1.35x Bonus DPS window!');
+        continue;
+      }
 
       // Alternate West/East Upper U-Catwalks (Y=7.7m, Z=-217) to stay above shockwaves/adds & dodge projectiles
       const px = rounds % 2 === 0 ? -19.5 : 19.5;
@@ -799,6 +914,7 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
       !bossAfterCombat || bossAfterCombat.alive === false || bossAfterCombat.hp <= 0,
       `Expected Overlord Gordon-X9 defeated, still alive: ${JSON.stringify(bossAfterCombat)}`
     );
+    assert(sawBossShield, 'Expected Gordon-X9 to activate his Phase 2 Destiny Immunity Dome during combat!');
 
     // Collect Recipe Page #7 dropped by Gordon-X9
     await page.evaluate(
