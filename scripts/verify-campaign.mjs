@@ -630,10 +630,35 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
         `Expected collected Exotic Cookie Press Engram in Backpack with power>=245 & 2 perks, got ${JSON.stringify(exoticDrop)}`
       );
 
-      // Open Destiny Inventory Modal, equip Exotic into Slot 2 (index 1), dismantle a backpack item into Shards, and close!
+      // Open Destiny Inventory Modal, verify real 3D weapon icons + interactive 360° 3D turntable orbit, equip Exotic into Slot 2, dismantle, and close!
       const opened = await page.evaluate(() => window.__YYB_CAMPAIGN__.toggleInventory());
       assert(opened === true, 'Expected Inventory modal to open cleanly');
-      await waitFrames(page, 3);
+      await waitFrames(page, 6);
+
+      const iconAudit = await page.evaluate(() => {
+        const imgs = Array.from(document.querySelectorAll('#inventory-modal img.inv-weapon-icon'));
+        const valid = imgs.filter((img) => img.src.startsWith('data:image/png') && img.naturalWidth > 0).length;
+        const canvas = document.querySelector('#inv-3d-canvas');
+        const orbitBefore = window.__YYB_CAMPAIGN__.getInspector3DState();
+        window.__YYB_CAMPAIGN__.orbitInspector3D(85, -24);
+        const orbitAfter = window.__YYB_CAMPAIGN__.getInspector3DState();
+        return {
+          totalIcons: imgs.length,
+          validIcons: valid,
+          canvasW: canvas ? canvas.width : 0,
+          canvasH: canvas ? canvas.height : 0,
+          yawDelta: Math.abs(orbitAfter.yaw - orbitBefore.yaw),
+          pitchDelta: Math.abs(orbitAfter.pitch - orbitBefore.pitch),
+        };
+      });
+      assert(
+        iconAudit.totalIcons >= 10 && iconAudit.validIcons === iconAudit.totalIcons,
+        `Expected all inventory weapon icons to be real rendered PNG weapon models, got ${JSON.stringify(iconAudit)}`
+      );
+      assert(
+        iconAudit.canvasW >= 200 && iconAudit.yawDelta > 0.3 && iconAudit.pitchDelta > 0.05,
+        `Expected interactive 3D weapon inspector canvas to orbit smoothly, got ${JSON.stringify(iconAudit)}`
+      );
       const equippedOk = await page.evaluate(
         (uid) => window.__YYB_CAMPAIGN__.equipFromInventory(uid, 1),
         exoticDrop.uid

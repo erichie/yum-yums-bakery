@@ -10,6 +10,7 @@ import {
   PERK_SPECS,
   RARITY_META,
 } from './LootSystem';
+import { WeaponPreviewStudio } from './WeaponPreviewStudio';
 
 export type ChapterId = 'bakery' | 'dev_bakery' | 'detention' | 'messhall' | 'hydroponics' | 'bridge';
 
@@ -43,10 +44,16 @@ export class HUD {
   private victoryOverlay!: HTMLDivElement;
   private recipeModal!: HTMLDivElement;
   private inventoryModal!: HTMLDivElement;
+  private invFrameEl!: HTMLDivElement;
   private invLoadoutList!: HTMLDivElement;
   private invInspector!: HTMLDivElement;
   private invBackpackList!: HTMLDivElement;
   private invHeaderMeta!: HTMLSpanElement;
+  private inv3dStageEl!: HTMLDivElement;
+  private inv3dCanvas!: HTMLCanvasElement;
+  private invExpand3dBtn!: HTMLButtonElement;
+  private previewStudio = new WeaponPreviewStudio();
+  private invFullInspect = false;
   private lootFeedEl!: HTMLDivElement;
   private loadoutStripEl!: HTMLDivElement;
   private perkBuffStripEl!: HTMLDivElement;
@@ -387,24 +394,36 @@ export class HUD {
 
       <!-- DESTINY-STYLE 3-SLOT LOADOUT & BACKPACK INVENTORY MODAL -->
       <div class="inv-modal hidden" id="inventory-modal">
-        <div class="inv-frame">
+        <div class="inv-frame" id="inv-frame">
           <div class="inv-header">
             <div>
               <h3 class="comic-title inv-title">CHEF LOADOUT &amp; ARMORY</h3>
               <span class="inv-meta" id="inv-header-meta">3 EQUIPPED SLOTS • BACKPACK 0 / 18 • 0 SHARDS</span>
             </div>
-            <button class="comic-btn secondary" id="btn-close-inv" style="font-size:1rem;padding:6px 14px;">CLOSE [I]</button>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="comic-btn secondary" id="btn-inv-expand-3d" style="font-size:0.9rem;padding:6px 12px;">EXPAND 3D INSPECT</button>
+              <button class="comic-btn secondary" id="btn-close-inv" style="font-size:1rem;padding:6px 14px;">CLOSE [I]</button>
+            </div>
           </div>
           <div class="inv-grid">
             <div class="inv-col-left">
               <div class="inv-section-label">EQUIPPED LOADOUT (HOLD UP TO 3 WEAPONS)</div>
               <div id="inv-loadout-list" class="inv-loadout-list"></div>
-              <div class="inv-section-label" style="margin-top:10px;">WEAPON INSPECTOR &amp; STATS</div>
-              <div id="inv-inspector" class="inv-inspector"></div>
+              <div class="inv-section-label" style="margin-top:10px;">BACKPACK INVENTORY (CLICK TO INSPECT &amp; COMPARE)</div>
+              <div id="inv-backpack-list" class="inv-backpack-list"></div>
             </div>
             <div class="inv-col-right">
-              <div class="inv-section-label">BACKPACK INVENTORY (CLICK TO COMPARE / EQUIP)</div>
-              <div id="inv-backpack-list" class="inv-backpack-list"></div>
+              <div class="inv-section-label">3D WEAPON INSPECTOR (DRAG TO ROTATE 360° • SCROLL TO ZOOM)</div>
+              <div class="inv-3d-stage" id="inv-3d-stage">
+                <canvas id="inv-3d-canvas" class="inv-3d-canvas"></canvas>
+                <div class="inv-3d-hint">↻ DRAG TO TURN 360°</div>
+                <div class="inv-3d-controls">
+                  <button type="button" class="inv-3d-btn" id="btn-3d-zoom-in" title="Zoom In">+</button>
+                  <button type="button" class="inv-3d-btn" id="btn-3d-zoom-out" title="Zoom Out">−</button>
+                  <button type="button" class="inv-3d-btn" id="btn-3d-reset" title="Reset View">RESET</button>
+                </div>
+              </div>
+              <div id="inv-inspector" class="inv-inspector"></div>
             </div>
           </div>
         </div>
@@ -417,10 +436,14 @@ export class HUD {
     this.victoryOverlay = this.root.querySelector('#victory-overlay')!;
     this.recipeModal = this.root.querySelector('#recipe-modal')!;
     this.inventoryModal = this.root.querySelector('#inventory-modal')!;
+    this.invFrameEl = this.root.querySelector('#inv-frame')!;
     this.invLoadoutList = this.root.querySelector('#inv-loadout-list')!;
     this.invInspector = this.root.querySelector('#inv-inspector')!;
     this.invBackpackList = this.root.querySelector('#inv-backpack-list')!;
     this.invHeaderMeta = this.root.querySelector('#inv-header-meta')!;
+    this.inv3dStageEl = this.root.querySelector('#inv-3d-stage')!;
+    this.inv3dCanvas = this.root.querySelector('#inv-3d-canvas')!;
+    this.invExpand3dBtn = this.root.querySelector('#btn-inv-expand-3d')!;
     this.lootFeedEl = this.root.querySelector('#loot-feed')!;
     this.loadoutStripEl = this.root.querySelector('#loadout-strip')!;
     this.perkBuffStripEl = this.root.querySelector('#perk-buff-strip')!;
@@ -531,6 +554,63 @@ export class HUD {
     this.root.querySelector('#btn-close-book')!.addEventListener('click', () => this.callbacks.onCloseRecipeBook());
     this.root.querySelector('#btn-close-inv')!.addEventListener('click', () => this.callbacks.onCloseInventory?.());
 
+    // Interactive 3D Weapon Inspector Turntable Controls (Mouse + Touch drag orbit, wheel zoom & expand!)
+    this.previewStudio.attachDisplayCanvas(this.inv3dCanvas);
+    let dragPtr: number | null = null;
+    let lastX = 0;
+    let lastY = 0;
+    this.inv3dStageEl.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      e.preventDefault();
+      dragPtr = e.pointerId;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      this.previewStudio.setDragging(true);
+      this.inv3dStageEl.classList.add('dragging');
+      try {
+        this.inv3dStageEl.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic pointer
+      }
+    });
+    this.inv3dStageEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== dragPtr) return;
+      e.preventDefault();
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      this.previewStudio.orbitBy(dx, dy);
+    });
+    const endOrbit = (e: PointerEvent) => {
+      if (e.pointerId !== dragPtr) return;
+      dragPtr = null;
+      this.previewStudio.setDragging(false);
+      this.inv3dStageEl.classList.remove('dragging');
+    };
+    this.inv3dStageEl.addEventListener('pointerup', endOrbit);
+    this.inv3dStageEl.addEventListener('pointercancel', endOrbit);
+    this.inv3dStageEl.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.previewStudio.zoomBy(e.deltaY < 0 ? 0.14 : -0.14);
+      },
+      { passive: false }
+    );
+    this.root.querySelector('#btn-3d-zoom-in')!.addEventListener('click', () => this.previewStudio.zoomBy(0.2));
+    this.root.querySelector('#btn-3d-zoom-out')!.addEventListener('click', () => this.previewStudio.zoomBy(-0.2));
+    this.root.querySelector('#btn-3d-reset')!.addEventListener('click', () => this.previewStudio.resetView());
+    this.invExpand3dBtn.addEventListener('click', () => {
+      this.invFullInspect = !this.invFullInspect;
+      this.invFrameEl.classList.toggle('full-inspect', this.invFullInspect);
+      this.invExpand3dBtn.textContent = this.invFullInspect ? 'BACK TO LOADOUT' : 'EXPAND 3D INSPECT';
+      requestAnimationFrame(() => {
+        this.previewStudio.syncDisplayDimensions();
+        this.previewStudio.renderSingleFrame();
+      });
+    });
+
     const sensSlider = this.root.querySelector('#sens-slider') as HTMLInputElement;
     sensSlider.addEventListener('input', () => {
       const v = parseFloat(sensSlider.value);
@@ -586,9 +666,36 @@ export class HUD {
     this.inventoryModal.classList.toggle('hidden', !open);
     if (open) {
       this.setRecipeBookOpen(false);
+      this.invFullInspect = false;
+      this.invFrameEl.classList.remove('full-inspect');
+      this.invExpand3dBtn.textContent = 'EXPAND 3D INSPECT';
       this.invSelectedSlot = this.invSnapshot.activeSlot;
       this.renderInventoryModal();
+      this.previewStudio.start();
+      requestAnimationFrame(() => {
+        this.previewStudio.syncDisplayDimensions();
+        this.previewStudio.renderSingleFrame();
+      });
+    } else {
+      this.previewStudio.stop();
     }
+  }
+
+  public getPreviewOrbitState() {
+    return this.previewStudio.getOrbitState();
+  }
+
+  public orbitPreview3D(dx: number, dy: number): void {
+    this.previewStudio.orbitBy(dx, dy);
+    this.previewStudio.renderSingleFrame();
+  }
+
+  public setFullInspectMode(expanded: boolean): void {
+    this.invFullInspect = expanded;
+    this.invFrameEl.classList.toggle('full-inspect', expanded);
+    this.invExpand3dBtn.textContent = expanded ? 'BACK TO LOADOUT' : 'EXPAND 3D INSPECT';
+    this.previewStudio.syncDisplayDimensions();
+    this.previewStudio.renderSingleFrame();
   }
 
   public syncLootInventory(data: {
@@ -618,17 +725,23 @@ export class HUD {
       item.perks.length > 0
         ? item.perks.map((p) => PERK_SPECS[p].name.toUpperCase()).join(' • ')
         : 'STANDARD ISSUE';
+    const iconUrl = this.previewStudio.getWeaponIconUrl(item.weaponId);
     const destTag =
       autoEquippedSlot !== null
         ? `EQUIPPED SLOT ${autoEquippedSlot + 1}`
         : 'SENT TO BACKPACK [I]';
     el.innerHTML = `
-      <div class="lf-top" style="color:${meta.css}">
-        <span>${meta.label}</span>
-        <span>PWR ${item.power}</span>
+      <div class="lf-row">
+        ${iconUrl ? `<img class="lf-icon" src="${iconUrl}" alt="${item.weaponId}" style="border-color:${meta.css};" />` : ''}
+        <div class="lf-body">
+          <div class="lf-top" style="color:${meta.css}">
+            <span>${meta.label}</span>
+            <span>PWR ${item.power}</span>
+          </div>
+          <div class="lf-name">${item.displayName}</div>
+          <div class="lf-sub">${perksStr} • ${destTag}</div>
+        </div>
       </div>
-      <div class="lf-name">${item.displayName}</div>
-      <div class="lf-sub">${perksStr} • ${destTag}</div>
     `;
     this.lootFeedEl.appendChild(el);
     while (this.lootFeedEl.children.length > 3) {
@@ -659,19 +772,25 @@ export class HUD {
           `;
         }
         const meta = RARITY_META[item.rarity];
+        const iconUrl = this.previewStudio.getWeaponIconUrl(item.weaponId);
         const perkPills = item.perks
           .map((p) => `<span class="inv-perk-mini">${PERK_SPECS[p].shortTag}</span>`)
           .join('');
         return `
           <button type="button" class="inv-slot-card ${isSelected ? 'selected' : ''}" data-slot="${idx}" style="border-left:5px solid ${meta.css};background:linear-gradient(90deg,${meta.bgTint},rgba(14,12,30,0.92));">
-            <div class="inv-slot-top">
-              <span class="inv-slot-num">[${idx + 1}] ${isActive ? '★ ACTIVE' : `SLOT ${idx + 1}`}</span>
-              <span style="color:${meta.css};font-weight:800;">${meta.label} • PWR ${item.power}</span>
-            </div>
-            <div class="inv-slot-name">${item.displayName}</div>
-            <div class="inv-slot-bottom">
-              <span>DMG ${item.rolledSpec.damage} • ${item.rolledSpec.isMelee ? 'MELEE' : `FALLOFF ${item.rolledSpec.falloffStart}m–${item.rolledSpec.falloffEnd}m`}</span>
-              <span>${perkPills}</span>
+            <div class="inv-card-media-row">
+              ${iconUrl ? `<div class="inv-icon-frame" style="border-color:${meta.css};background:${meta.bgTint};"><img class="inv-weapon-icon" src="${iconUrl}" alt="${item.weaponId}" /></div>` : ''}
+              <div class="inv-card-info">
+                <div class="inv-slot-top">
+                  <span class="inv-slot-num">[${idx + 1}] ${isActive ? '★ ACTIVE' : `SLOT ${idx + 1}`}</span>
+                  <span style="color:${meta.css};font-weight:800;">${meta.label} • PWR ${item.power}</span>
+                </div>
+                <div class="inv-slot-name">${item.displayName}</div>
+                <div class="inv-slot-bottom">
+                  <span>DMG ${item.rolledSpec.damage} • ${item.rolledSpec.isMelee ? 'MELEE' : `${item.rolledSpec.falloffStart}–${item.rolledSpec.falloffEnd}m`}</span>
+                  <span>${perkPills}</span>
+                </div>
+              </div>
             </div>
           </button>
         `;
@@ -701,16 +820,22 @@ export class HUD {
       this.invBackpackList.innerHTML = inventory
         .map((item) => {
           const meta = RARITY_META[item.rarity];
+          const iconUrl = this.previewStudio.getWeaponIconUrl(item.weaponId);
           const isSel = this.invSelectedUid === item.uid;
           const perks = item.perks.map((p) => PERK_SPECS[p].shortTag).join(' • ') || 'BASE';
           return `
             <div class="inv-bp-card ${isSel ? 'selected' : ''}" data-uid="${item.uid}" style="border-left:5px solid ${meta.css};background:linear-gradient(90deg,${meta.bgTint},rgba(14,12,30,0.92));">
-              <div class="inv-slot-top">
-                <span style="color:${meta.css};font-weight:800;">${meta.label}</span>
-                <span style="color:#ffae2b;font-weight:800;">PWR ${item.power}</span>
+              <div class="inv-card-media-row compact">
+                ${iconUrl ? `<div class="inv-icon-frame small" style="border-color:${meta.css};background:${meta.bgTint};"><img class="inv-weapon-icon" src="${iconUrl}" alt="${item.weaponId}" /></div>` : ''}
+                <div class="inv-card-info">
+                  <div class="inv-slot-top">
+                    <span style="color:${meta.css};font-weight:800;">${meta.label}</span>
+                    <span style="color:#ffae2b;font-weight:800;">PWR ${item.power}</span>
+                  </div>
+                  <div class="inv-slot-name compact">${item.displayName}</div>
+                  <div class="inv-bp-meta">DMG ${item.rolledSpec.damage} • ${perks}</div>
+                </div>
               </div>
-              <div class="inv-slot-name">${item.displayName}</div>
-              <div class="inv-bp-meta">DMG ${item.rolledSpec.damage} • ${perks}</div>
               <div class="inv-bp-actions">
                 <button type="button" class="inv-mini-btn equip" data-equip-uid="${item.uid}" data-slot="0">SLOT 1</button>
                 <button type="button" class="inv-mini-btn equip" data-equip-uid="${item.uid}" data-slot="1">SLOT 2</button>
@@ -758,11 +883,14 @@ export class HUD {
       this.invSelectedUid && loadout[this.invSelectedSlot] ? loadout[this.invSelectedSlot] : null;
 
     if (!inspected) {
-      this.invInspector.innerHTML = `<div class="inv-empty-backpack">No weapon equipped yet. Reforge your Chef's Knife or collect an Engram!</div>`;
+      this.invInspector.innerHTML = `<div class="inv-empty-backpack">No weapon equipped yet. Reforge your Chef's Knife or collect a Loot Cupcake!</div>`;
       return;
     }
 
+    // Mount & update live interactive 3D Weapon Model Turntable to match the inspected weapon & rarity!
+    this.previewStudio.setInspectedWeapon(inspected.weaponId, inspected.rarity, false);
     const meta = RARITY_META[inspected.rarity];
+    this.inv3dStageEl.style.borderColor = meta.css;
     const renderStatRow = (label: string, val: number, cmpVal?: number) => {
       let deltaHtml = '';
       if (cmpVal !== undefined && val !== cmpVal) {

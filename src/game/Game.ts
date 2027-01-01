@@ -117,6 +117,9 @@ export interface CampaignDebugAPI {
   equipFromInventory: (uid: string, slotIdx: number) => boolean;
   dismantleFromInventory: (uid: string) => boolean;
   toggleInventory: () => boolean;
+  getInspector3DState: () => { yaw: number; pitch: number; zoom: number; weaponId: WeaponId | null; rarity: LootRarity };
+  orbitInspector3D: (dx: number, dy: number) => void;
+  setFullInspectMode: (expanded: boolean) => void;
   computeRangeFalloff: (weaponId: WeaponId, distMeters: number, isAds?: boolean) => number;
   openAllDoors: () => void;
   getEnemyCount: () => number;
@@ -1063,6 +1066,9 @@ export class Game {
         this.toggleInventory();
         return this.hud.isInventoryOpen;
       },
+      getInspector3DState: () => this.hud.getPreviewOrbitState(),
+      orbitInspector3D: (dx, dy) => this.hud.orbitPreview3D(dx, dy),
+      setFullInspectMode: (expanded) => this.hud.setFullInspectMode(expanded),
       computeRangeFalloff: (weaponId, distMeters, isAds = false) => {
         const active = this.loot.getActiveItem();
         const spec = active && active.weaponId === weaponId ? active.rolledSpec : WEAPON_SPECS[weaponId];

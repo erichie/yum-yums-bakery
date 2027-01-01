@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WEAPON_ORDER, WEAPON_SPECS, WeaponId, WeaponSpec } from './WeaponTypes';
 import { LAYER_SKIP_NORMAL } from '../engine/SceneOptimizer';
+import { addInkOutline } from '../engine/SpiderVerseShader';
 
 export type LootRarity = 'common' | 'uncommon' | 'rare' | 'legendary' | 'exotic';
 
@@ -477,73 +478,173 @@ export class LootSystem {
 
     const mesh = new THREE.Group();
     const dropPos = pos.clone();
-    dropPos.y = Math.max(pos.y, -2.0) + 0.58;
+    dropPos.y = Math.max(pos.y, -2.0) + 0.56;
     mesh.position.copy(dropPos);
 
-    // Faceted Destiny 12-sided Dodecahedron Engram Crystal!
-    const core = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.32, 0),
-      new THREE.MeshStandardMaterial({
-        color: meta.hex,
-        emissive: meta.hex,
-        emissiveIntensity: item.rarity === 'exotic' ? 1.5 : item.rarity === 'legendary' ? 1.25 : 0.95,
-        roughness: 0.18,
-        metalness: 0.25,
-        flatShading: true,
-      })
-    );
-    core.userData.skipNormalOutline = true;
-    core.layers.set(LAYER_SKIP_NORMAL);
+    // =========================================================================
+    // ICONIC GLOWING 3D DESTINY LOOT CUPCAKE (Pleated Wrapper + Cake + Piped Rarity Frosting + Sprinkles + Cherry/Star!)
+    // =========================================================================
+    const cupcake = new THREE.Group();
+    cupcake.scale.setScalar(1.18);
 
-    // Crisp Glowing Wireframe Facet Cage around the Engram
-    const cage = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.36, 0),
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.55,
-        depthWrite: false,
-      })
+    // 1. Pleated Fluted Bakery Paper Cup Liner
+    const linerMat = new THREE.MeshStandardMaterial({
+      color: item.rarity === 'exotic' ? 0xf5d78e : 0xf4e3c6,
+      emissive: meta.hex,
+      emissiveIntensity: item.rarity === 'exotic' ? 0.28 : 0.12,
+      roughness: 0.72,
+      metalness: item.rarity === 'exotic' ? 0.35 : 0.08,
+    });
+    const liner = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.175, 0.23, 14), linerMat);
+    liner.position.y = -0.14;
+    addInkOutline(liner, 1.05);
+    cupcake.add(liner);
+
+    // Fluted paper pleats wrapping the liner
+    const pleatMat = new THREE.MeshStandardMaterial({
+      color: item.rarity === 'exotic' ? 0xd8a83e : 0xdcc29a,
+      roughness: 0.8,
+      metalness: 0.1,
+    });
+    for (let p = 0; p < 10; p++) {
+      const ang = (p / 10) * Math.PI * 2;
+      const pleat = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.22, 0.03), pleatMat);
+      pleat.position.set(Math.cos(ang) * 0.205, -0.14, Math.sin(ang) * 0.205);
+      pleat.rotation.y = -ang;
+      pleat.rotation.z = -0.26;
+      cupcake.add(pleat);
+    }
+
+    // 2. Golden Baked Sponge Cake Muffin Dome
+    const cakeMat = new THREE.MeshStandardMaterial({
+      color: 0xd99b52,
+      emissive: 0x6b3a10,
+      emissiveIntensity: 0.18,
+      roughness: 0.75,
+    });
+    const cakeDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.248, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      cakeMat
     );
-    cage.userData.skipNormalOutline = true;
-    cage.layers.set(LAYER_SKIP_NORMAL);
+    cakeDome.position.y = -0.04;
+    addInkOutline(cakeDome, 1.04);
+    cupcake.add(cakeDome);
+
+    // 3. Tall Glossy Multi-Tier Piped Rarity Frosting Swirl!
+    const frostingMat = new THREE.MeshStandardMaterial({
+      color: meta.hex,
+      emissive: meta.hex,
+      emissiveIntensity: item.rarity === 'exotic' ? 1.15 : item.rarity === 'legendary' ? 0.92 : 0.68,
+      roughness: 0.22,
+      metalness: item.rarity === 'exotic' ? 0.28 : 0.08,
+    });
+    const swirl1 = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.078, 10, 18), frostingMat);
+    swirl1.rotation.x = Math.PI / 2;
+    swirl1.position.y = 0.065;
+    addInkOutline(swirl1, 1.05);
+
+    const swirl2 = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.066, 10, 16), frostingMat);
+    swirl2.rotation.x = Math.PI / 2;
+    swirl2.position.y = 0.16;
+    addInkOutline(swirl2, 1.05);
+
+    const swirl3 = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.052, 8, 14), frostingMat);
+    swirl3.rotation.x = Math.PI / 2;
+    swirl3.position.y = 0.245;
+
+    const swirlPeak = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.13, 10), frostingMat);
+    swirlPeak.position.set(0.01, 0.32, 0);
+    swirlPeak.rotation.z = -0.18;
+    cupcake.add(swirl1, swirl2, swirl3, swirlPeak);
+
+    // 4. Colorful Bakery Sprinkles nestled across the frosting swirl
+    const sprinkleColors = [0xffffff, 0xff5da2, 0x4ef6ff, 0xffe03d, 0x7dff5b];
+    for (let s = 0; s < 10; s++) {
+      const ang = (s / 10) * Math.PI * 2 + 0.3;
+      const tier = s % 2;
+      const rad = tier === 0 ? 0.238 : 0.175;
+      const sy = tier === 0 ? 0.085 : 0.185;
+      const spr = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.012, 0.032, 3, 5),
+        new THREE.MeshBasicMaterial({ color: sprinkleColors[s % sprinkleColors.length] })
+      );
+      spr.position.set(Math.cos(ang) * rad, sy, Math.sin(ang) * rad);
+      spr.rotation.set(0.5 + (s % 3) * 0.4, ang, 0.7);
+      spr.userData.skipNormalOutline = true;
+      spr.layers.set(LAYER_SKIP_NORMAL);
+      cupcake.add(spr);
+    }
+
+    // 5. Glowing Cherry Topper (or Radiant Golden Star Topper on Exotics!)
+    if (item.rarity === 'exotic') {
+      const star = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.092, 0),
+        new THREE.MeshBasicMaterial({ color: 0xfff7b8 })
+      );
+      star.position.set(0, 0.42, 0);
+      star.userData.skipNormalOutline = true;
+      star.layers.set(LAYER_SKIP_NORMAL);
+      cupcake.add(star);
+    } else {
+      const cherry = new THREE.Mesh(
+        new THREE.SphereGeometry(0.068, 12, 10),
+        new THREE.MeshStandardMaterial({
+          color: 0xff2248,
+          emissive: 0xff1e42,
+          emissiveIntensity: 0.7,
+          roughness: 0.15,
+        })
+      );
+      cherry.position.set(0, 0.39, 0);
+      addInkOutline(cherry, 1.07);
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.008, 0.008, 0.095, 6),
+        new THREE.MeshBasicMaterial({ color: 0x4ae868 })
+      );
+      stem.position.set(0.02, 0.465, 0);
+      stem.rotation.z = -0.35;
+      cupcake.add(cherry, stem);
+    }
+
+    // Slight heroic tilt so the piped frosting & cherry read cleanly at eye level!
+    cupcake.rotation.z = 0.08;
+    mesh.add(cupcake);
 
     // Tall Vertical Destiny Loot Light Beam Pillar (taller & brighter for Legendary/Exotic!)
     const beamH = 3.2 + meta.tier * 1.15;
     const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.24, beamH, 10, 1, true),
+      new THREE.CylinderGeometry(0.055, 0.25, beamH, 10, 1, true),
       new THREE.MeshBasicMaterial({
         color: meta.hex,
         transparent: true,
-        opacity: 0.26 + meta.tier * 0.06,
+        opacity: 0.24 + meta.tier * 0.055,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
-    beam.position.y = beamH * 0.5 - 0.35;
+    beam.position.y = beamH * 0.5 - 0.32;
     beam.userData.skipNormalOutline = true;
     beam.layers.set(LAYER_SKIP_NORMAL);
 
     // Ground Halo Ring
     const halo = new THREE.Mesh(
-      new THREE.RingGeometry(0.38, 0.58, 22),
+      new THREE.RingGeometry(0.4, 0.62, 22),
       new THREE.MeshBasicMaterial({
         color: meta.hex,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.74,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
     halo.rotation.x = -Math.PI / 2;
-    halo.position.y = -0.5;
+    halo.position.y = -0.48;
     halo.userData.skipNormalOutline = true;
     halo.layers.set(LAYER_SKIP_NORMAL);
 
-    mesh.add(core, cage, beam, halo);
+    mesh.add(beam, halo);
     this.group.add(mesh);
 
     const drop: EngramDrop = {
