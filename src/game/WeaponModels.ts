@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createStylizedMaterial, getSharedInkOutlineMaterial } from '../engine/SpiderVerseShader';
+import { ProceduralPBR } from '../engine/ProceduralPBR';
 import {
   BareChefHandsRig,
   createSeamlessBareChefHands,
@@ -138,6 +139,9 @@ export function earthMat(opts: {
   roughness?: number;
   metalness?: number;
   map?: THREE.Texture | null;
+  normalMap?: THREE.Texture | null;
+  normalScale?: number;
+  roughnessMap?: THREE.Texture | null;
   bumpMap?: THREE.Texture | null;
   bumpScale?: number;
   transparent?: boolean;
@@ -152,11 +156,20 @@ export function earthMat(opts: {
   sssColor?: THREE.ColorRepresentation;
   sssStrength?: number;
 }): THREE.MeshStandardMaterial {
+  const metal = opts.metalness ?? 0.12;
+  const isMetallic = metal >= 0.30;
+  // Let polished stainless steel, weathered brass & cast-iron weapon hardware reflect crisp HDR IBL while keeping skin/cloth/wood pure & warm!
+  const targetEnv = isMetallic
+    ? Math.min(0.76, Math.max(opts.envMapIntensity ?? 0.52, 0.54))
+    : Math.min(0.36, opts.envMapIntensity ?? 0.24);
   const m = createStylizedMaterial({
     color: opts.color,
     roughness: opts.roughness ?? 0.48,
-    metalness: opts.metalness ?? 0.12,
+    metalness: isMetallic ? Math.min(0.82, metal + 0.16) : metal,
     map: opts.map ?? null,
+    normalMap: opts.normalMap,
+    normalScale: opts.normalScale,
+    roughnessMap: opts.roughnessMap,
     bumpMap: opts.bumpMap ?? null,
     bumpScale: opts.bumpScale ?? 0.02,
     transparent: opts.transparent ?? false,
@@ -164,13 +177,13 @@ export function earthMat(opts: {
     side: opts.side ?? THREE.FrontSide,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 0.0,
+    envMapIntensity: targetEnv,
     rimColor: 0xfff4e0,
     rimStrength: opts.rimStrength ?? 0.15,
     halftoneStrength: opts.halftoneStrength ?? 0.14,
     sssColor: opts.sssColor,
     sssStrength: opts.sssStrength ?? 0.0,
   });
-  m.envMapIntensity = Math.min(0.38, opts.envMapIntensity ?? 0.24);
   if (opts.depthWrite !== undefined) {
     m.depthWrite = opts.depthWrite;
   }
@@ -1803,8 +1816,17 @@ export const WeaponModels = {
     });
     const darkMeshMat = earthMat({ color: 0x3b434f, metalness: 0.35, roughness: 0.4 });
     const whiteFlourMat = earthMat({ color: 0xfbf8f0, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.14 });
-    const redWoodMat = earthMat({ color: 0xffffff, map: getCrimsonAnodizedTex(), roughness: 0.40, metalness: 0.06, envMapIntensity: 0.20 });
-    const slateTech = earthMat({ color: 0x2a3146, metalness: 0.36, roughness: 0.32 });
+    const redWoodMat = earthMat({ color: 0xffffff, map: getCrimsonAnodizedTex(), roughness: 0.36, metalness: 0.08, envMapIntensity: 0.26, normalScale: 0.95 });
+    const gunmetalPbr = ProceduralPBR.structuralSteelPbr(1, 1);
+    const slateTech = earthMat({
+      color: 0x7a8ca4,
+      map: gunmetalPbr.map,
+      normalMap: gunmetalPbr.normalMap,
+      normalScale: 0.95,
+      roughnessMap: gunmetalPbr.roughnessMap,
+      metalness: 0.62,
+      envMapIntensity: 0.72,
+    });
 
     // Lower-Slung Compact Rotary-Drum Flour Sifter Hopper (y = -0.098 so LONG BOLD Twin Vented Barrels & Wire-Mesh Diffuser dominate Idle, ADS & Fire above the drum!)
     const sifterTilt = new THREE.Group();
@@ -1911,7 +1933,15 @@ export const WeaponModels = {
     frontBead.position.set(0, 0.064, -0.292);
     const rearRing = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0036, 8, 22), crankBrassMat);
     rearRing.position.set(0, 0.064, -0.015);
-    barrelGroup.add(barrelClamp, pumpForend, topRib, frontPost, frontRing, frontBead, rearRing);
+    // Solid bolted steel breech manifold & brass feed chute physically welding twin barrels to the sifter hopper!
+    const breechBlock = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.068, 0.056), slateTech);
+    breechBlock.position.set(0, -0.024, 0.002);
+    addBalancedInkOutline(breechBlock, 0.0014);
+    const feedChute = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.072, 16), crankBrassMat);
+    feedChute.position.set(0, -0.078, 0.008);
+    feedChute.rotation.x = 0.20;
+    addBalancedInkOutline(feedChute, 0.0014);
+    barrelGroup.add(barrelClamp, pumpForend, topRib, frontPost, frontRing, frontBead, rearRing, breechBlock, feedChute);
     g.add(barrelGroup);
 
     // 2. Sculpted Fluffy White Flour Mound (y ∈ [0.004, 0.042])

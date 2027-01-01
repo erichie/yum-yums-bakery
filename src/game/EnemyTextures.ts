@@ -1,6 +1,27 @@
 import * as THREE from 'three';
+import { derivePBRMapsFromCanvas } from '../engine/ProceduralPBR';
 
 const enemyTexCache = new Map<string, THREE.CanvasTexture>();
+
+const ENEMY_PBR_PROFILES: Record<
+  string,
+  { normalStrength: number; baseRoughness: number; roughnessSpread: number; normalScale: number }
+> = {
+  enemy_mitt_yellow: { normalStrength: 2.3, baseRoughness: 0.78, roughnessSpread: 0.22, normalScale: 0.92 },
+  enemy_mitt_floury: { normalStrength: 2.0, baseRoughness: 0.84, roughnessSpread: 0.18, normalScale: 0.82 },
+  enemy_trooper_armor: { normalStrength: 2.0, baseRoughness: 0.32, roughnessSpread: 0.28, normalScale: 0.85 },
+  enemy_scavenger_skin: { normalStrength: 1.6, baseRoughness: 0.62, roughnessSpread: 0.22, normalScale: 0.65 },
+  enemy_scavenger_apron: { normalStrength: 2.1, baseRoughness: 0.82, roughnessSpread: 0.20, normalScale: 0.85 },
+  enemy_stalker_chitin: { normalStrength: 2.5, baseRoughness: 0.26, roughnessSpread: 0.28, normalScale: 0.98 },
+  enemy_skitter_carapace: { normalStrength: 2.4, baseRoughness: 0.24, roughnessSpread: 0.26, normalScale: 0.95 },
+  enemy_brute_armor: { normalStrength: 2.4, baseRoughness: 0.34, roughnessSpread: 0.30, normalScale: 0.95 },
+  enemy_brute_mallet: { normalStrength: 3.1, baseRoughness: 0.36, roughnessSpread: 0.32, normalScale: 1.15 },
+  enemy_cookie_sheet: { normalStrength: 2.2, baseRoughness: 0.28, roughnessSpread: 0.34, normalScale: 0.88 },
+  enemy_gordon_coat: { normalStrength: 1.9, baseRoughness: 0.56, roughnessSpread: 0.26, normalScale: 0.78 },
+  enemy_gordon_cyber: { normalStrength: 2.5, baseRoughness: 0.28, roughnessSpread: 0.30, normalScale: 0.96 },
+  enemy_gordon_cleaver: { normalStrength: 2.6, baseRoughness: 0.24, roughnessSpread: 0.30, normalScale: 0.95 },
+  enemy_cupcake_liner: { normalStrength: 2.4, baseRoughness: 0.74, roughnessSpread: 0.22, normalScale: 0.90 },
+};
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -18,10 +39,27 @@ function finalizeTex(
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  tex.userData.sharedCached = true;
   if (repeatX !== 1 || repeatY !== 1) {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
+  }
+  const profile = ENEMY_PBR_PROFILES[key];
+  if (profile) {
+    const derived = derivePBRMapsFromCanvas(key, canvas, {
+      normalStrength: profile.normalStrength,
+      baseRoughness: profile.baseRoughness,
+      roughnessSpread: profile.roughnessSpread,
+      repeatX,
+      repeatY,
+      downsample: canvas.width >= 512 ? 2 : 1,
+    });
+    tex.userData.derivedPBR = {
+      normalMap: derived.normalMap,
+      roughnessMap: derived.roughnessMap,
+      normalScale: profile.normalScale,
+    };
   }
   enemyTexCache.set(key, tex);
   return tex;
@@ -794,52 +832,75 @@ export function getCleaverEnergyTex(): THREE.CanvasTexture {
   if (cached) return cached;
 
   const [c, ctx] = makeCanvas(256, 256);
-  // Rich high-contrast cyan-to-magenta plasma cleaver blade (exact act4_galley_bridge_boss.jpg & gordon_x9_rig_sheet.png — ZERO white washout!)
+  // Forged dark brushed Damascus gunmetal cleaver body + blazing cyan-to-magenta plasma cutting bevel ONLY along edge!
   const bg = ctx.createLinearGradient(0, 0, 0, 256);
-  bg.addColorStop(0.0, '#101828');
-  bg.addColorStop(0.10, '#143b5c');
-  bg.addColorStop(0.32, '#16a8d8');
-  bg.addColorStop(0.56, '#3ceeff');
-  bg.addColorStop(0.76, '#cc38b0');
-  bg.addColorStop(0.90, '#ff1888');
-  bg.addColorStop(1.0, '#ff86d2');
+  bg.addColorStop(0.0, '#121824');
+  bg.addColorStop(0.14, '#242e40');
+  bg.addColorStop(0.45, '#334056');
+  bg.addColorStop(0.68, '#1e283a');
+  bg.addColorStop(0.76, '#148cb8');
+  bg.addColorStop(0.86, '#38f2ff');
+  bg.addColorStop(0.94, '#ff2696');
+  bg.addColorStop(1.0, '#ffafe4');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Bold diagonal comic metallic specular sheen bands
-  ctx.fillStyle = 'rgba(210, 252, 255, 0.36)';
+  // Fine forged Damascus steel horizontal brush grain & hammered fuller groove
+  for (let y = 26; y < 185; y += 3) {
+    ctx.fillStyle = y % 6 === 0 ? 'rgba(180, 210, 238, 0.10)' : 'rgba(8, 12, 20, 0.18)';
+    ctx.fillRect(0, y, 256, 1.5);
+  }
+  // Recessed dark fuller channel with bright machined lower lip
+  ctx.fillStyle = 'rgba(10, 14, 22, 0.65)';
+  ctx.fillRect(14, 52, 228, 14);
+  ctx.fillStyle = 'rgba(165, 220, 245, 0.42)';
+  ctx.fillRect(14, 66, 228, 3);
+
+  // Bold diagonal metallic brushed sheen bands across forged steel flat
+  ctx.fillStyle = 'rgba(200, 236, 255, 0.24)';
   ctx.beginPath();
   ctx.moveTo(42, 16);
   ctx.lineTo(86, 16);
-  ctx.lineTo(22, 240);
-  ctx.lineTo(-10, 240);
+  ctx.lineTo(22, 215);
+  ctx.lineTo(-10, 215);
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = 'rgba(255, 220, 245, 0.28)';
+  ctx.fillStyle = 'rgba(170, 212, 240, 0.18)';
   ctx.beginPath();
   ctx.moveTo(154, 16);
   ctx.lineTo(182, 16);
-  ctx.lineTo(118, 240);
-  ctx.lineTo(90, 240);
+  ctx.lineTo(118, 215);
+  ctx.lineTo(90, 215);
   ctx.closePath();
   ctx.fill();
 
-  // Dark chamfered forged steel spine along top + razor glowing magenta plasma bevel + crisp comic battle nicks!
-  ctx.fillStyle = '#121626';
-  ctx.fillRect(0, 0, 256, 22);
+  // Heavy bolted gunmetal spine along top + glowing plasma induction strip + razor plasma cutting bevel + battle nicks!
+  ctx.fillStyle = '#121622';
+  ctx.fillRect(0, 0, 256, 24);
+  for (let rx = 24; rx < 240; rx += 42) {
+    ctx.fillStyle = '#5c6c84';
+    ctx.beginPath();
+    ctx.arc(rx, 12, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c8ddf0';
+    ctx.beginPath();
+    ctx.arc(rx - 1.5, 10.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.strokeStyle = '#52f6ff';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(0, 24);
-  ctx.lineTo(256, 24);
+  ctx.moveTo(0, 26);
+  ctx.lineTo(256, 26);
   ctx.stroke();
 
+  // Glowing plasma energy edge seam separating forged blade from razor superheated edge
   ctx.fillStyle = '#ff1a8c';
-  ctx.fillRect(0, 226, 256, 18);
-  ctx.fillStyle = '#ffd2f0';
-  ctx.fillRect(0, 244, 256, 12);
-  ctx.fillStyle = '#101422';
+  ctx.fillRect(0, 224, 256, 18);
+  ctx.fillStyle = '#ffe0f4';
+  ctx.fillRect(0, 242, 256, 14);
+  ctx.fillStyle = '#0e121e';
   for (const [nx, nw] of [
     [76, 12],
     [168, 10],

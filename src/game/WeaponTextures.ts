@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { derivePBRMapsFromCanvas } from '../engine/ProceduralPBR';
 
 /**
  * Shared singleton comic-illustrated weapon texture library (pure procedural 512x512 CanvasTextures).
@@ -26,12 +27,39 @@ function makeRng(seedInit: number): () => number {
   };
 }
 
-function finalizeTex(canvas: HTMLCanvasElement, repeatS = true, repeatT = true): THREE.CanvasTexture {
+function finalizeTex(
+  canvas: HTMLCanvasElement,
+  repeatS = true,
+  repeatT = true,
+  pbrOpts?: {
+    key: string;
+    normalStrength: number;
+    baseRoughness: number;
+    roughnessSpread: number;
+    normalScale?: number;
+    invertHeight?: boolean;
+  }
+): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   tex.wrapS = repeatS ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   tex.wrapT = repeatT ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  tex.userData.sharedCached = true;
+  if (pbrOpts) {
+    const derived = derivePBRMapsFromCanvas(`wpn_${pbrOpts.key}`, canvas, {
+      normalStrength: pbrOpts.normalStrength,
+      baseRoughness: pbrOpts.baseRoughness,
+      roughnessSpread: pbrOpts.roughnessSpread,
+      invertHeight: pbrOpts.invertHeight,
+      downsample: 2,
+    });
+    tex.userData.derivedPBR = {
+      normalMap: derived.normalMap,
+      roughnessMap: derived.roughnessMap,
+      normalScale: pbrOpts.normalScale ?? 0.9,
+    };
+  }
   return tex;
 }
 
@@ -98,7 +126,13 @@ export function getBrushedSteelTex(): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  texBrushedSteel = finalizeTex(c);
+  texBrushedSteel = finalizeTex(c, true, true, {
+    key: 'brushedSteel',
+    normalStrength: 1.55,
+    baseRoughness: 0.24,
+    roughnessSpread: 0.22,
+    normalScale: 0.65,
+  });
   return texBrushedSteel;
 }
 
@@ -192,7 +226,13 @@ export function getSifterSteelTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  texSifterSteel = finalizeTex(c);
+  texSifterSteel = finalizeTex(c, true, true, {
+    key: 'sifterSteel',
+    normalStrength: 1.85,
+    baseRoughness: 0.28,
+    roughnessSpread: 0.26,
+    normalScale: 0.72,
+  });
   return texSifterSteel;
 }
 
@@ -249,7 +289,13 @@ export function getWeatheredBrassTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  texWeatheredBrass = finalizeTex(c);
+  texWeatheredBrass = finalizeTex(c, true, true, {
+    key: 'weatheredBrass',
+    normalStrength: 1.75,
+    baseRoughness: 0.28,
+    roughnessSpread: 0.26,
+    normalScale: 0.75,
+  });
   return texWeatheredBrass;
 }
 
@@ -313,7 +359,13 @@ export function getCrimsonAnodizedTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  texCrimsonAnodized = finalizeTex(c);
+  texCrimsonAnodized = finalizeTex(c, true, true, {
+    key: 'crimsonAnodized',
+    normalStrength: 1.45,
+    baseRoughness: 0.22,
+    roughnessSpread: 0.20,
+    normalScale: 0.58,
+  });
   return texCrimsonAnodized;
 }
 
@@ -362,7 +414,13 @@ export function getVintageCreamEnamelTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  texVintageCream = finalizeTex(c);
+  texVintageCream = finalizeTex(c, true, true, {
+    key: 'vintageCream',
+    normalStrength: 1.35,
+    baseRoughness: 0.24,
+    roughnessSpread: 0.20,
+    normalScale: 0.52,
+  });
   return texVintageCream;
 }
 
@@ -399,7 +457,13 @@ export function getWalnutWoodTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  texWalnutWood = finalizeTex(c);
+  texWalnutWood = finalizeTex(c, true, true, {
+    key: 'walnutWood',
+    normalStrength: 2.05,
+    baseRoughness: 0.54,
+    roughnessSpread: 0.24,
+    normalScale: 0.85,
+  });
   return texWalnutWood;
 }
 
@@ -450,7 +514,13 @@ export function getFlourMapleTex(): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  texFlourMaple = finalizeTex(c);
+  texFlourMaple = finalizeTex(c, true, true, {
+    key: 'flourMaple',
+    normalStrength: 1.85,
+    baseRoughness: 0.62,
+    roughnessSpread: 0.26,
+    normalScale: 0.80,
+  });
   return texFlourMaple;
 }
 
@@ -495,7 +565,13 @@ export function getCastIronWaffleTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  texCastIronWaffle = finalizeTex(c);
+  texCastIronWaffle = finalizeTex(c, true, true, {
+    key: 'castIronWaffle',
+    normalStrength: 2.65,
+    baseRoughness: 0.44,
+    roughnessSpread: 0.28,
+    normalScale: 1.05,
+  });
   return texCastIronWaffle;
 }
 
@@ -564,7 +640,13 @@ export function getFrostingSwirlTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  texFrostingSwirl = finalizeTex(c);
+  texFrostingSwirl = finalizeTex(c, true, true, {
+    key: 'frostingSwirl',
+    normalStrength: 1.85,
+    baseRoughness: 0.52,
+    roughnessSpread: 0.22,
+    normalScale: 0.68,
+  });
   return texFrostingSwirl;
 }
 
@@ -579,15 +661,24 @@ export function getPerforatedBarrelTex(): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!;
 
   const g = ctx.createLinearGradient(0, 0, W, 0);
-  g.addColorStop(0.0, '#8d96a3');
-  g.addColorStop(0.25, '#dce4ee');
-  g.addColorStop(0.42, '#f4f7fb');
-  g.addColorStop(0.68, '#9fa9b6');
-  g.addColorStop(1.0, '#8d96a3');
+  g.addColorStop(0.0, '#858f9c');
+  g.addColorStop(0.24, '#dbe3ed');
+  g.addColorStop(0.42, '#f5f8fc');
+  g.addColorStop(0.68, '#9aa5b4');
+  g.addColorStop(1.0, '#858f9c');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  // Staggered grid of recessed circular thermal vent holes w/ dark interior + metallic rim highlight
+  // Subtle straw -> violet -> blue heat-temper patina along muzzle top of shroud!
+  const heatGrad = ctx.createLinearGradient(0, 0, 0, H * 0.34);
+  heatGrad.addColorStop(0.0, 'rgba(64, 96, 178, 0.42)');
+  heatGrad.addColorStop(0.45, 'rgba(138, 86, 152, 0.28)');
+  heatGrad.addColorStop(0.82, 'rgba(196, 148, 72, 0.22)');
+  heatGrad.addColorStop(1.0, 'rgba(196, 148, 72, 0.0)');
+  ctx.fillStyle = heatGrad;
+  ctx.fillRect(0, 0, W, H * 0.34);
+
+  // Staggered grid of deeply machined circular thermal vent holes w/ directional metallic countersink bevel!
   const cols = 10;
   const rows = 7;
   for (let r = 0; r < rows; r++) {
@@ -595,24 +686,38 @@ export function getPerforatedBarrelTex(): THREE.CanvasTexture {
     const xOff = (r % 2) * 25;
     for (let col = 0; col < cols; col++) {
       const x = ((col * 51 + xOff) % W);
-      ctx.fillStyle = '#181a20';
+      // Outer countersink machined chamfer ring
+      ctx.fillStyle = 'rgba(24, 28, 36, 0.45)';
       ctx.beginPath();
-      ctx.arc(x, y, 13.5, 0, Math.PI * 2);
+      ctx.arc(x, y, 16.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-      ctx.lineWidth = 2.0;
+      // Deep black recessed vent interior
+      ctx.fillStyle = '#0d1016';
       ctx.beginPath();
-      ctx.arc(x, y, 14.5, 0.2, Math.PI * 0.9);
+      ctx.arc(x, y, 13.0, 0, Math.PI * 2);
+      ctx.fill();
+      // Bright crisp metallic catchlight on lower-right inner countersink lip!
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(x, y, 14.2, 0.15, Math.PI * 0.92);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(20, 22, 28, 0.85)';
-      ctx.lineWidth = 2.2;
+      // Dark upper-left shadow undercut
+      ctx.strokeStyle = 'rgba(12, 14, 20, 0.92)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(x, y, 13.5, 0, Math.PI * 2);
+      ctx.arc(x, y, 13.6, Math.PI * 1.05, Math.PI * 1.95);
       ctx.stroke();
     }
   }
 
-  texPerforatedBarrel = finalizeTex(c);
+  texPerforatedBarrel = finalizeTex(c, true, true, {
+    key: 'perforatedBarrel',
+    normalStrength: 2.95,
+    baseRoughness: 0.26,
+    roughnessSpread: 0.36,
+    normalScale: 1.12,
+  });
   return texPerforatedBarrel;
 }
 
@@ -653,7 +758,13 @@ export function getCryoBubbleTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  texCryoBubble = finalizeTex(c);
+  texCryoBubble = finalizeTex(c, true, true, {
+    key: 'cryoBubble',
+    normalStrength: 1.65,
+    baseRoughness: 0.14,
+    roughnessSpread: 0.14,
+    normalScale: 0.55,
+  });
   return texCryoBubble;
 }
 
@@ -674,5 +785,8 @@ export function prewarmWeaponTextures(renderer: THREE.WebGLRenderer): void {
   ];
   for (const t of all) {
     renderer.initTexture(t);
+    const derived = t.userData?.derivedPBR as { normalMap?: THREE.Texture; roughnessMap?: THREE.Texture } | undefined;
+    if (derived?.normalMap) renderer.initTexture(derived.normalMap);
+    if (derived?.roughnessMap) renderer.initTexture(derived.roughnessMap);
   }
 }

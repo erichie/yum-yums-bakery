@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createStylizedMaterial, addInkOutline } from '../engine/SpiderVerseShader';
+import { ProceduralPBR } from '../engine/ProceduralPBR';
 import { LAYER_SKIP_NORMAL } from '../engine/SceneOptimizer';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { Interactable } from './BakeryPrologue';
@@ -529,7 +530,17 @@ export class StrikeMechanics {
     const g = new THREE.Group();
     g.position.copy(pos);
 
-    const baseMat = createStylizedMaterial({ color: 0x263242, metalness: 0.65, roughness: 0.34, rimColor: pal.hex });
+    const steelPbr = ProceduralPBR.structuralSteelPbr(2, 1);
+    const baseMat = createStylizedMaterial({
+      color: 0xaabbd0,
+      map: steelPbr.map,
+      normalMap: steelPbr.normalMap,
+      normalScale: 1.0,
+      roughnessMap: steelPbr.roughnessMap,
+      metalness: 0.72,
+      rimColor: pal.hex,
+      rimStrength: 0.45,
+    });
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.72, 0.88, 10), baseMat);
     ped.position.y = 0.44;
     addInkOutline(ped, 1.03);
@@ -581,7 +592,17 @@ export class StrikeMechanics {
     const g = new THREE.Group();
     g.position.copy(pos);
 
-    const bodyMat = createStylizedMaterial({ color: 0x24303e, metalness: 0.68, roughness: 0.32, rimColor: pal.hex });
+    const steelPbr = ProceduralPBR.structuralSteelPbr(2, 1);
+    const bodyMat = createStylizedMaterial({
+      color: 0x9eb2ca,
+      map: steelPbr.map,
+      normalMap: steelPbr.normalMap,
+      normalScale: 1.0,
+      roughnessMap: steelPbr.roughnessMap,
+      metalness: 0.75,
+      rimColor: pal.hex,
+      rimStrength: 0.48,
+    });
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.86, 1.25, 8), bodyMat);
     base.position.y = 0.625;
     addInkOutline(base, 1.03);
@@ -639,12 +660,16 @@ export class StrikeMechanics {
     const g = new THREE.Group();
     g.position.copy(pos);
 
+    const steelPbr = ProceduralPBR.structuralSteelPbr(2, 1);
     const shellMat = createStylizedMaterial({
-      color: isDrone ? 0x26354a : 0x283242,
-      metalness: 0.7,
-      roughness: 0.28,
+      color: isDrone ? 0x9eb8d6 : 0xa8b8cc,
+      map: steelPbr.map,
+      normalMap: steelPbr.normalMap,
+      normalScale: 1.05,
+      roughnessMap: steelPbr.roughnessMap,
+      metalness: 0.78,
       rimColor: accent,
-      rimStrength: 0.55,
+      rimStrength: 0.58,
     });
     const coreMat = new THREE.MeshBasicMaterial({ color: accent });
 

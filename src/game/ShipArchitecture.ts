@@ -3,6 +3,7 @@ import { createStylizedMaterial, addInkOutline } from '../engine/SpiderVerseShad
 import { ProceduralPBR } from '../engine/ProceduralPBR';
 import { createVolumetricBeamMaterial } from '../engine/CausticsShader';
 import { LAYER_SKIP_NORMAL } from '../engine/SceneOptimizer';
+import { getBrushedSteelTex } from './WeaponTextures';
 
 let cachedShatteredBarrierTex: THREE.CanvasTexture | null = null;
 let cachedLowMistTex: THREE.CanvasTexture | null = null;
@@ -412,41 +413,57 @@ export interface ShipPaletteMats {
 export function createShipPaletteMats(): ShipPaletteMats {
   const hazardPbr = ProceduralPBR.hazardStripePbr(2, 1);
   const hydroPbr = ProceduralPBR.hydroBarkPbr(2, 2);
+  const steelPbr = ProceduralPBR.structuralSteelPbr(1, 2);
+  const brushedSteel = getBrushedSteelTex();
   return {
     gunmetalRib: createStylizedMaterial({
-      color: 0x354252,
-      metalness: 0.58,
-      roughness: 0.36,
+      color: 0x8ea2b8,
+      map: steelPbr.map,
+      normalMap: steelPbr.normalMap,
+      normalScale: 1.05,
+      roughnessMap: steelPbr.roughnessMap,
+      metalness: 0.64,
+      envMapIntensity: 1.05,
       rimColor: 0x8cc8e0,
-      rimStrength: 0.28,
+      rimStrength: 0.30,
     }),
     gunmetalTrim: createStylizedMaterial({
-      color: 0x48586c,
-      metalness: 0.68,
-      roughness: 0.28,
+      color: 0xaec2d8,
+      map: steelPbr.map,
+      normalMap: steelPbr.normalMap,
+      normalScale: 0.95,
+      roughnessMap: steelPbr.roughnessMap,
+      metalness: 0.72,
+      envMapIntensity: 1.12,
       rimColor: 0xb4dcf0,
-      rimStrength: 0.24,
+      rimStrength: 0.28,
     }),
     pipeSteel: createStylizedMaterial({
-      color: 0x526275,
-      metalness: 0.72,
-      roughness: 0.26,
+      color: 0xb2c4d6,
+      map: brushedSteel,
+      metalness: 0.78,
+      envMapIntensity: 1.15,
       rimColor: 0xaad6ec,
-      rimStrength: 0.26,
+      rimStrength: 0.28,
     }),
     stainlessSteel: createStylizedMaterial({
-      color: 0xb4c0cc,
-      metalness: 0.76,
-      roughness: 0.24,
+      color: 0xe6eff8,
+      map: brushedSteel,
+      metalness: 0.84,
+      envMapIntensity: 1.18,
       rimColor: 0xeaf6ff,
-      rimStrength: 0.26,
+      rimStrength: 0.28,
     }),
     oliveIndustrial: createStylizedMaterial({
-      color: 0x4b534f,
-      metalness: 0.42,
-      roughness: 0.44,
+      color: 0x9fa89d,
+      map: steelPbr.map,
+      normalMap: steelPbr.normalMap,
+      normalScale: 1.0,
+      roughnessMap: steelPbr.roughnessMap,
+      metalness: 0.46,
+      envMapIntensity: 0.82,
       rimColor: 0xd8cdb4,
-      rimStrength: 0.22,
+      rimStrength: 0.24,
     }),
     hazardMat: createStylizedMaterial({
       map: hazardPbr.map,

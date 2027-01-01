@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ProceduralPBR } from '../engine/ProceduralPBR';
 import {
   addBalancedInkOutline,
   applyHandPose,
@@ -1537,7 +1538,16 @@ export const WeaponModelsExtended = {
       roughness: 0.22,
       envMapIntensity: 0.38,
     });
-    const darkGrip = earthMat({ color: 0x24262e, roughness: 0.50, metalness: 0.12 });
+    const gunmetalPbr = ProceduralPBR.structuralSteelPbr(1, 1);
+    const darkGrip = earthMat({
+      color: 0x6c7c92,
+      map: gunmetalPbr.map,
+      normalMap: gunmetalPbr.normalMap,
+      normalScale: 0.9,
+      roughnessMap: gunmetalPbr.roughnessMap,
+      metalness: 0.56,
+      envMapIntensity: 0.68,
+    });
     const clearAcrylic = earthMat({
       color: 0xf4fbff,
       transparent: true,

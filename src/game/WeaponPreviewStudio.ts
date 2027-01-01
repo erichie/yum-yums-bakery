@@ -3,6 +3,7 @@ import { WeaponId } from './WeaponTypes';
 import { WeaponModels, WeaponRig } from './WeaponModels';
 import { WeaponModelsExtended } from './WeaponModelsExtended';
 import { LootRarity, RARITY_META } from './LootSystem';
+import { createStylizedEnvMap } from '../engine/SpiderVerseShader';
 
 /**
  * Per-weapon heroic showcase orientation (yaw, pitch, roll) so both inventory icons
@@ -67,14 +68,14 @@ export class WeaponPreviewStudio {
     this.camera.position.set(0, 0.16, 2.35);
     this.camera.lookAt(0, 0, 0);
 
-    // 3-point Spider-Verse Destiny Armory studio lighting
-    const hemi = new THREE.HemisphereLight(0xdff2ff, 0x261d3a, 1.35);
-    this.keyLight = new THREE.DirectionalLight(0xfff4e0, 2.3);
-    this.keyLight.position.set(2.4, 3.2, 3.0);
-    const fillLight = new THREE.DirectionalLight(0x70d8ff, 0.95);
-    fillLight.position.set(-2.6, 1.2, 1.6);
-    this.rimLight = new THREE.PointLight(0x4ef6ff, 5.2, 12, 1.3);
-    this.rimLight.position.set(-1.6, 1.4, -2.0);
+    // 3-point Spider-Verse Destiny Armory studio lighting (warm front-right key + cool cyan rim + deep contrast!)
+    const hemi = new THREE.HemisphereLight(0xdff2ff, 0x1a1428, 1.15);
+    this.keyLight = new THREE.DirectionalLight(0xfff0d4, 2.65);
+    this.keyLight.position.set(2.8, 3.4, 3.0);
+    const fillLight = new THREE.DirectionalLight(0x52c8ff, 0.85);
+    fillLight.position.set(-2.8, 1.0, 1.4);
+    this.rimLight = new THREE.PointLight(0x4ef6ff, 6.8, 14, 1.2);
+    this.rimLight.position.set(-1.8, 1.6, -2.2);
     this.scene.add(hemi, this.keyLight, fillLight, this.rimLight);
 
     this.pivot = new THREE.Group();
@@ -82,24 +83,29 @@ export class WeaponPreviewStudio {
 
     // Rarity holographic turntable ring beneath weapon (hidden during icon thumbnail snapshots!)
     this.plinthGroup = new THREE.Group();
-    this.plinthGroup.position.set(0, -0.58, 0);
+    this.plinthGroup.position.set(0, -0.68, 0);
     this.plinthRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.68, 0.016, 8, 42),
-      new THREE.MeshBasicMaterial({ color: 0x4ef6ff, transparent: true, opacity: 0.78 })
+      new THREE.TorusGeometry(0.68, 0.016, 8, 48),
+      new THREE.MeshBasicMaterial({ color: 0x4ef6ff, transparent: true, opacity: 0.84 })
     );
     this.plinthRing.rotation.x = Math.PI / 2;
+    const innerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.46, 0.008, 6, 36),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28 })
+    );
+    innerRing.rotation.x = Math.PI / 2;
     this.plinthGlow = new THREE.Mesh(
-      new THREE.RingGeometry(0.18, 0.66, 36),
+      new THREE.RingGeometry(0.16, 0.66, 40),
       new THREE.MeshBasicMaterial({
         color: 0x4ef6ff,
         transparent: true,
-        opacity: 0.18,
+        opacity: 0.16,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
     this.plinthGlow.rotation.x = -Math.PI / 2;
-    this.plinthGroup.add(this.plinthRing, this.plinthGlow);
+    this.plinthGroup.add(this.plinthRing, innerRing, this.plinthGlow);
     this.scene.add(this.plinthGroup);
   }
 
@@ -120,7 +126,9 @@ export class WeaponPreviewStudio {
       this.renderer.setSize(512, 320, false);
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.05;
+      this.renderer.toneMappingExposure = 1.08;
+      // Dedicated Destiny Armory HDR studio IBL so brushed steel, brass & anodized enamel gleam on all 11 icons & 360° Inspector!
+      this.scene.environment = createStylizedEnvMap(this.renderer, 'studio');
       return this.renderer;
     } catch {
       return null;
@@ -168,7 +176,7 @@ export class WeaponPreviewStudio {
         break;
     }
 
-    // Strip chef hands, muzzle sprites & spent magazines so ONLY the pure hero 3D weapon remains!
+    // Strip chef hands, muzzle sprites, active flame/steam VFX & spent magazines so ONLY the pure hero 3D weapon remains!
     const stripObjs: (THREE.Object3D | undefined)[] = [
       rig.parts.leftHand,
       rig.parts.rightHand,
@@ -176,6 +184,10 @@ export class WeaponPreviewStudio {
       rig.parts.rightHandRig?.root,
       rig.parts.muzzleFx,
       rig.parts.spentMagazine,
+      rig.parts.flame,
+      rig.parts.pilotFlame,
+      rig.parts.steamVentFx,
+      rig.parts.flourPour,
     ];
     for (const obj of stripObjs) {
       if (obj) {
@@ -366,7 +378,7 @@ export class WeaponPreviewStudio {
       this.currentYaw = THREE.MathUtils.lerp(this.currentYaw, this.targetYaw, k);
       this.currentPitch = THREE.MathUtils.lerp(this.currentPitch, this.targetPitch, k);
       this.currentZoom = THREE.MathUtils.lerp(this.currentZoom, this.targetZoom, k);
-      this.pivot.position.y = Math.sin(now * 0.0022) * 0.032;
+      this.pivot.position.y = 0.08 + Math.sin(now * 0.0022) * 0.028;
       this.plinthRing.rotation.z += dt * 0.65;
 
       this.renderSingleFrame();
@@ -396,8 +408,8 @@ export class WeaponPreviewStudio {
 
     const hero = HERO_VIEW_ANGLES[this.activeWeaponId];
     this.pivot.rotation.set(this.currentPitch, this.currentYaw, hero.roll * 0.35);
-    this.camera.position.set(0, 0.14, 2.38 / this.currentZoom);
-    this.camera.lookAt(0, 0, 0);
+    this.camera.position.set(0, 0.08, 2.32 / this.currentZoom);
+    this.camera.lookAt(0, 0.04, 0);
 
     renderer.render(this.scene, this.camera);
     this.displayCtx.clearRect(0, 0, w, h);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addInkOutline, createStylizedMaterial, ProceduralTextures } from '../engine/SpiderVerseShader';
 import { ProceduralPBR } from '../engine/ProceduralPBR';
+import { getBrushedSteelTex, getCrimsonAnodizedTex } from './WeaponTextures';
 
 let texParchmentPage: THREE.CanvasTexture | null = null;
 let texStoneMasonry: THREE.CanvasTexture | null = null;
@@ -90,18 +91,20 @@ export function createStandMixer(chaotic = false): {
 } {
   const g = new THREE.Group();
   const redEnamel = createStylizedMaterial({
-    color: chaotic ? 0xc41016 : 0x9b2c32,
+    color: chaotic ? 0xe0282e : 0xc94248,
+    map: getCrimsonAnodizedTex(),
     emissive: chaotic ? 0x2a0204 : 0x000000,
     emissiveIntensity: chaotic ? 0.32 : 0.0,
-    metalness: chaotic ? 0.22 : 0.28,
-    roughness: chaotic ? 0.14 : 0.30,
+    metalness: chaotic ? 0.32 : 0.36,
+    envMapIntensity: 0.88,
     rimColor: chaotic ? 0xff9a8a : 0xd9b8ae,
-    rimStrength: chaotic ? 0.20 : 0.16,
+    rimStrength: chaotic ? 0.24 : 0.18,
   });
   const steelMat = createStylizedMaterial({
-    color: 0xdde6f0,
-    metalness: 0.85,
-    roughness: 0.16,
+    color: 0xeaf2fa,
+    map: getBrushedSteelTex(),
+    metalness: 0.88,
+    envMapIntensity: 1.15,
     rimColor: 0xffffff,
   });
   const darkKnurl = createStylizedMaterial({ color: 0x22202a, roughness: 0.5, metalness: 0.2 });

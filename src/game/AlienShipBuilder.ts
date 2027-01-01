@@ -430,12 +430,17 @@ export class AlienShipBuilder {
     });
     cellFloorMat.userData.worldTileMeters = 3.2;
 
+    const darkSteelPbr = ProceduralPBR.structuralSteelPbr(2, 2);
     const darkMetalMat = createStylizedMaterial({
-      color: 0x263140,
-      roughness: 0.40,
-      metalness: 0.62,
+      color: 0x768ca4,
+      map: darkSteelPbr.map,
+      normalMap: darkSteelPbr.normalMap,
+      normalScale: 1.0,
+      roughnessMap: darkSteelPbr.roughnessMap,
+      metalness: 0.66,
+      envMapIntensity: 1.05,
       rimColor: 0x7cb8d4,
-      rimStrength: 0.26,
+      rimStrength: 0.28,
     });
 
     const pipeMat = shipMats.pipeSteel;
@@ -2360,8 +2365,11 @@ export class AlienShipBuilder {
       spotLens.rotation.y = Math.PI;
       this.group.add(spotBox, spotLens);
     }
-    const bossOculus = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.16, 24), new THREE.MeshBasicMaterial({ color: 0xe6f8ff }));
-    bossOculus.position.set(0, 14.68, -230.6);
+    const bossOculus = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.05, 2.05, 0.14, 24),
+      new THREE.MeshBasicMaterial({ color: 0x3b7894, transparent: true, opacity: 0.42 })
+    );
+    bossOculus.position.set(0, 14.78, -230.6);
     const bossOculusRing = new THREE.Mesh(new THREE.TorusGeometry(2.26, 0.20, 8, 24), shipMats.gunmetalTrim);
     bossOculusRing.rotation.x = Math.PI / 2;
     bossOculusRing.position.set(0, 14.58, -230.6);

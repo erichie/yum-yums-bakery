@@ -139,6 +139,144 @@ function bakeNormalAndRoughnessCanvases(
   return { nCanvas, rCanvas };
 }
 
+export interface DerivedPBRMaps {
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+}
+
+const derivedPbrCache = new Map<string, DerivedPBRMaps>();
+
+/**
+ * Derives & caches paired Tangent-Space Normal Map + Roughness Map directly from any existing
+ * 2D procedural CanvasTexture (weapons, enemy armor/mitts/chitin, hero props) in ~1ms once at boot!
+ * Zero extra draw calls, strictly sharedCached so chapter switches have texDelta = 0.
+ */
+export function derivePBRMapsFromCanvas(
+  key: string,
+  sourceCanvas: HTMLCanvasElement,
+  opts: {
+    normalStrength?: number;
+    baseRoughness?: number;
+    roughnessSpread?: number;
+    invertHeight?: boolean;
+    invertRoughness?: boolean;
+    repeatX?: number;
+    repeatY?: number;
+    downsample?: number;
+  } = {}
+): DerivedPBRMaps {
+  const rx = opts.repeatX ?? 1;
+  const ry = opts.repeatY ?? 1;
+  const fullKey = `${key}:${rx}x${ry}`;
+  const cached = derivedPbrCache.get(fullKey);
+  if (cached) return cached;
+
+  const scale = opts.downsample ?? 1;
+  const w = Math.max(64, Math.floor(sourceCanvas.width / scale));
+  const h = Math.max(64, Math.floor(sourceCanvas.height / scale));
+
+  // Read pixel luminance from source canvas (resampling cleanly if downsampled)
+  const tmpCanvas = document.createElement('canvas');
+  tmpCanvas.width = w;
+  tmpCanvas.height = h;
+  const tmpCtx = tmpCanvas.getContext('2d')!;
+  tmpCtx.drawImage(sourceCanvas, 0, 0, w, h);
+  const srcData = tmpCtx.getImageData(0, 0, w, h).data;
+
+  const heightField = new Float32Array(w * h);
+  const roughField = new Float32Array(w * h);
+  const baseR = opts.baseRoughness ?? 0.44;
+  const spread = opts.roughnessSpread ?? 0.28;
+  const invH = opts.invertHeight ?? false;
+  const invR = opts.invertRoughness ?? false;
+
+  for (let i = 0; i < w * h; i++) {
+    const p = i * 4;
+    const lum = (srcData[p] * 0.299 + srcData[p + 1] * 0.587 + srcData[p + 2] * 0.114) / 255;
+    const hVal = invH ? 1.0 - lum : lum;
+    heightField[i] = hVal;
+    // Darker recessed crevices/scratches get rougher; brighter raised highlights catch cleaner specular!
+    const rSignal = invR ? hVal : 1.0 - hVal;
+    roughField[i] = Math.max(0.08, Math.min(0.96, baseR + (rSignal - 0.5) * spread));
+  }
+
+  // Non-square safe Sobel normal + roughness baker
+  const nCanvas = document.createElement('canvas');
+  nCanvas.width = w;
+  nCanvas.height = h;
+  const nCtx = nCanvas.getContext('2d')!;
+  const nImg = nCtx.createImageData(w, h);
+
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = w;
+  rCanvas.height = h;
+  const rCtx = rCanvas.getContext('2d')!;
+  const rImg = rCtx.createImageData(w, h);
+
+  const strength = opts.normalStrength ?? 2.2;
+  const wrapX = (x: number) => ((x % w) + w) % w;
+  const wrapY = (y: number) => ((y % h) + h) % h;
+
+  for (let y = 0; y < h; y++) {
+    const ym = wrapY(y - 1) * w;
+    const y0 = y * w;
+    const yp = wrapY(y + 1) * w;
+    for (let x = 0; x < w; x++) {
+      const xm = wrapX(x - 1);
+      const xp = wrapX(x + 1);
+      const tl = heightField[ym + xm];
+      const t = heightField[ym + x];
+      const tr = heightField[ym + xp];
+      const l = heightField[y0 + xm];
+      const r = heightField[y0 + xp];
+      const bl = heightField[yp + xm];
+      const b = heightField[yp + x];
+      const br = heightField[yp + xp];
+
+      const dX = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
+      const dY = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
+      const invLen = 1 / Math.sqrt(dX * dX + dY * dY + 1.0);
+      const nx = -dX * invLen;
+      const ny = -dY * invLen;
+      const nz = invLen;
+
+      const idx = (y0 + x) * 4;
+      nImg.data[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+      nImg.data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      nImg.data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      nImg.data[idx + 3] = 255;
+
+      const rv = Math.max(0, Math.min(255, Math.round(roughField[y0 + x] * 255)));
+      rImg.data[idx] = rv;
+      rImg.data[idx + 1] = rv;
+      rImg.data[idx + 2] = rv;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+  nCtx.putImageData(nImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const normalMap = new THREE.CanvasTexture(nCanvas);
+  normalMap.wrapS = THREE.RepeatWrapping;
+  normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(rx, ry);
+  normalMap.colorSpace = THREE.NoColorSpace;
+  normalMap.anisotropy = 8;
+  normalMap.userData.sharedCached = true;
+
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(rx, ry);
+  roughnessMap.colorSpace = THREE.NoColorSpace;
+  roughnessMap.anisotropy = 8;
+  roughnessMap.userData.sharedCached = true;
+
+  const out: DerivedPBRMaps = { normalMap, roughnessMap };
+  derivedPbrCache.set(fullKey, out);
+  return out;
+}
+
 const pbrBaseCache = new Map<
   string,
   { cCanvas: HTMLCanvasElement; nCanvas: HTMLCanvasElement; rCanvas: HTMLCanvasElement }
@@ -207,6 +345,7 @@ function buildPBRSet(
   map.repeat.set(repeatX, repeatY);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
+  map.userData.sharedCached = true;
 
   const normalMap = new THREE.CanvasTexture(base.nCanvas);
   normalMap.wrapS = THREE.RepeatWrapping;
@@ -214,6 +353,7 @@ function buildPBRSet(
   normalMap.repeat.set(repeatX, repeatY);
   normalMap.colorSpace = THREE.NoColorSpace;
   normalMap.anisotropy = 8;
+  normalMap.userData.sharedCached = true;
 
   const roughnessMap = new THREE.CanvasTexture(base.rCanvas);
   roughnessMap.wrapS = THREE.RepeatWrapping;
@@ -221,6 +361,7 @@ function buildPBRSet(
   roughnessMap.repeat.set(repeatX, repeatY);
   roughnessMap.colorSpace = THREE.NoColorSpace;
   roughnessMap.anisotropy = 8;
+  roughnessMap.userData.sharedCached = true;
 
   const set: ProceduralPBRSet = { map, normalMap, roughnessMap };
   pbrCache.set(fullKey, set);
@@ -263,17 +404,17 @@ export const ProceduralPBR = {
       const g = baseG * brush * tileVar * cornerWear * (1 - flourMask * 0.24) + 224 * flourMask * 0.24;
       const b = baseB * brush * tileVar * cornerWear * (1 - flourMask * 0.24) + 204 * flourMask * 0.24;
 
-      // Realistic glossy worn quarry stone centers (rough 0.16..0.34) catch warm fire & cool blue window sheen!
-      const rough = Math.min(0.9, 0.16 + (1 - bevel) * 0.32 + flourMask * 0.52 + fbm * 0.16);
-      const h = 0.72 + bevel * 0.22 + (fine - 0.5) * 0.05;
+      // Realistic glossy glazed quarry tile centers (rough 0.11..0.24) catch oven fire & cool blue window reflections vs matte 0.96 grout!
+      const rough = Math.min(0.92, 0.11 + (1 - bevel) * 0.38 + flourMask * 0.58 + fbm * 0.13);
+      const h = 0.72 + bevel * 0.24 + (fine - 0.5) * 0.05;
       const ao = 0.8 + bevel * 0.2;
       return { r, g, b, h, rough, ao };
     });
   },
 
   brickWall(rx = 4, ry = 2): ProceduralPBRSet {
-    // Concept-matched weathered Brooklyn artisan brickwork (varied terracotta, burnt sienna, ochre, smoky umber & dusty charcoal — FLAT hand-laid mortar, ZERO pillowy chocolate-bar bevels!)
-    return buildPBRSet('pbr_brickWall_v4', 512, rx, ry, 1.35, (u, v) => {
+    // Concept-matched weathered Brooklyn artisan brickwork with crisp kiln-clay grazing relief vs matte sandy mortar!
+    return buildPBRSet('pbr_brickWall_v5', 512, rx, ry, 1.75, (u, v) => {
       const rows = 14;
       const cols = 7;
       const row = Math.floor(v * rows);
@@ -331,8 +472,8 @@ export const ProceduralPBR = {
         g: baseG * paint,
         b: baseB * paint,
         h,
-        rough: Math.min(0.97, 0.85 + grain * 0.12),
-        ao: 0.82 + edge * 0.18,
+        rough: Math.min(0.92, 0.64 + grain * 0.16 + (1 - edge) * 0.14),
+        ao: 0.80 + edge * 0.20,
       };
     });
   },
@@ -526,18 +667,19 @@ export const ProceduralPBR = {
         edgeHighlight *
         inkScratch;
 
-      // Deep slate-gunmetal steel (#222c38 - #344152) matching Acts 2-4 concept art!
-      const baseR = (36 + brush * 12 + macroWear * 10) * (0.86 + bevel * 0.14) * panelTone;
-      const baseG = (44 + brush * 14 + macroWear * 11) * (0.86 + bevel * 0.14) * panelTone;
-      const baseB = (55 + brush * 16 + macroWear * 13) * (0.86 + bevel * 0.14) * panelTone;
+      // Deep slate-gunmetal steel (#2e3b4c - #45566c) with crisp specular bevel edges that catch grazing ship light!
+      const baseR = (46 + brush * 14 + macroWear * 11) * (0.86 + bevel * 0.14) * panelTone;
+      const baseG = (56 + brush * 16 + macroWear * 12) * (0.86 + bevel * 0.14) * panelTone;
+      const baseB = (69 + brush * 18 + macroWear * 14) * (0.86 + bevel * 0.14) * panelTone;
 
-      // Keep plate face nearly flat (h = 0.72..0.76) so reflections are crisp architectural steel, NEVER wavy blobs!
+      // Keep plate face nearly flat (h = 0.72..0.76) with glossy worn edge bevels (rough 0.24) vs satin steel centers!
+      const edgeSpecDrop = edgeHighlight > 1.05 ? 0.18 : 0.0;
       return {
         r: baseR * (1 - rustMask * 0.45) + 76 * rustMask * 0.45,
         g: baseG * (1 - rustMask * 0.50) + 52 * rustMask * 0.50,
         b: baseB * (1 - rustMask * 0.60) + 34 * rustMask * 0.60,
         h: (inDado ? 0.56 : 0.72 + bevel * 0.06) + (brush - 0.5) * 0.025,
-        rough: Math.min(0.88, 0.44 + (1 - bevel) * 0.30 + rustMask * 0.25 + brush * 0.12),
+        rough: Math.max(0.20, Math.min(0.86, 0.40 - edgeSpecDrop + (1 - bevel) * 0.28 + rustMask * 0.25 + brush * 0.12)),
         ao: 0.72 + bevel * 0.28,
       };
     });
@@ -882,6 +1024,134 @@ export const ProceduralPBR = {
         h: 0.72 + frostAmt * 0.08 + (isIce ? 0.03 : 0),
         rough: isIce ? 0.07 : frostAmt > 0.35 ? 0.54 : 0.32 + fbm * 0.14,
         ao: 0.76 + Math.min(1, dSeam / 0.035) * 0.24,
+      };
+    });
+  },
+
+  /** Heavy chamfered battleship-steel structural column / I-beam / Strike hardware trim (eliminates flat untextured Ship pillars!) */
+  structuralSteelPbr(rx = 1, ry = 3): ProceduralPBRSet {
+    return buildPBRSet('pbr_structuralSteel_v1', 256, rx, ry, 2.0, (u, v) => {
+      const flange = u < 0.14 || u > 0.86;
+      const seamV = v < 0.025 || v > 0.975 || Math.abs(v - 0.5) < 0.016;
+      const edgeGroove = Math.abs(u - 0.14) < 0.016 || Math.abs(u - 0.86) < 0.016;
+      const brush = tileableFbm(u * 0.6, v * 4.5, 12, 3, 503);
+      const wear = tileableFbm(u * 2.0, v * 2.0, 8, 3, 521);
+
+      let isBolt = false;
+      const bCols = [0.07, 0.93];
+      const bRows = [0.08, 0.42, 0.58, 0.92];
+      for (let ci = 0; ci < bCols.length && !isBolt; ci++) {
+        const dx = u - bCols[ci];
+        if (Math.abs(dx) > 0.028) continue;
+        for (let ri = 0; ri < bRows.length; ri++) {
+          const dy = v - bRows[ri];
+          if (dx * dx + dy * dy < 0.00042) {
+            isBolt = true;
+            break;
+          }
+        }
+      }
+
+      if (seamV || edgeGroove) {
+        return { r: 16, g: 22, b: 30, h: 0.16, rough: 0.90, ao: 0.42 };
+      }
+      if (isBolt) {
+        return { r: 112, g: 128, b: 148, h: 0.92, rough: 0.24, ao: 1.0 };
+      }
+
+      const edgeWear = (u > 0.12 && u < 0.17) || (u > 0.83 && u < 0.88) ? 1.18 : 1.0;
+      const tone = (flange ? 1.10 : 0.90) * edgeWear;
+      return {
+        r: (50 + brush * 16 + wear * 12) * tone,
+        g: (60 + brush * 18 + wear * 13) * tone,
+        b: (74 + brush * 20 + wear * 15) * tone,
+        h: (flange ? 0.80 : 0.64) + (brush - 0.5) * 0.04,
+        rough: Math.max(0.20, Math.min(0.84, (flange ? 0.30 : 0.46) + wear * 0.20 - (edgeWear > 1 ? 0.12 : 0))),
+        ao: flange ? 0.96 : 0.82,
+      };
+    });
+  },
+
+  /** Sculpted vertical fluted bakery cupcake paper / metallic foil liner PBR (used on 3D Loot Cupcakes!) */
+  cupcakeLinerPbr(foil: 'paper' | 'legendary' | 'exotic' = 'paper'): ProceduralPBRSet {
+    return buildPBRSet(`pbr_cupcakeLiner_${foil}_v1`, 256, 3, 1, 2.8, (u, v) => {
+      // 18 crisp accordion paper pleats around cylinder perimeter
+      const pleatPhase = Math.sin(u * Math.PI * 12);
+      const ridge = pleatPhase * 0.5 + 0.5;
+      const fiber = tileableFbm(u * 2, v * 2, 16, 3, 607);
+      const topRim = v < 0.08 ? 1.0 - v / 0.08 : 0;
+
+      if (foil === 'exotic') {
+        // Hammered 24K burnished gold foil wrapper!
+        const r = 236 + ridge * 19 + fiber * 12;
+        const g = 186 + ridge * 32 + fiber * 10;
+        const b = 74 + ridge * 28 + fiber * 8;
+        return {
+          r,
+          g,
+          b,
+          h: 0.28 + ridge * 0.62 + topRim * 0.08,
+          rough: 0.16 + (1 - ridge) * 0.20 + fiber * 0.08,
+          ao: 0.72 + ridge * 0.28,
+        };
+      }
+      if (foil === 'legendary') {
+        // Iridescent metallic violet-silver baking foil!
+        const r = 184 + ridge * 46 + fiber * 12;
+        const g = 148 + ridge * 44 + fiber * 10;
+        const b = 228 + ridge * 26 + fiber * 10;
+        return {
+          r,
+          g,
+          b,
+          h: 0.28 + ridge * 0.62 + topRim * 0.08,
+          rough: 0.20 + (1 - ridge) * 0.22 + fiber * 0.08,
+          ao: 0.72 + ridge * 0.28,
+        };
+      }
+      // Classic fluted unbleached cream parchment baking liner
+      return {
+        r: 234 + ridge * 18 - (1 - fiber) * 14,
+        g: 212 + ridge * 20 - (1 - fiber) * 14,
+        b: 176 + ridge * 20 - (1 - fiber) * 12,
+        h: 0.26 + ridge * 0.64 + topRim * 0.06,
+        rough: 0.68 + (1 - ridge) * 0.22 + fiber * 0.08,
+        ao: 0.68 + ridge * 0.32,
+      };
+    });
+  },
+
+  /** Soft golden baked vanilla sponge-cake crumb PBR for 3D Loot Cupcake muffin dome */
+  cupcakeCakePbr(): ProceduralPBRSet {
+    return buildPBRSet('pbr_cupcakeCake_v2', 128, 2, 2, 1.35, (u, v) => {
+      const pore = tileableVoronoi(u, v, 18, 631);
+      const crumb = tileableFbm(u, v, 12, 3, 641);
+      const toasted = Math.min(1, crumb * 0.75 + pore * 0.3);
+      return {
+        r: 204 + toasted * 38,
+        g: 146 + toasted * 36,
+        b: 76 + toasted * 26,
+        h: 0.48 + pore * 0.24 + crumb * 0.18,
+        rough: 0.76 + (1 - pore) * 0.18,
+        ao: 0.80 + pore * 0.20,
+      };
+    });
+  },
+
+  /** Satin-creamy star-tip piped buttercream ridges PBR (tintable white base so rarity color multiplies cleanly!) */
+  cupcakeFrostingPbr(): ProceduralPBRSet {
+    return buildPBRSet('pbr_cupcakeFrosting_v2', 256, 2, 2, 2.2, (u, v) => {
+      // Ribbed star-nozzle piping ridges spiraling along the frosting swirl!
+      const spiral = Math.sin((u * 6.0 + v * 14.0) * Math.PI);
+      const flute = Math.pow(spiral * 0.5 + 0.5, 0.75);
+      const micro = tileableFbm(u, v, 12, 2, 653);
+      return {
+        r: 218 + flute * 37,
+        g: 218 + flute * 37,
+        b: 222 + flute * 33,
+        h: 0.22 + flute * 0.68 + micro * 0.06,
+        rough: 0.26 + (1 - flute) * 0.18 + micro * 0.06,
+        ao: 0.78 + flute * 0.22,
       };
     });
   },

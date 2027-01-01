@@ -254,7 +254,9 @@ const SpiderVerseACESCompositeShader = {
         paintAccum += safeHdr(texture2D(tDiffuse, uvBL).rgb) * wBL;
         paintAccum += safeHdr(texture2D(tDiffuse, uvBR).rgb) * wBR;
         paintW += wTL + wTR + wBL + wBR;
-        hdrCol = mix(hdrCol, paintAccum / paintW, 0.42);
+        // Preserve razor-crisp metallic PBR specular glints & normal relief while keeping painterly gouache midtones!
+        float specGuard = 1.0 - smoothstep(0.68, 1.35, luma(hdrCol));
+        hdrCol = mix(hdrCol, paintAccum / paintW, 0.30 * specGuard);
       }
 
       // True ACES Filmic Tone Mapping + sRGB conversion

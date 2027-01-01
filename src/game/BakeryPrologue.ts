@@ -6,6 +6,7 @@ import { optimizeStaticHierarchy, optimizeRigidBone, assignRenderLayers, wrapSma
 import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { ModelFactory } from './ModelFactory';
 import { createStandMixer, createBrickHearthOven, createRecipePedestal } from './HeroProps';
+import { getWalnutWoodTex, getWeatheredBrassTex } from './WeaponTextures';
 import { WEAPON_ORDER, WEAPON_SPECS, WeaponId } from './WeaponTypes';
 import {
   CustomerRig,
@@ -1827,10 +1828,10 @@ export class BakeryPrologue {
       color: 0xb6a094,
       map: brickPbr.map,
       normalMap: brickPbr.normalMap,
-      normalScale: 1.25,
+      normalScale: 1.65,
       roughnessMap: brickPbr.roughnessMap,
       rimColor: 0xff8c42,
-      rimStrength: 0.16,
+      rimStrength: 0.18,
     });
     const ceilingPbr = ProceduralPBR.bakeryCeiling(3, 3);
     const ceilingMat = createStylizedMaterial({
@@ -1975,16 +1976,20 @@ export class BakeryPrologue {
       rimStrength: 0.14,
     });
     const darkWalnutMat = createStylizedMaterial({
-      color: 0x4a2612,
-      roughness: 0.58,
+      color: 0xb68a6a,
+      map: getWalnutWoodTex(),
+      roughness: 0.56,
+      metalness: 0.04,
       rimColor: 0xffa852,
-      rimStrength: 0.12,
+      rimStrength: 0.14,
     });
     const brassMat = createStylizedMaterial({
-      color: 0xc9963a,
-      roughness: 0.28,
-      metalness: 0.78,
+      color: 0xf4dc9c,
+      map: getWeatheredBrassTex(),
+      metalness: 0.84,
+      envMapIntensity: 1.18,
       rimColor: 0xffe4a8,
+      rimStrength: 0.28,
     });
     const brushedSteelTex = getBrushedSteelTex();
     const steelMat = createStylizedMaterial({
@@ -2275,14 +2280,14 @@ export class BakeryPrologue {
       color: 0xffffff,
       map: paintedBowlTex,
       emissive: 0xd8e0e8,
-      emissiveIntensity: 0.34,
-      roughness: 0.14,
-      metalness: 0.78,
+      emissiveIntensity: 0.24,
+      roughness: 0.12,
+      metalness: 0.92,
       rimColor: 0xffffff,
-      rimStrength: 0.38,
+      rimStrength: 0.44,
     });
     bowlChromeMat.emissiveMap = paintedBowlTex;
-    bowlChromeMat.envMapIntensity = 1.45;
+    bowlChromeMat.envMapIntensity = 1.75;
     const whiskWireMat = createStylizedMaterial({
       color: 0xe6edf4,
       metalness: 0.88,

@@ -1,7 +1,252 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WEAPON_ORDER, WEAPON_SPECS, WeaponId, WeaponSpec } from './WeaponTypes';
 import { LAYER_SKIP_NORMAL } from '../engine/SceneOptimizer';
-import { addInkOutline } from '../engine/SpiderVerseShader';
+import { addInkOutline, createStylizedMaterial } from '../engine/SpiderVerseShader';
+import { ProceduralPBR } from '../engine/ProceduralPBR';
+
+// ============================================================================
+// Shared Cached AAA Sculpted 3D Loot Cupcake Geometries & Gradient Beam Tex
+// Collapses 35 draw calls/cupcake -> 7 draw calls/cupcake with geomDelta = 0!
+// ============================================================================
+interface CupcakeSharedAssets {
+  flutedLinerGeo: THREE.BufferGeometry;
+  cakeDomeGeo: THREE.BufferGeometry;
+  frostingSwirlGeo: THREE.BufferGeometry;
+  sprinklesGeo: THREE.BufferGeometry;
+  sprinklesMat: THREE.MeshStandardMaterial;
+  cherryGeo: THREE.BufferGeometry;
+  cherryMat: THREE.MeshStandardMaterial;
+  stemGeo: THREE.BufferGeometry;
+  stemMat: THREE.MeshStandardMaterial;
+  starGeo: THREE.BufferGeometry;
+  starMat: THREE.MeshStandardMaterial;
+  haloGeo: THREE.BufferGeometry;
+  haloAlphaTex: THREE.CanvasTexture;
+}
+
+let cachedCupcakeAssets: CupcakeSharedAssets | null = null;
+
+/**
+ * True Destiny 2 Additive Fresnel-Feathered Vertical Loot Light Pillar Shader
+ * Dissolves hard geometric cylinder edges completely via view-angle Fresnel + smooth vertical fade + hot white inner core!
+ */
+function createDestinyLootBeamMat(hex: number, opacity: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uColor: { value: new THREE.Color(hex) },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        vViewDir = normalize(cameraPosition - wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      void main() {
+        float ndv = abs(dot(normalize(vNormalW + vec3(0.0, 1e-6, 0.0)), normalize(vViewDir + vec3(0.0, 1e-6, 0.0))));
+        float fresnel = pow(clamp(ndv, 1e-4, 1.0), 2.35);
+        float hotCore = pow(clamp(ndv, 1e-4, 1.0), 5.2);
+        float vFade = smoothstep(0.0, 0.12, vUv.y) * pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.45);
+        vec3 col = mix(uColor, vec3(1.0, 0.98, 0.94), hotCore * 0.58);
+        float alpha = fresnel * vFade * uOpacity;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+}
+
+function getCupcakeSharedAssets(): CupcakeSharedAssets {
+  if (cachedCupcakeAssets) return cachedCupcakeAssets;
+
+  // 1. True 3D Accordion-Fluted Bakery Liner Cup (single mesh, 36 radial flutes, zero boxy stick-on pleats!)
+  const linerGeo = new THREE.CylinderGeometry(0.252, 0.174, 0.238, 36, 4, false);
+  const lp = linerGeo.attributes.position;
+  for (let i = 0; i < lp.count; i++) {
+    const x = lp.getX(i);
+    const y = lp.getY(i);
+    const z = lp.getZ(i);
+    const r = Math.hypot(x, z);
+    if (r > 0.04) {
+      const ang = Math.atan2(z, x);
+      const tY = (y + 0.119) / 0.238;
+      const flute = 1.0 + Math.cos(ang * 18) * (0.036 + tY * 0.024);
+      lp.setX(i, x * flute);
+      lp.setZ(i, z * flute);
+    }
+  }
+  linerGeo.computeVertexNormals();
+  linerGeo.userData.sharedCached = true;
+
+  // 2. Organic Rising Golden Sponge-Cake Muffin Dome
+  const cakeDomeGeo = new THREE.SphereGeometry(0.250, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  cakeDomeGeo.userData.sharedCached = true;
+
+  // 3. Single Merged Continuous Star-Tip Piped Frosting Swirl (3 stacked coils + pinched spiral peak -> 1 draw call!)
+  const parts: THREE.BufferGeometry[] = [];
+  const t1 = new THREE.TorusGeometry(0.184, 0.078, 12, 24);
+  t1.rotateX(Math.PI / 2);
+  t1.translate(0, 0.064, 0);
+  parts.push(t1.toNonIndexed());
+  const t2 = new THREE.TorusGeometry(0.130, 0.066, 12, 20);
+  t2.rotateX(Math.PI / 2);
+  t2.translate(0, 0.158, 0);
+  parts.push(t2.toNonIndexed());
+  const t3 = new THREE.TorusGeometry(0.076, 0.052, 10, 16);
+  t3.rotateX(Math.PI / 2);
+  t3.translate(0, 0.244, 0);
+  parts.push(t3.toNonIndexed());
+  const peak = new THREE.ConeGeometry(0.066, 0.138, 14);
+  peak.rotateZ(-0.18);
+  peak.translate(0.012, 0.324, 0);
+  parts.push(peak.toNonIndexed());
+  const frostingSwirlGeo = mergeGeometries(parts, false)!;
+  for (const g of parts) g.dispose();
+  t1.dispose();
+  t2.dispose();
+  t3.dispose();
+  peak.dispose();
+  frostingSwirlGeo.computeVertexNormals();
+  frostingSwirlGeo.userData.sharedCached = true;
+
+  // 4. Single Merged Vertex-Colored Glossy Bakery Sprinkles Mesh (12 sprinkles -> 1 draw call!)
+  const sprinklePalette = [0xffffff, 0xff5da2, 0x4ef6ff, 0xffe03d, 0x7dff5b, 0xff9b3d];
+  const sprParts: THREE.BufferGeometry[] = [];
+  const tmpCol = new THREE.Color();
+  for (let s = 0; s < 12; s++) {
+    const ang = (s / 12) * Math.PI * 2 + 0.25;
+    const tier = s % 2;
+    const rad = tier === 0 ? 0.242 : 0.178;
+    const sy = tier === 0 ? 0.088 : 0.186;
+    const cap = new THREE.CapsuleGeometry(0.012, 0.032, 3, 6).toNonIndexed();
+    cap.rotateX(0.5 + (s % 3) * 0.4);
+    cap.rotateY(ang);
+    cap.rotateZ(0.7);
+    cap.translate(Math.cos(ang) * rad, sy, Math.sin(ang) * rad);
+    tmpCol.setHex(sprinklePalette[s % sprinklePalette.length]);
+    const count = cap.attributes.position.count;
+    const cols = new Float32Array(count * 3);
+    for (let k = 0; k < count; k++) {
+      cols[k * 3] = tmpCol.r;
+      cols[k * 3 + 1] = tmpCol.g;
+      cols[k * 3 + 2] = tmpCol.b;
+    }
+    cap.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    sprParts.push(cap);
+  }
+  const sprinklesGeo = mergeGeometries(sprParts, false)!;
+  for (const g of sprParts) g.dispose();
+  sprinklesGeo.userData.sharedCached = true;
+
+  const sprinklesMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.22,
+    metalness: 0.08,
+    emissive: 0x222222,
+    emissiveIntensity: 0.25,
+  });
+  sprinklesMat.userData.sharedCached = true;
+
+  // 5. Glazed Wet Maraschino Ruby Cherry + Stem + Radiant Exotic Star Topper
+  const cherryGeo = new THREE.SphereGeometry(0.068, 16, 12);
+  cherryGeo.userData.sharedCached = true;
+  const cherryMat = createStylizedMaterial({
+    color: 0xb80822,
+    emissive: 0x3a020a,
+    emissiveIntensity: 0.24,
+    roughness: 0.06,
+    metalness: 0.06,
+    envMapIntensity: 1.55,
+    rimColor: 0xff9eb4,
+    rimStrength: 0.42,
+  });
+  cherryMat.userData.sharedCached = true;
+
+  const stemCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.44, 0),
+    new THREE.Vector3(0.018, 0.495, 0.006),
+    new THREE.Vector3(0.048, 0.535, 0),
+  ]);
+  const stemGeo = new THREE.TubeGeometry(stemCurve, 8, 0.0075, 6, false);
+  stemGeo.userData.sharedCached = true;
+  const stemMat = createStylizedMaterial({
+    color: 0x3bd45b,
+    roughness: 0.42,
+    metalness: 0.04,
+    rimColor: 0xa6ff96,
+    rimStrength: 0.3,
+  });
+  stemMat.userData.sharedCached = true;
+
+  const starGeo = new THREE.OctahedronGeometry(0.095, 0);
+  starGeo.userData.sharedCached = true;
+  const starMat = createStylizedMaterial({
+    color: 0xfff0a0,
+    emissive: 0xffcf40,
+    emissiveIntensity: 1.35,
+    metalness: 0.72,
+    roughness: 0.16,
+    envMapIntensity: 1.2,
+    rimColor: 0xffffff,
+    rimStrength: 0.7,
+  });
+  starMat.userData.sharedCached = true;
+
+  const haloGeo = new THREE.PlaneGeometry(1.45, 1.45);
+  haloGeo.userData.sharedCached = true;
+
+  // 6. Soft Radial-Gaussian Grayscale AlphaMap for Floor Halo (Three.js alphaMap reads RGB luminance!)
+  const hc = document.createElement('canvas');
+  hc.width = 128;
+  hc.height = 128;
+  const hctx = hc.getContext('2d')!;
+  hctx.fillStyle = '#000000';
+  hctx.fillRect(0, 0, 128, 128);
+  const hg = hctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+  hg.addColorStop(0.0, '#666666');
+  hg.addColorStop(0.42, '#222222');
+  hg.addColorStop(0.68, '#ffffff');
+  hg.addColorStop(0.82, '#555555');
+  hg.addColorStop(1.0, '#000000');
+  hctx.fillStyle = hg;
+  hctx.fillRect(0, 0, 128, 128);
+  const haloAlphaTex = new THREE.CanvasTexture(hc);
+  haloAlphaTex.colorSpace = THREE.NoColorSpace;
+  haloAlphaTex.userData.sharedCached = true;
+
+  cachedCupcakeAssets = {
+    flutedLinerGeo: linerGeo,
+    cakeDomeGeo,
+    frostingSwirlGeo,
+    sprinklesGeo,
+    sprinklesMat,
+    cherryGeo,
+    cherryMat,
+    stemGeo,
+    stemMat,
+    starGeo,
+    starMat,
+    haloGeo,
+    haloAlphaTex,
+  };
+  return cachedCupcakeAssets;
+}
 
 export type LootRarity = 'common' | 'uncommon' | 'rare' | 'legendary' | 'exotic';
 
@@ -333,7 +578,7 @@ export class LootSystem {
     const mats = new Set<THREE.Material>();
     root.traverse((obj) => {
       const m = obj as THREE.Mesh;
-      if (m.geometry && !geos.has(m.geometry)) {
+      if (m.geometry && !m.geometry.userData?.sharedCached && !geos.has(m.geometry)) {
         geos.add(m.geometry);
         m.geometry.dispose();
       }
@@ -482,127 +727,95 @@ export class LootSystem {
     mesh.position.copy(dropPos);
 
     // =========================================================================
-    // ICONIC GLOWING 3D DESTINY LOOT CUPCAKE (Pleated Wrapper + Cake + Piped Rarity Frosting + Sprinkles + Cherry/Star!)
+    // ICONIC GLOWING 3D DESTINY LOOT CUPCAKE (AAA PBR Fluted Liner + Crumb Dome + Piped Frosting + Merged Sprinkles!)
+    // Batched down from 35 -> 7 draw calls per cupcake with full 3-map procedural PBR & zero GPU leaks!
     // =========================================================================
+    const assets = getCupcakeSharedAssets();
     const cupcake = new THREE.Group();
-    cupcake.scale.setScalar(1.18);
+    cupcake.scale.setScalar(1.2);
 
-    // 1. Pleated Fluted Bakery Paper Cup Liner
-    const linerMat = new THREE.MeshStandardMaterial({
-      color: item.rarity === 'exotic' ? 0xf5d78e : 0xf4e3c6,
+    // 1. Sculpted 3D Accordion-Fluted Bakery Liner (Parchment / Metallic Violet Foil / 24K Gold Foil PBR!)
+    const foilKind = item.rarity === 'exotic' ? 'exotic' : item.rarity === 'legendary' ? 'legendary' : 'paper';
+    const linerPbr = ProceduralPBR.cupcakeLinerPbr(foilKind);
+    const linerMat = createStylizedMaterial({
+      color: 0xffffff,
+      map: linerPbr.map,
+      normalMap: linerPbr.normalMap,
+      normalScale: 1.05,
+      roughnessMap: linerPbr.roughnessMap,
       emissive: meta.hex,
-      emissiveIntensity: item.rarity === 'exotic' ? 0.28 : 0.12,
-      roughness: 0.72,
-      metalness: item.rarity === 'exotic' ? 0.35 : 0.08,
+      emissiveIntensity: item.rarity === 'exotic' ? 0.24 : item.rarity === 'legendary' ? 0.16 : 0.08,
+      metalness: foilKind === 'exotic' ? 0.78 : foilKind === 'legendary' ? 0.56 : 0.04,
+      envMapIntensity: foilKind === 'paper' ? 0.35 : 1.05,
+      rimColor: meta.hex,
+      rimStrength: 0.32,
     });
-    const liner = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.175, 0.23, 14), linerMat);
+    const liner = new THREE.Mesh(assets.flutedLinerGeo, linerMat);
     liner.position.y = -0.14;
-    addInkOutline(liner, 1.05);
+    addInkOutline(liner, 1.045);
     cupcake.add(liner);
 
-    // Fluted paper pleats wrapping the liner
-    const pleatMat = new THREE.MeshStandardMaterial({
-      color: item.rarity === 'exotic' ? 0xd8a83e : 0xdcc29a,
-      roughness: 0.8,
-      metalness: 0.1,
+    // 2. Golden Baked Sponge Cake Muffin Dome w/ Crumb Normal + Roughness PBR
+    const cakePbr = ProceduralPBR.cupcakeCakePbr();
+    const cakeMat = createStylizedMaterial({
+      color: 0xffffff,
+      map: cakePbr.map,
+      normalMap: cakePbr.normalMap,
+      normalScale: 0.95,
+      roughnessMap: cakePbr.roughnessMap,
+      emissive: 0x5c2e0a,
+      emissiveIntensity: 0.14,
+      metalness: 0.02,
+      sssColor: 0xffb86c,
+      sssStrength: 0.22,
+      rimColor: 0xffe4b0,
+      rimStrength: 0.24,
     });
-    for (let p = 0; p < 10; p++) {
-      const ang = (p / 10) * Math.PI * 2;
-      const pleat = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.22, 0.03), pleatMat);
-      pleat.position.set(Math.cos(ang) * 0.205, -0.14, Math.sin(ang) * 0.205);
-      pleat.rotation.y = -ang;
-      pleat.rotation.z = -0.26;
-      cupcake.add(pleat);
-    }
-
-    // 2. Golden Baked Sponge Cake Muffin Dome
-    const cakeMat = new THREE.MeshStandardMaterial({
-      color: 0xd99b52,
-      emissive: 0x6b3a10,
-      emissiveIntensity: 0.18,
-      roughness: 0.75,
-    });
-    const cakeDome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.248, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      cakeMat
-    );
+    const cakeDome = new THREE.Mesh(assets.cakeDomeGeo, cakeMat);
     cakeDome.position.y = -0.04;
     addInkOutline(cakeDome, 1.04);
     cupcake.add(cakeDome);
 
-    // 3. Tall Glossy Multi-Tier Piped Rarity Frosting Swirl!
-    const frostingMat = new THREE.MeshStandardMaterial({
-      color: meta.hex,
-      emissive: meta.hex,
-      emissiveIntensity: item.rarity === 'exotic' ? 1.15 : item.rarity === 'legendary' ? 0.92 : 0.68,
-      roughness: 0.22,
-      metalness: item.rarity === 'exotic' ? 0.28 : 0.08,
+    // 3. Single Merged Satin-Sheen Star-Tip Piped Rarity Buttercream Swirl w/ Normal+Roughness+SSS!
+    const frostPbr = ProceduralPBR.cupcakeFrostingPbr();
+    const frostingColor = item.rarity === 'exotic' ? 0xe5a21c : meta.hex;
+    const frostingMat = createStylizedMaterial({
+      color: frostingColor,
+      map: frostPbr.map,
+      normalMap: frostPbr.normalMap,
+      normalScale: 1.15,
+      roughnessMap: frostPbr.roughnessMap,
+      emissive: frostingColor,
+      emissiveIntensity: item.rarity === 'exotic' ? 0.44 : item.rarity === 'legendary' ? 0.38 : 0.28,
+      metalness: item.rarity === 'exotic' ? 0.28 : 0.04,
+      envMapIntensity: 0.95,
+      sssColor: frostingColor,
+      sssStrength: 0.28,
+      rimColor: 0xffffff,
+      rimStrength: 0.42,
     });
-    const swirl1 = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.078, 10, 18), frostingMat);
-    swirl1.rotation.x = Math.PI / 2;
-    swirl1.position.y = 0.065;
-    addInkOutline(swirl1, 1.05);
+    const frostingSwirl = new THREE.Mesh(assets.frostingSwirlGeo, frostingMat);
+    addInkOutline(frostingSwirl, 1.04);
+    cupcake.add(frostingSwirl);
 
-    const swirl2 = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.066, 10, 16), frostingMat);
-    swirl2.rotation.x = Math.PI / 2;
-    swirl2.position.y = 0.16;
-    addInkOutline(swirl2, 1.05);
+    // 4. Single Merged Vertex-Colored Glossy Bakery Sprinkles Mesh (1 draw call instead of 10!)
+    const sprinkles = new THREE.Mesh(assets.sprinklesGeo, assets.sprinklesMat);
+    sprinkles.userData.skipNormalOutline = true;
+    sprinkles.layers.set(LAYER_SKIP_NORMAL);
+    cupcake.add(sprinkles);
 
-    const swirl3 = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.052, 8, 14), frostingMat);
-    swirl3.rotation.x = Math.PI / 2;
-    swirl3.position.y = 0.245;
-
-    const swirlPeak = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.13, 10), frostingMat);
-    swirlPeak.position.set(0.01, 0.32, 0);
-    swirlPeak.rotation.z = -0.18;
-    cupcake.add(swirl1, swirl2, swirl3, swirlPeak);
-
-    // 4. Colorful Bakery Sprinkles nestled across the frosting swirl
-    const sprinkleColors = [0xffffff, 0xff5da2, 0x4ef6ff, 0xffe03d, 0x7dff5b];
-    for (let s = 0; s < 10; s++) {
-      const ang = (s / 10) * Math.PI * 2 + 0.3;
-      const tier = s % 2;
-      const rad = tier === 0 ? 0.238 : 0.175;
-      const sy = tier === 0 ? 0.085 : 0.185;
-      const spr = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.012, 0.032, 3, 5),
-        new THREE.MeshBasicMaterial({ color: sprinkleColors[s % sprinkleColors.length] })
-      );
-      spr.position.set(Math.cos(ang) * rad, sy, Math.sin(ang) * rad);
-      spr.rotation.set(0.5 + (s % 3) * 0.4, ang, 0.7);
-      spr.userData.skipNormalOutline = true;
-      spr.layers.set(LAYER_SKIP_NORMAL);
-      cupcake.add(spr);
-    }
-
-    // 5. Glowing Cherry Topper (or Radiant Golden Star Topper on Exotics!)
+    // 5. Glazed Wet Maraschino Cherry + Curved Stem (or Elevated Radiant Gold Star Topper on Exotics!)
     if (item.rarity === 'exotic') {
-      const star = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.092, 0),
-        new THREE.MeshBasicMaterial({ color: 0xfff7b8 })
-      );
-      star.position.set(0, 0.42, 0);
-      star.userData.skipNormalOutline = true;
-      star.layers.set(LAYER_SKIP_NORMAL);
+      const star = new THREE.Mesh(assets.starGeo, assets.starMat);
+      star.scale.setScalar(0.86);
+      star.position.set(0, 0.455, 0);
+      addInkOutline(star, 1.05);
       cupcake.add(star);
     } else {
-      const cherry = new THREE.Mesh(
-        new THREE.SphereGeometry(0.068, 12, 10),
-        new THREE.MeshStandardMaterial({
-          color: 0xff2248,
-          emissive: 0xff1e42,
-          emissiveIntensity: 0.7,
-          roughness: 0.15,
-        })
-      );
+      const cherry = new THREE.Mesh(assets.cherryGeo, assets.cherryMat);
       cherry.position.set(0, 0.39, 0);
-      addInkOutline(cherry, 1.07);
-      const stem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.008, 0.008, 0.095, 6),
-        new THREE.MeshBasicMaterial({ color: 0x4ae868 })
-      );
-      stem.position.set(0.02, 0.465, 0);
-      stem.rotation.z = -0.35;
+      addInkOutline(cherry, 1.06);
+      const stem = new THREE.Mesh(assets.stemGeo, assets.stemMat);
       cupcake.add(cherry, stem);
     }
 
@@ -610,30 +823,24 @@ export class LootSystem {
     cupcake.rotation.z = 0.08;
     mesh.add(cupcake);
 
-    // Tall Vertical Destiny Loot Light Beam Pillar (taller & brighter for Legendary/Exotic!)
-    const beamH = 3.2 + meta.tier * 1.15;
+    // True Destiny 2 Fresnel-Feathered Vertical Loot Light Pillar (dissolves smoothly into air!)
+    const beamH = 3.4 + meta.tier * 1.1;
     const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.25, beamH, 10, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: meta.hex,
-        transparent: true,
-        opacity: 0.24 + meta.tier * 0.055,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      })
+      new THREE.CylinderGeometry(0.14, 0.34, beamH, 16, 1, true),
+      createDestinyLootBeamMat(meta.hex, 0.54 + meta.tier * 0.08)
     );
     beam.position.y = beamH * 0.5 - 0.32;
     beam.userData.skipNormalOutline = true;
     beam.layers.set(LAYER_SKIP_NORMAL);
 
-    // Ground Halo Ring
+    // Soft Radial-Gaussian Feathered Ground Halo
     const halo = new THREE.Mesh(
-      new THREE.RingGeometry(0.4, 0.62, 22),
+      assets.haloGeo,
       new THREE.MeshBasicMaterial({
         color: meta.hex,
+        alphaMap: assets.haloAlphaTex,
         transparent: true,
-        opacity: 0.74,
+        opacity: 0.72,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,

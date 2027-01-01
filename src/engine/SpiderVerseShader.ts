@@ -13,6 +13,7 @@ export interface StylizedMaterialOptions {
   roughnessMap?: THREE.Texture | null;
   bumpMap?: THREE.Texture | null;
   bumpScale?: number;
+  envMapIntensity?: number;
   rimColor?: THREE.ColorRepresentation;
   rimStrength?: number;
   rimPower?: number;
@@ -28,44 +29,79 @@ export interface StylizedMaterialOptions {
 
 /**
  * Generates a stylized Spider-Verse HDR-feel Environment Map (PMREM)
- * so metallic & rough-mapped surfaces catch crisp specular reflections.
+ * with bright specular softboxes & fixture strips so brushed metals, copper,
+ * enameled steel, wet decks & normal-mapped weapons catch crisp reflections (0ms/frame runtime cost!).
  */
-export function createStylizedEnvMap(renderer: THREE.WebGLRenderer, warmMode = false): THREE.Texture {
+export function createStylizedEnvMap(
+  renderer: THREE.WebGLRenderer,
+  warmMode: boolean | 'studio' = false
+): THREE.Texture {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(warmMode ? 0x1a110d : 0x142030);
+  const isStudio = warmMode === 'studio';
+  const isWarm = warmMode === true;
+  envScene.background = new THREE.Color(isStudio ? 0x101826 : isWarm ? 0x18100c : 0x0f1926);
 
-  const panels: { pos: [number, number, number]; scale: [number, number, number]; col: number }[] = warmMode
+  const panels: {
+    pos: [number, number, number];
+    scale: [number, number, number];
+    col: number;
+    intensity?: number;
+  }[] = isStudio
     ? [
-        // Muted earthy rainy-day bakery reflections (warm antique amber left + overcast slate-blue window right — ZERO neon!)
-        { pos: [-2, 8, -1], scale: [14, 1, 14], col: 0xd9c7a8 },
-        { pos: [-5, 3, -8], scale: [10, 7, 1], col: 0xc28a58 },
-        { pos: [9, 4, 0], scale: [1, 8, 16], col: 0x7c96ad },
-        { pos: [9, 5, -2], scale: [1, 3, 5], col: 0x8e86a8 },
-        { pos: [-9, 3, 2], scale: [1, 7, 12], col: 0x6e5444 },
-        { pos: [0, 3, 9], scale: [14, 6, 1], col: 0x6e6258 },
-        { pos: [0, -6, 0], scale: [14, 1, 14], col: 0x45372e },
+        // Crisp Destiny Armory 3-point HDR studio softboxes (bright top key strip, warm brass fill, cool cyan rim bar!)
+        { pos: [0, 8.5, 2.0], scale: [14, 0.5, 6], col: 0xfff8ec, intensity: 2.35 },
+        { pos: [6.5, 4.5, 5.5], scale: [4, 5, 0.6], col: 0xffe4be, intensity: 1.95 },
+        { pos: [-7.5, 3.8, 3.5], scale: [0.6, 5.5, 8], col: 0x74d8ff, intensity: 1.75 },
+        { pos: [-2.5, 5.0, -7.5], scale: [10, 2.4, 0.6], col: 0x9cf0ff, intensity: 2.15 },
+        { pos: [7.5, 2.2, -5.0], scale: [0.6, 3.5, 6], col: 0xffd08a, intensity: 1.35 },
+        { pos: [0, -6.5, 0], scale: [16, 0.8, 16], col: 0x263246, intensity: 0.9 },
+      ]
+    : isWarm
+    ? [
+        // Rainy-day artisan bakery HDR bounce + warm Edison pendant hotspots + brick hearth orange firelight + cool overcast window bars!
+        { pos: [-2, 8.5, -1], scale: [14, 1, 14], col: 0xcbb696, intensity: 0.92 },
+        // Twin Edison tungsten pendant specular bulbs overhead (makes hanging copper pots & stainless bowls gleam!)
+        { pos: [-2.5, 7.2, -2.5], scale: [2.2, 0.4, 2.2], col: 0xffe5b0, intensity: 2.5 },
+        { pos: [1.8, 7.2, 1.5], scale: [2.2, 0.4, 2.2], col: 0xffdfb0, intensity: 2.3 },
+        // Brick hearth fireglow specular strip on oven wall
+        { pos: [-5.5, 2.6, -8.2], scale: [7.5, 4.2, 0.8], col: 0xff9d4a, intensity: 1.85 },
+        // Overcast rainy slate-blue Brooklyn windowpane reflection bars on right
+        { pos: [9, 4.2, 0], scale: [0.8, 7.5, 15], col: 0x8cb0cc, intensity: 1.32 },
+        { pos: [8.4, 5.2, -1.8], scale: [0.5, 2.8, 4.5], col: 0xb6d0e6, intensity: 1.85 },
+        { pos: [-9, 3, 2], scale: [1, 7, 12], col: 0x6b4f3e, intensity: 0.95 },
+        { pos: [0, 3, 9], scale: [14, 6, 1], col: 0x6e6055, intensity: 0.9 },
+        { pos: [0, -6, 0], scale: [14, 1, 14], col: 0x45352b, intensity: 0.85 },
       ]
     : [
-        // Rich concept-matched industrial battleship-steel specular bounce (cool cyan-white top + cyan left + magenta right + warm ochre bounce!)
-        { pos: [0, 9, 0], scale: [18, 1, 18], col: 0xc8e4f5 },
-        { pos: [-9, 3, -2], scale: [1, 8, 14], col: 0x4aa8c2 },
-        { pos: [9, 3, 2], scale: [1, 8, 14], col: 0x9c4678 },
-        { pos: [0, 4, -9], scale: [14, 7, 1], col: 0x5c7594 },
-        { pos: [0, 3, 9], scale: [14, 7, 1], col: 0x4b5e76 },
-        { pos: [0, -7, 0], scale: [18, 1, 18], col: 0x1c2838 },
+        // Concept-matched M.V. Epicurean battleship-steel HDR reflections: overhead industrial light strips + cyan/magenta rim accents + warm galley bounce!
+        { pos: [0, 9.2, 0], scale: [18, 1, 18], col: 0x8fb4ce, intensity: 0.88 },
+        // Overhead industrial fluorescent light bars (razor-crisp linear specular streaks across curved metal & guns!)
+        { pos: [-4.2, 8.2, 0], scale: [1.3, 0.35, 14], col: 0xe6f8ff, intensity: 2.45 },
+        { pos: [4.2, 8.2, 0], scale: [1.3, 0.35, 14], col: 0xdff4ff, intensity: 2.25 },
+        { pos: [0, 8.2, -4.5], scale: [12, 0.35, 1.2], col: 0xffe8c8, intensity: 1.85 },
+        // Port cyan strip + starboard magenta/crimson bounce + forward bulkhead specular
+        { pos: [-9, 3.2, -1], scale: [0.8, 6.5, 14], col: 0x4ec6e0, intensity: 1.48 },
+        { pos: [9, 3.2, 1], scale: [0.8, 6.5, 14], col: 0xc24c8c, intensity: 1.38 },
+        { pos: [0, 4, -9], scale: [14, 7, 1], col: 0x6888ab, intensity: 1.15 },
+        { pos: [0, 3, 9], scale: [14, 7, 1], col: 0x4c627a, intensity: 0.95 },
+        { pos: [0, -7, 0], scale: [18, 1, 18], col: 0x1a2636, intensity: 0.8 },
       ];
 
   for (const p of panels) {
+    const col = new THREE.Color(p.col);
+    if (p.intensity && p.intensity !== 1) {
+      col.multiplyScalar(p.intensity);
+    }
     const m = new THREE.Mesh(
       new THREE.BoxGeometry(p.scale[0], p.scale[1], p.scale[2]),
-      new THREE.MeshBasicMaterial({ color: p.col })
+      new THREE.MeshBasicMaterial({ color: col })
     );
     m.position.set(p.pos[0], p.pos[1], p.pos[2]);
     envScene.add(m);
   }
 
-  const rt = pmrem.fromScene(envScene, 0.04);
+  const rt = pmrem.fromScene(envScene, 0.035);
   pmrem.dispose();
   return rt.texture;
 }
@@ -80,24 +116,36 @@ export function createStylizedEnvMap(renderer: THREE.WebGLRenderer, warmMode = f
  * - Painterly cel-PBR luminance bands with colored shadow bounce
  */
 export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THREE.MeshStandardMaterial {
-  const nScale = opts.normalScale ?? 1.0;
+  const autoPbr = opts.map?.userData?.derivedPBR as
+    | { normalMap: THREE.Texture; roughnessMap: THREE.Texture; normalScale?: number }
+    | undefined;
+  const resolvedNormalMap = opts.normalMap !== undefined ? opts.normalMap : (autoPbr?.normalMap ?? null);
+  const resolvedRoughnessMap = opts.roughnessMap !== undefined ? opts.roughnessMap : (autoPbr?.roughnessMap ?? null);
+  const nScale = opts.normalScale ?? autoPbr?.normalScale ?? 1.0;
   const mat = new THREE.MeshStandardMaterial({
     color: opts.color ?? 0xffffff,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 1.0,
-    roughness: opts.roughnessMap ? 1.0 : (opts.roughness ?? 0.58),
+    roughness: resolvedRoughnessMap ? 1.0 : (opts.roughness ?? 0.58),
     metalness: opts.metalness ?? 0.12,
     map: opts.map ?? null,
-    normalMap: opts.normalMap ?? null,
+    normalMap: resolvedNormalMap,
     normalScale: new THREE.Vector2(nScale, nScale),
-    roughnessMap: opts.roughnessMap ?? null,
-    bumpMap: opts.normalMap ? null : (opts.bumpMap ?? null),
+    roughnessMap: resolvedRoughnessMap,
+    bumpMap: resolvedNormalMap ? null : (opts.bumpMap ?? null),
     bumpScale: opts.bumpScale ?? 0.045,
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1.0,
     side: opts.side ?? THREE.FrontSide,
     flatShading: opts.flatShading ?? false,
-    envMapIntensity: (opts.metalness ?? 0.12) > 0.45 ? 0.82 : 0.34,
+    envMapIntensity:
+      opts.envMapIntensity !== undefined
+        ? opts.envMapIntensity
+        : (opts.metalness ?? 0.12) > 0.45
+        ? 1.04
+        : (opts.roughness ?? 0.58) < 0.34
+        ? 0.54
+        : 0.36,
   });
 
   const rimColor = new THREE.Color(opts.rimColor ?? 0x4ef6ff);
@@ -142,11 +190,12 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
       float luma = dot(baseRgb, vec3(0.299, 0.587, 0.114));
       float clampedLuma = clamp(luma, 0.0, 1.0);
 
-      // Gentle painterly tonal contrast (rich shadows + creamy highlights, NO harsh flat cel stair-steps!)
+      // Gentle painterly tonal contrast (rich shadows + crisp un-dulled PBR specular highlights!)
       float softBand = smoothstep(0.0, 1.0, clampedLuma);
       float shaped = mix(clampedLuma, softBand, 0.18);
       float ratio = (luma > 0.004) ? (shaped / max(luma, 0.004)) : 1.0;
-      vec3 celRgb = mix(baseRgb, baseRgb * clamp(ratio, 0.86, 1.16), 0.35);
+      float specPreserve = 1.0 - smoothstep(0.72, 1.35, luma);
+      vec3 celRgb = mix(baseRgb, baseRgb * clamp(ratio, 0.86, 1.16), 0.35 * specPreserve);
 
       // Delicate Directional Pen-Ink Cross-Hatching tucked ONLY in deep shadow terminators (skip 2x sin() on ~75% lit pixels — bit-exact!)
       if (uHalftoneStrength > 0.001 && clampedLuma < 0.26 && clampedLuma > 0.008) {
@@ -198,7 +247,7 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions = {}): THRE
   };
 
   mat.customProgramCacheKey = () =>
-    `spiderverse-v3-${opts.flatShading ? 'flat' : 'smooth'}-${opts.transparent ? 'tr' : 'op'}-${opts.opticalCamo ? 'oc' : 'no'}-${opts.normalMap ? 'nm' : 'nn'}-${opts.roughnessMap ? 'rm' : 'nr'}`;
+    `spiderverse-v3-${opts.flatShading ? 'flat' : 'smooth'}-${opts.transparent ? 'tr' : 'op'}-${opts.opticalCamo ? 'oc' : 'no'}-${resolvedNormalMap ? 'nm' : 'nn'}-${resolvedRoughnessMap ? 'rm' : 'nr'}`;
 
   return mat;
 }
