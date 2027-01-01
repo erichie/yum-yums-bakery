@@ -720,17 +720,57 @@ async function runDesktopCampaignSuite(browser, baseUrl, runtimeErrors) {
     const detTargets = await page.evaluate(() => window.__YYB_CAMPAIGN__.getStrikeTargets());
     const detPylons = detTargets.filter((t) => t.role === 'detention_pylon');
     assert(detPylons.length === 2, `Expected 2 Detention Tether Pylons, got ${detPylons.length}`);
-    await page.evaluate(() => {
-      window.__YYB_CAMPAIGN__.damageStrikeTarget('det_pylon_L', 120);
-      window.__YYB_CAMPAIGN__.damageStrikeTarget('det_pylon_R', 120);
-    });
-    await waitFrames(page, 6);
+
+    // Genuinely AIM & SHOOT both elevated Catwalk Tether Pylons from the Detention floor using real firearms!
+    // (Verifies Raycaster Layer 1 hitProxy intersection, muzzle/projectile fire, hit confirm & gate unlock — NO debug damage shortcut!)
+    const shootPylonWithWeapon = async (pylonId, weaponId, clicks = 1, holdMs = 1200) => {
+      const target = (await page.evaluate(() => window.__YYB_CAMPAIGN__.getStrikeTargets())).find(
+        (t) => t.id === pylonId
+      );
+      assert(Boolean(target), `Expected Strike target '${pylonId}' to exist`);
+      const [tx, ty, tz] = target.position;
+      const px = 0;
+      const py = 0.2;
+      const pz = -5.0;
+      const eyeY = py + 1.62;
+      const dx = tx - px;
+      const dy = ty - eyeY;
+      const dz = tz - pz;
+      const yaw = Math.atan2(-dx, -dz);
+      const pitch = Math.atan2(dy, Math.hypot(dx, dz));
+      await page.evaluate(
+        ([pos, y, p, w]) => {
+          window.__YYB_CAMPAIGN__.equipWeapon(w);
+          window.__YYB_CAMPAIGN__.teleportPlayer(pos, y, p);
+        },
+        [[px, py, pz], yaw, pitch, weaponId]
+      );
+      await waitFrames(page, 6);
+      for (let c = 0; c < clicks; c++) {
+        await page.mouse.down({ button: 'left' });
+        await page.waitForTimeout(holdMs);
+        await page.mouse.up({ button: 'left' });
+        await page.waitForTimeout(320);
+      }
+      await waitFrames(page, 6);
+    };
+
+    await shootPylonWithWeapon('det_pylon_L', 'frosting', 1, 1200);
+    const midDetGate = await getCampaignState(page);
+    assert(
+      midDetGate.raw.detentionPylonsDestroyed === 1,
+      `Expected shooting det_pylon_L with Frosting Piping Bag to shatter 1/2 pylons, got ${midDetGate.raw.detentionPylonsDestroyed}`
+    );
+
+    await shootPylonWithWeapon('det_pylon_R', 'cookie', 3, 90);
     const postDetGate = await getCampaignState(page);
     assert(
       postDetGate.raw.detentionGateOpen === true && postDetGate.raw.detentionPylonsDestroyed === 2,
-      `Expected Detention Airlock Gate unlocked after shattering 2/2 pylons, got open=${postDetGate.raw.detentionGateOpen}, destroyed=${postDetGate.raw.detentionPylonsDestroyed}`
+      `Expected shooting det_pylon_R with Cookie Railgun to shatter 2/2 pylons & unlock Detention Airlock Gate, got open=${postDetGate.raw.detentionGateOpen}, destroyed=${postDetGate.raw.detentionPylonsDestroyed}`
     );
-    console.log('  [C1] Detention Catwalk Security Tether Pylons (2/2) shattered -> Airlock Gate unlocked!');
+    console.log(
+      '  [C1] Detention Catwalk Security Tether Pylons (2/2) SHOT & shattered with real weapons (frosting + cookie) -> Airlock Gate unlocked!'
+    );
 
     // C2. Zone 2 Cryo-Cargo Trench & Thermal Dough-Core Relic Orbs (Carry + Dunk 2/2 to unlock Atrium Gate!)
     const preCargoGate = await getCampaignState(page);

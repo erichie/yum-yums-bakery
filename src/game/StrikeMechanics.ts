@@ -78,6 +78,8 @@ interface DestructibleTarget {
   hp: number;
   maxHp: number;
   alive: boolean;
+  hitFlashTimer: number;
+  baseHex: number;
   group: THREE.Group;
   coreMesh: THREE.Mesh;
   hitProxy: THREE.Mesh;
@@ -267,8 +269,8 @@ export class StrikeMechanics {
     physics.addStaticBox(0, 2.2, -16.0, 9.8, 4.5, 0.35, 'detention_gate');
 
     const gateCenter = new THREE.Vector3(0, 2.5, -15.8);
-    this.addDestructibleTarget('det_pylon_L', 'detention_pylon', new THREE.Vector3(-9.6, 4.85, -12.0), gateCenter, 75);
-    this.addDestructibleTarget('det_pylon_R', 'detention_pylon', new THREE.Vector3(9.6, 4.85, -12.0), gateCenter, 75);
+    this.addDestructibleTarget('det_pylon_L', 'detention_pylon', new THREE.Vector3(-9.6, 5.03, -12.0), gateCenter, 75);
+    this.addDestructibleTarget('det_pylon_R', 'detention_pylon', new THREE.Vector3(9.6, 5.03, -12.0), gateCenter, 75);
 
     // 3. ZONE 2 -> ZONE 3: Cargo-to-Atrium Thermal Blast Barrier (Z = -82.0) + 2 Thermal Orb Cradles + 2 Dunk Sockets!
     this.cargoGateMesh = this.buildLaserGate(9.6, 5.1, 0xff9228);
@@ -684,8 +686,8 @@ export class StrikeMechanics {
       g.add(chassis, halo, coreMesh);
 
       const hitProxy = new THREE.Mesh(
-        new THREE.SphereGeometry(1.35, 10, 8),
-        new THREE.MeshBasicMaterial({ visible: false })
+        new THREE.SphereGeometry(1.45, 10, 8),
+        new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
       );
       hitProxy.userData = { strikeTargetId: id, strikeTargetRole: role, strikeTargetHp: maxHp };
       hitProxy.layers.set(LAYER_SKIP_NORMAL);
@@ -704,6 +706,8 @@ export class StrikeMechanics {
         hp: maxHp,
         maxHp,
         alive: visible,
+        hitFlashTimer: 0,
+        baseHex: accent,
         group: g,
         coreMesh,
         hitProxy,
@@ -723,8 +727,8 @@ export class StrikeMechanics {
       g.add(base, coreMesh, cage);
 
       const hitProxy = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.95, 0.95, 2.1, 8),
-        new THREE.MeshBasicMaterial({ visible: false })
+        new THREE.CylinderGeometry(1.12, 1.12, 2.25, 10),
+        new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
       );
       hitProxy.userData = { strikeTargetId: id, strikeTargetRole: role, strikeTargetHp: maxHp };
       hitProxy.layers.set(LAYER_SKIP_NORMAL);
@@ -742,6 +746,8 @@ export class StrikeMechanics {
         hp: maxHp,
         maxHp,
         alive: true,
+        hitFlashTimer: 0,
+        baseHex: accent,
         group: g,
         coreMesh,
         hitProxy,
@@ -798,7 +804,14 @@ export class StrikeMechanics {
     this.callbacks.onHitConfirm(true, killed);
 
     if (!killed) {
-      t.coreMesh.scale.setScalar(1.25);
+      t.hitFlashTimer = 0.095;
+      (t.coreMesh.material as THREE.MeshBasicMaterial).color.setHex(0xffffff);
+      if (t.role === 'detention_pylon') {
+        t.coreMesh.scale.set(1.16, 1.82, 1.16);
+      } else {
+        t.coreMesh.scale.setScalar(1.3);
+      }
+      this.spawnBurst(hitPoint, 0xffffff, 0.85);
       return true;
     }
 
@@ -1086,7 +1099,7 @@ export class StrikeMechanics {
     if (!silent) {
       this.callbacks.onGateOpened('detention');
       this.callbacks.onToast('DETENTION AIRLOCK UNLOCKED — PUSH TO CRYO-CARGO TRENCH!', 3.2);
-      this.callbacks.onSubtitle('CHEF', 'Both security pylons fried! Grab my Frosting Piping Bag in the Airlock and storm the Cargo Trench!', 4.5);
+      this.callbacks.onSubtitle('CHEF', 'Both security pylons fried! Storm the Cryo-Cargo Trench and grab those Thermal Charges!', 4.5);
     }
     this.callbacks.onObjectiveDirty();
   }
@@ -1385,8 +1398,21 @@ export class StrikeMechanics {
     // 4. Animate Destructible Pylons & Orbiting Boss Tether Drones + Live Energy Beams
     for (const tgt of this.targets) {
       if (!tgt.alive || !tgt.group.visible) continue;
+      if (tgt.hitFlashTimer > 0) {
+        tgt.hitFlashTimer = Math.max(0, tgt.hitFlashTimer - dt);
+        if (tgt.hitFlashTimer === 0) {
+          (tgt.coreMesh.material as THREE.MeshBasicMaterial).color.setHex(tgt.baseHex);
+        }
+      }
       tgt.coreMesh.rotation.y += dt * 3.2;
-      tgt.coreMesh.scale.lerp(new THREE.Vector3(1, tgt.role === 'detention_pylon' ? 1.45 : 1, 1), Math.min(1, dt * 8));
+      tgt.coreMesh.scale.lerp(
+        new THREE.Vector3(
+          tgt.role === 'detention_pylon' ? 0.85 : 1,
+          tgt.role === 'detention_pylon' ? 1.45 : 1,
+          tgt.role === 'detention_pylon' ? 0.85 : 1
+        ),
+        Math.min(1, dt * 8)
+      );
 
       if (tgt.role === 'boss_drone' && bossPos) {
         const sideSign = tgt.id.endsWith('_L') ? -1 : 1;

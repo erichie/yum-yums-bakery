@@ -4,7 +4,7 @@ import { PostProcessing } from '../engine/PostProcessing';
 import { InputManager } from '../engine/InputManager';
 import { AudioEngine } from '../engine/AudioEngine';
 import { createStylizedEnvMap } from '../engine/SpiderVerseShader';
-import { assignRenderLayers } from '../engine/SceneOptimizer';
+import { assignRenderLayers, LAYER_DEFAULT, LAYER_SKIP_NORMAL } from '../engine/SceneOptimizer';
 import { PlayerController } from './PlayerController';
 import { WeaponSystem, WeaponSpec, WeaponId, WEAPON_ORDER } from './WeaponSystem';
 import { computeRangeDamageMult, WEAPON_SPECS } from './WeaponTypes';
@@ -26,7 +26,7 @@ export interface GrayboxDebugAPI {
   loadWing: (wing: GrayboxWing) => void;
   openAllDoors: () => void;
   setCameraPose: (pos: [number, number, number], lookAt: [number, number, number]) => void;
-  teleportPlayer: (pos: [number, number, number], yaw?: number) => void;
+  teleportPlayer: (pos: [number, number, number], yaw?: number, pitch?: number) => void;
   getPlayerState: () => {
     position: [number, number, number];
     isGrounded: boolean;
@@ -85,7 +85,7 @@ export interface CampaignDebugAPI {
   };
   skipCellCutscene: () => void;
   setCellCutsceneTime: (t: number) => void;
-  teleportPlayer: (pos: [number, number, number], yaw?: number) => void;
+  teleportPlayer: (pos: [number, number, number], yaw?: number, pitch?: number) => void;
   unlockAllWeapons: () => void;
   equipWeapon: (id: WeaponId) => boolean;
   getUnlockedWeapons: () => WeaponId[];
@@ -317,6 +317,9 @@ export class Game {
 
     this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.045, 460);
     this.scene.add(this.camera);
+    // Allow weapon & crosshair raycasts to hit BOTH Layer 0 (enemies/world) AND Layer 1 (Strike Pylon / Boss Shield Drone hitProxies)!
+    this.raycaster.layers.enable(LAYER_DEFAULT);
+    this.raycaster.layers.enable(LAYER_SKIP_NORMAL);
 
     const params = new URLSearchParams(window.location.search);
     const modeParam = params.get('mode');
@@ -468,12 +471,39 @@ export class Game {
           });
         } else {
           this.enemies.damageAlongSegment(prevPos, nextPos, damage * superMult, 'boomerang', hitSet);
+          if (this.mode === 'ship') {
+            const seg = nextPos.clone().sub(prevPos);
+            const segLenSq = Math.max(1e-6, seg.lengthSq());
+            for (const proxy of this.strike.getShootableTargets()) {
+              const targetId = proxy.userData.strikeTargetId as string;
+              const hitKey = `strike_${targetId}`;
+              if (hitSet!.has(hitKey)) continue;
+              const tPos = proxy.getWorldPosition(new THREE.Vector3());
+              const t = THREE.MathUtils.clamp(tPos.clone().sub(prevPos).dot(seg) / segLenSq, 0, 1);
+              const closestPt = prevPos.clone().addScaledVector(seg, t);
+              const hitRad = proxy.userData.strikeTargetRole === 'boss_drone' ? 1.65 : 1.35;
+              if (closestPt.distanceTo(tPos) <= hitRad) {
+                hitSet!.add(hitKey);
+                this.strike.damageTarget(targetId, damage * superMult, closestPt);
+              }
+            }
+          }
         }
       },
-      queryEnemyHit: (pos, radius) =>
-        this.mode === 'bakery' && this.bakery.stage === 'dev_range'
-          ? this.bakery.queryDevTargetsInRadius(pos, radius).length > 0
-          : Boolean(this.enemies.findNearestEnemyHit(pos, radius)),
+      queryEnemyHit: (pos, radius) => {
+        if (this.mode === 'bakery' && this.bakery.stage === 'dev_range') {
+          return this.bakery.queryDevTargetsInRadius(pos, radius).length > 0;
+        }
+        if (this.enemies.findNearestEnemyHit(pos, radius)) return true;
+        if (this.mode === 'ship') {
+          for (const proxy of this.strike.getShootableTargets()) {
+            const tPos = proxy.getWorldPosition(new THREE.Vector3());
+            const hitRad = proxy.userData.strikeTargetRole === 'boss_drone' ? radius + 1.45 : radius + 1.15;
+            if (tPos.distanceTo(pos) <= hitRad) return true;
+          }
+        }
+        return false;
+      },
       onComicPopup: (text, pos, color) => this.hud.spawnComicPopup(text, pos, this.camera, color),
       onSelectLoadoutSlot: (slotIdx) => {
         this.loot.selectSlot(slotIdx);
@@ -927,11 +957,12 @@ export class Game {
         this.cellCutsceneTimer = Math.max(0, Math.min(this.cellCutsceneDuration - 0.05, t));
         this.updateCellCutsceneFrame(0);
       },
-      teleportPlayer: (pos: [number, number, number], yaw = 0) => {
+      teleportPlayer: (pos: [number, number, number], yaw = 0, pitch = 0) => {
         this.player.teleport(new THREE.Vector3(pos[0], pos[1], pos[2]), yaw);
+        this.player.pitch = pitch;
         this.camera.position.set(pos[0], pos[1] + 1.62, pos[2]);
         this.camera.rotation.order = 'YXZ';
-        this.camera.rotation.set(0, yaw, 0);
+        this.camera.rotation.set(pitch, yaw, 0);
       },
       unlockAllWeapons: () => {
         if (this.mode === 'ship') {
@@ -2293,7 +2324,9 @@ export class Game {
       const targets = this.enemies.getRaycastTargets();
       const hits = this.raycaster.intersectObjects(targets, false);
       const strikeTargets = this.mode === 'ship' ? this.strike.getShootableTargets() : [];
+      this.raycaster.far = Math.min(spec.range, maxHitDist + 0.3);
       const strikeHits = strikeTargets.length > 0 ? this.raycaster.intersectObjects(strikeTargets, false) : [];
+      this.raycaster.far = maxHitDist;
       const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
       const rangefinderMult = this.mode === 'ship' ? this.loot.getRangefinderAdsBonus(this.weapons.isAds) : 1.0;
       const ammoRatio = spec.magSize > 0 ? this.weapons.ammo[spec.id] / spec.magSize : 1.0;
