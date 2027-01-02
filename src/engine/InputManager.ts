@@ -252,9 +252,27 @@ export class InputManager {
     return w;
   }
 
-  public endFrame(): void {
-    this.justPressed.clear();
+  public consumePhysicsEdges(): void {
+    const physicsKeys = ['Space', 'ControlLeft', 'KeyC', 'MobileSlide'];
+    for (const k of physicsKeys) {
+      this.justPressed.delete(k);
+      this.virtualJustPressed.delete(k);
+    }
+  }
+
+  public endFrame(preservePhysicsEdges = false): void {
     this.mouseJustPressed.clear();
-    this.virtualJustPressed.clear();
+    if (!preservePhysicsEdges) {
+      this.justPressed.clear();
+      this.virtualJustPressed.clear();
+      return;
+    }
+    const keepKeys = new Set(['Space', 'ControlLeft', 'KeyC', 'MobileSlide']);
+    for (const k of Array.from(this.justPressed)) {
+      if (!keepKeys.has(k)) this.justPressed.delete(k);
+    }
+    for (const k of Array.from(this.virtualJustPressed)) {
+      if (!keepKeys.has(k)) this.virtualJustPressed.delete(k);
+    }
   }
 }

@@ -172,12 +172,32 @@ export class PlayerController {
     this.shield = Math.min(this.maxShield, this.shield + amount * 0.5);
   }
 
-  public resetVitals(): void {
+  public resetVitals(resetSuper = false): void {
     this.health = this.maxHealth;
     this.shield = this.maxShield;
     this.damageFlash = 0;
     this.superActiveTimer = 0;
     this.grenadeCooldown = 0;
+    this.screenShake = 0;
+    this.recoilPitch = 0;
+    this.recoilYaw = 0;
+    this.recoilPitchVel = 0;
+    this.recoilYawVel = 0;
+    this.fovPunch = 0;
+    this.speedlinesIntensity = 0;
+    this.peakFallSpeed = 0;
+    if (resetSuper) {
+      this.superCharge = 35;
+    }
+  }
+
+  public applyJumpPadBoost(velY: number): void {
+    this.velocity.y = Math.max(this.velocity.y, velY);
+    this.isGrounded = false;
+    this.wasGrounded = false;
+    this.coyoteTimer = 0;
+    this.airJumpsUsed = 0;
+    this.isSliding = false;
   }
 
   public getForward(): THREE.Vector3 {
@@ -453,6 +473,9 @@ export class PlayerController {
 
     if (this.isGrounded && this.velocity.y < 0) {
       this.velocity.y = -0.8;
+    } else if (desiredTranslation.y > 0.001 && corrected.y < desiredTranslation.y * 0.25) {
+      // Prevent sticking to ceilings when jump-pad or jump velocity is blocked overhead
+      this.velocity.y = 0;
     }
 
     // Weighty footsteps & stride bob

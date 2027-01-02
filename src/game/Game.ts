@@ -275,11 +275,16 @@ export class Game {
 
   private raycaster = new THREE.Raycaster();
   private boomerangPassHits = new Map<number, Set<string>>();
+  private activeLootUid: string | null = null;
+  private lootAmmoByUid = new Map<string, number>();
   private lastTime = performance.now();
   private physicsAccum = 0;
   private hitstopTimer = 0;
   private titleOrbitAngle = 0;
   private wakeUpFade = 0;
+  private strikeFlashAlpha = 0;
+  private strikeFlashColor = '#e8d6ff';
+  private suppressFireUntilRelease = false;
   private cellCutsceneActive = false;
   private cellCutsceneTimer = 0;
   private cellCutsceneBeat = 0;
@@ -343,6 +348,8 @@ export class Game {
         onStartGraybox: (wing) => this.startGraybox(wing ?? 'ship'),
         onSwitchGrayboxWing: () => this.switchGrayboxWing(),
         onResume: () => this.resumeGame(),
+        onReturnToTitle: () => this.returnToTitle(),
+        onOpenInventory: () => this.toggleInventory(),
         onRespawn: () => this.respawnAtCheckpoint(),
         onCloseRecipeBook: () => this.toggleRecipeBook(),
         onCloseInventory: () => this.toggleInventory(),
@@ -418,6 +425,12 @@ export class Game {
       onWeaponFire: (spec, origin, dir, isHeavy) => this.handleWeaponFire(spec, origin, dir, isHeavy),
       onAreaAttack: (pos, radius, damage, source) => {
         const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
+        const activeSpec = this.weapons.getCurrentSpec();
+        const ammoRatio = activeSpec && activeSpec.magSize > 0 ? this.weapons.ammo[activeSpec.id] / activeSpec.magSize : 1.0;
+        const perkMultFn = (isEliteOrBoss: boolean) =>
+          this.mode === 'ship' && source !== 'grenade'
+            ? this.loot.getActiveDamageBonusMult({ isEliteOrBoss, ammoRatio })
+            : 1.0;
         if (this.mode === 'bakery' && this.bakery.stage === 'dev_range') {
           const targetHits = this.bakery.queryDevTargetsInRadius(pos, radius);
           for (const hitPos of targetHits) {
@@ -425,12 +438,16 @@ export class Game {
             this.hud.spawnDamageNumber(Math.round(damage * superMult), false, hitPos, this.camera);
           }
         } else {
-          this.enemies.applyAreaDamage(pos, radius, damage * superMult, source);
+          this.enemies.applyAreaDamage(pos, radius, damage * superMult, source, perkMultFn);
           if (this.mode === 'ship') {
             for (const proxy of this.strike.getShootableTargets()) {
               const targetPos = proxy.getWorldPosition(new THREE.Vector3());
               if (targetPos.distanceTo(pos) <= radius + 1.4) {
-                this.strike.damageTarget(proxy.userData.strikeTargetId as string, damage * superMult, targetPos);
+                this.strike.damageTarget(
+                  proxy.userData.strikeTargetId as string,
+                  damage * superMult * perkMultFn(true),
+                  targetPos
+                );
               }
             }
           }
@@ -458,33 +475,35 @@ export class Game {
           this.boomerangPassHits.set(passId, hitSet);
         }
         const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
+        const perkMultFn = (isEliteOrBoss: boolean) =>
+          this.mode === 'ship' ? this.loot.getActiveDamageBonusMult({ isEliteOrBoss, ammoRatio: 1.0 }) : 1.0;
         if (this.mode === 'bakery' && this.bakery.stage === 'dev_range') {
           const mid = prevPos.clone().add(nextPos).multiplyScalar(0.5);
-          const targetHits = this.bakery.queryDevTargetsInRadius(mid, 0.9);
-          targetHits.forEach((hp, i) => {
-            const key = `dev_${i}`;
-            if (!hitSet!.has(key)) {
-              hitSet!.add(key);
+          const targetHits = this.bakery.queryDevTargetHitsInRadius(mid, 0.9);
+          for (const hit of targetHits) {
+            const key = `dev_${hit.idx}`;
+            if (!hitSet.has(key)) {
+              hitSet.add(key);
               this.hud.showHitmarker(true, false);
-              this.hud.spawnDamageNumber(Math.round(damage * superMult), true, hp, this.camera);
+              this.hud.spawnDamageNumber(Math.round(damage * superMult), true, hit.pos, this.camera);
             }
-          });
+          }
         } else {
-          this.enemies.damageAlongSegment(prevPos, nextPos, damage * superMult, 'boomerang', hitSet);
+          this.enemies.damageAlongSegment(prevPos, nextPos, damage * superMult, 'boomerang', hitSet, perkMultFn);
           if (this.mode === 'ship') {
             const seg = nextPos.clone().sub(prevPos);
             const segLenSq = Math.max(1e-6, seg.lengthSq());
             for (const proxy of this.strike.getShootableTargets()) {
               const targetId = proxy.userData.strikeTargetId as string;
               const hitKey = `strike_${targetId}`;
-              if (hitSet!.has(hitKey)) continue;
+              if (hitSet.has(hitKey)) continue;
               const tPos = proxy.getWorldPosition(new THREE.Vector3());
               const t = THREE.MathUtils.clamp(tPos.clone().sub(prevPos).dot(seg) / segLenSq, 0, 1);
               const closestPt = prevPos.clone().addScaledVector(seg, t);
               const hitRad = proxy.userData.strikeTargetRole === 'boss_drone' ? 1.65 : 1.35;
               if (closestPt.distanceTo(tPos) <= hitRad) {
-                hitSet!.add(hitKey);
-                this.strike.damageTarget(targetId, damage * superMult, closestPt);
+                hitSet.add(hitKey);
+                this.strike.damageTarget(targetId, damage * superMult * perkMultFn(true), closestPt);
               }
             }
           }
@@ -704,11 +723,15 @@ export class Game {
       },
       onBossShieldShattered: () => {
         this.audio.playShieldShatter();
+        this.enemies.bossImmune = false;
+        this.enemies.bossVulnerable = true;
         this.enemies.staggerBossFromShieldBreak();
         this.player.screenShake = Math.min(0.42, this.player.screenShake + 0.3);
       },
       onScreenFlash: (color, opacity) => {
-        this.hud.setScreenFlash(color, opacity);
+        this.strikeFlashColor = color;
+        this.strikeFlashAlpha = Math.max(this.strikeFlashAlpha, opacity);
+        this.hud.setScreenFlash(color, this.strikeFlashAlpha);
       },
       onObjectiveDirty: () => {
         this.updateShipObjective();
@@ -756,40 +779,40 @@ export class Game {
       onPlayerIncomingAttack: (origin, damage, _isProjectile) => {
         const shieldState = this.weapons.getShieldBlockState();
         if (shieldState.blocking) {
-          const forward = this.camera.getWorldDirection(new THREE.Vector3());
-          const toAttack = origin.clone().sub(this.player.getEyePosition());
-          if (toAttack.lengthSq() > 1e-6) {
-            toAttack.normalize();
-            if (forward.dot(toAttack) >= 0.573) {
-              if (shieldState.parrying) {
-                if (!this.weapons.consumeShieldBlockCharge()) {
-                  this.audio.playWaffleBlock(true);
-                }
-                this.player.shield = Math.min(this.player.maxShield, this.player.shield + 25);
-                this.hud.spawnComicPopup(
-                  'PARRIED! 2.2x',
-                  this.player.getEyePosition().addScaledVector(forward, 1.4),
-                  this.camera,
-                  '#2cf4e6'
-                );
-                return {
-                  finalDamage: 0,
-                  parried: true,
-                  reflectDir: forward,
-                };
+          const forward3D = this.camera.getWorldDirection(new THREE.Vector3());
+          // Evaluate frontal guard cone in horizontal XZ plane so ground shockwaves and chest-level bolts block reliably!
+          const fwdXZ = new THREE.Vector3(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
+          const toAttackXZ = new THREE.Vector3(origin.x - this.player.position.x, 0, origin.z - this.player.position.z);
+          const inFrontalCone = toAttackXZ.lengthSq() <= 0.04 || fwdXZ.dot(toAttackXZ.normalize()) >= 0.45;
+          if (inFrontalCone) {
+            if (shieldState.parrying) {
+              if (!this.weapons.consumeShieldBlockCharge()) {
+                this.audio.playWaffleBlock(true);
               }
-              if (this.weapons.consumeShieldBlockCharge()) {
-                this.hud.spawnComicPopup(
-                  'BLOCKED!',
-                  this.player.getEyePosition().addScaledVector(forward, 1.4),
-                  this.camera,
-                  '#ffae2b'
-                );
-                return {
-                  finalDamage: damage * 0.15,
-                  parried: false,
-                };
-              }
+              this.player.shield = Math.min(this.player.maxShield, this.player.shield + 25);
+              this.hud.spawnComicPopup(
+                'PARRIED! 2.2x',
+                this.player.getEyePosition().addScaledVector(forward3D, 1.4),
+                this.camera,
+                '#2cf4e6'
+              );
+              return {
+                finalDamage: 0,
+                parried: true,
+                reflectDir: forward3D,
+              };
+            }
+            if (this.weapons.consumeShieldBlockCharge()) {
+              this.hud.spawnComicPopup(
+                'BLOCKED!',
+                this.player.getEyePosition().addScaledVector(forward3D, 1.4),
+                this.camera,
+                '#ffae2b'
+              );
+              return {
+                finalDamage: damage * 0.15,
+                parried: false,
+              };
             }
           }
         }
@@ -802,6 +825,8 @@ export class Game {
         this.player.addSuperCharge(e.type === 'boss' ? 100 : e.type === 'brute' ? 24 : 15);
         if (this.mode === 'ship') {
           const perkFx = this.loot.onWeaponKill(wasCrit);
+          // Immediately refresh reloadSpeedMult so last-bullet Outlaw auto-reloads get the buff on the same frame!
+          this.weapons.reloadSpeedMult = this.loot.getReloadSpeedMult();
           if (perkFx.refillFraction > 0) {
             this.weapons.refillAmmoFraction(perkFx.refillFraction);
           }
@@ -840,6 +865,7 @@ export class Game {
       onBossPhase2: (pos) => {
         if (this.mode === 'ship') {
           this.strike.activateBossShield(pos);
+          this.enemies.bossImmune = true;
         }
       },
       onBossDefeated: (pos) => {
@@ -1539,6 +1565,7 @@ export class Game {
         this.input.requestLock();
         this.touchControls.setVisible(true);
       } else {
+        this.input.desktopGameplayActive = true;
         this.touchControls.setVisible(false);
       }
     } else if (this.bootMode === 'dev') {
@@ -1548,6 +1575,7 @@ export class Game {
         this.input.requestLock();
         this.touchControls.setVisible(true);
       } else {
+        this.input.desktopGameplayActive = true;
         this.touchControls.setVisible(false);
       }
     } else {
@@ -1569,7 +1597,10 @@ export class Game {
     this.cellCutsceneClangPlayed = false;
     this.hud.setCutsceneMode(false);
     this.physicsAccum = 0;
+    this.strikeFlashAlpha = 0;
     this.boomerangPassHits.clear();
+    this.activeLootUid = null;
+    this.lootAmmoByUid.clear();
     this.scene.remove(this.bakery.group);
     this.bakery.dispose();
     this.scene.remove(this.ship.group);
@@ -1579,10 +1610,26 @@ export class Game {
     this.graybox?.dispose();
     this.weapons.loadoutMode = false;
     this.weapons.reloadSpeedMult = 1.0;
+    this.weapons.setViewmodelVisible(true);
     this.weapons.clearEffects();
     this.weapons.clearAllUnlocked();
     this.enemies.clear();
     this.physics.resetWorld();
+  }
+
+  private returnToTitle(): void {
+    this.clearActiveWorlds();
+    this.mode = 'title';
+    this.input.exitLock();
+    this.touchControls.setVisible(false);
+    this.hud.hideAllMenus();
+    this.hud.setScreenFlash('#ffffff', 0);
+    this.hud.setGrayboxMode(false, 'bakery');
+    this.bakery.build(this.scene, this.physics, false, 'night');
+    this.scene.background = new THREE.Color(0x1f1328);
+    this.scene.fog = new THREE.FogExp2(0x281829, 0.025);
+    this.scene.environment = this.warmEnvMap;
+    this.hud.showTitle();
   }
 
   public startGraybox(wing: GrayboxWing = 'bakery'): void {
@@ -1704,7 +1751,7 @@ export class Game {
     this.hud.setScreenFlash('#ffffff', 0);
     this.collectedPages.clear();
     this.kills = 0;
-    this.player.resetVitals();
+    this.player.resetVitals(true);
 
     if (chapter === 'bakery') {
       this.loadBakeryWorld(false);
@@ -2005,16 +2052,18 @@ export class Game {
     this.camera.rotation.order = 'YXZ';
     this.player.teleport(new THREE.Vector3(0, 0.2, 10.6), 0);
     this.weapons.setViewmodelVisible(true);
-    if (this.mode === 'ship') {
-      this.touchControls.setVisible(true);
-      if (!silent) {
-        this.hud.showSubtitle(
-          'CHEF',
-          'Snapped my knife in pieces, huh? Let’s scavenge all 3 parts in this cell, reforge my blade at the bench, and cut my way out!',
-          5.8
-        );
+    if (this.mode === 'ship' || (this.mode === 'paused' && this.previousActiveMode === 'ship')) {
+      if (this.mode === 'ship') {
+        this.touchControls.setVisible(true);
+        if (!silent) {
+          this.hud.showSubtitle(
+            'CHEF',
+            'Snapped my knife in pieces, huh? Let’s scavenge all 3 parts in this cell, reforge my blade at the bench, and cut my way out!',
+            5.8
+          );
+        }
       }
-      this.updateShipObjective();
+      this.updateShipObjective(true);
     }
   }
 
@@ -2084,8 +2133,8 @@ export class Game {
     this.updateShipObjective();
   }
 
-  private updateShipObjective(): void {
-    if (this.mode !== 'ship') return;
+  private updateShipObjective(force = false): void {
+    if (!force && this.mode !== 'ship') return;
     if (this.cellCutsceneActive) {
       this.hud.setObjective('HOLDING CELL #4 • Listen to Overlord Gordon-X9 (Press SPACE to skip)');
       return;
@@ -2117,8 +2166,8 @@ export class Game {
     }
     if (this.ship.escapeUnlocked) {
       this.hud.setObjective(
-        'Grab Page #7 & board the Escape Shuttle in NE Hangar [E]',
-        new THREE.Vector3(18, 4.5, -239.2),
+        'Grab Page #7 & board the Escape Shuttle in East Hangar [E]',
+        new THREE.Vector3(27.0, 4.5, -228.0),
         'ESCAPE SHUTTLE'
       );
       return;
@@ -2147,14 +2196,14 @@ export class Game {
     }
     if (!this.strike.cargoGateOpen) {
       if (this.strike.carriedRelic?.kind === 'thermal') {
-        const targetSocket = this.strike.interactables.find((i) => i.active && i.id.startsWith('cargo_socket'));
+        const targetSocket = this.strike.interactables.find((i) => i.active && i.id.startsWith('socket_cargo_socket'));
         this.hud.setObjective(
           `SLAM-DUNK Thermal Dough-Core into North Cargo Gate Socket [E] (${this.strike.cargoOrbsDunked}/2)`,
           targetSocket ? targetSocket.position.clone() : new THREE.Vector3(-5.8, 1.5, -79.4),
           'DUNK SOCKET'
         );
       } else {
-        const nextCradle = this.strike.interactables.find((i) => i.active && i.id.startsWith('cargo_orb'));
+        const nextCradle = this.strike.interactables.find((i) => i.active && i.id.startsWith('cradle_cargo_orb'));
         this.hud.setObjective(
           `Cryo-Cargo Trench: Grab Thermal Dough-Core Charges from Gantries & Dunk at North Gate (${this.strike.cargoOrbsDunked}/2)`,
           nextCradle ? nextCradle.position.clone() : new THREE.Vector3(0, 5.8, -56.2),
@@ -2271,25 +2320,34 @@ export class Game {
     }
 
     // 2. Raycast Holding Cell #4 Destructible Targets (Stab Power Cell OR Slice Bolted West Vent Grate with Chef's Knife!)
+    // Gate by wall occlusion / cell interior so melee fights outside Cell #4 can't slash through solid walls!
     if (this.mode === 'ship' && spec.id === 'knife' && this.ship.knifeAssembled) {
       const cellTargets = this.ship.getCellMeleeTargets();
       if (cellTargets.length > 0) {
+        const reach = spec.range + (isHeavyAlt ? 1.15 : 0.75);
+        const cellWallHit = this.physics.castWorldRay(origin, dir, reach, this.player.collider);
         this.raycaster.set(origin, dir);
-        this.raycaster.far = spec.range + (isHeavyAlt ? 1.15 : 0.75);
+        this.raycaster.far = reach;
         const cellHits = this.raycaster.intersectObjects(cellTargets, false);
-        let hitKind: 'lock' | 'vent' | null =
-          cellHits.length > 0 ? ((cellHits[0].object.userData.cellTarget as 'lock' | 'vent') ?? null) : null;
+        let hitKind: 'lock' | 'vent' | null = null;
+        if (cellHits.length > 0 && (!cellWallHit || cellHits[0].distance <= cellWallHit.distance + 0.35)) {
+          hitKind = (cellHits[0].object.userData.cellTarget as 'lock' | 'vent') ?? null;
+        }
         if (!hitKind) {
-          // Forgiving melee arc check so slashing/stabbing close to the Power Cell or West Vent always connects!
+          // Forgiving melee arc check (with line-of-sight check) so slashing/stabbing close to Power Cell or Vent connects cleanly!
           for (const obj of cellTargets) {
             const worldCenter = obj.getWorldPosition(new THREE.Vector3());
             const toTarget = worldCenter.clone().sub(origin);
             const dist = toTarget.length();
             if (dist < spec.range + (isHeavyAlt ? 1.25 : 0.85)) {
-              const dot = toTarget.divideScalar(Math.max(1e-5, dist)).dot(dir);
+              const normDir = toTarget.clone().divideScalar(Math.max(1e-5, dist));
+              const dot = normDir.dot(dir);
               if (dot > 0.58) {
-                hitKind = (obj.userData.cellTarget as 'lock' | 'vent') ?? null;
-                break;
+                const losHit = this.physics.castWorldRay(origin, normDir, dist, this.player.collider);
+                if (!losHit || losHit.distance >= dist - 0.55) {
+                  hitKind = (obj.userData.cellTarget as 'lock' | 'vent') ?? null;
+                  break;
+                }
               }
             }
           }
@@ -2305,10 +2363,12 @@ export class Game {
       }
     }
 
-    // 2b. Raycast World Geometry via Rapier
-    const worldHit = this.physics.castWorldRay(origin, dir, spec.range, this.player.collider);
-    const maxHitDist = worldHit ? worldHit.distance : spec.range;
-    let endPoint = worldHit ? worldHit.point : origin.clone().addScaledVector(dir, spec.range);
+    // 2b. Raycast World Geometry via Rapier (extended by Rangefinder perk when ADS!)
+    const rangefinderMult = this.mode === 'ship' ? this.loot.getRangefinderAdsBonus(this.weapons.isAds) : 1.0;
+    const effectiveRange = spec.isMelee ? spec.range : spec.range * rangefinderMult;
+    const worldHit = this.physics.castWorldRay(origin, dir, effectiveRange, this.player.collider);
+    const maxHitDist = worldHit ? worldHit.distance : effectiveRange;
+    let endPoint = worldHit ? worldHit.point : origin.clone().addScaledVector(dir, effectiveRange);
     const isMeleeSwing = Boolean(spec.isMelee || spec.id === 'waffle');
 
     // 3. Raycast Alien Enemy Hitboxes (Head / Body / Shield!) + Propagate Weapon Sound!
@@ -2324,11 +2384,10 @@ export class Game {
       const targets = this.enemies.getRaycastTargets();
       const hits = this.raycaster.intersectObjects(targets, false);
       const strikeTargets = this.mode === 'ship' ? this.strike.getShootableTargets() : [];
-      this.raycaster.far = Math.min(spec.range, maxHitDist + 0.3);
+      this.raycaster.far = Math.min(effectiveRange, maxHitDist + 0.3);
       const strikeHits = strikeTargets.length > 0 ? this.raycaster.intersectObjects(strikeTargets, false) : [];
       this.raycaster.far = maxHitDist;
       const superMult = this.player.superActiveTimer > 0 ? 1.55 : 1.0;
-      const rangefinderMult = this.mode === 'ship' ? this.loot.getRangefinderAdsBonus(this.weapons.isAds) : 1.0;
       const ammoRatio = spec.magSize > 0 ? this.weapons.ammo[spec.id] / spec.magSize : 1.0;
       const computeShotDamage = (hitPoint: THREE.Vector3, isEliteOrBoss: boolean, multOverride = 1.0): number => {
         const dist = origin.distanceTo(hitPoint);
@@ -2476,6 +2535,9 @@ export class Game {
     this.hud.showPause(false);
     this.hud.setRecipeBookOpen(false);
     this.hud.setInventoryOpen(false);
+    if (this.mode === 'ship') {
+      this.updateShipObjective();
+    }
     this.input.requestLock();
     this.touchControls.setVisible(!this.cellCutsceneActive);
   }
@@ -2493,15 +2555,28 @@ export class Game {
   private syncActiveLootWeapon(refillMag = false): void {
     const active = this.loot.getActiveItem();
     if (!active) {
+      this.activeLootUid = null;
       this.weapons.clearAllUnlocked();
       return;
     }
-    this.weapons.unlocked.add(active.weaponId);
-    if (refillMag || this.weapons.ammo[active.weaponId] === undefined) {
-      this.weapons.ammo[active.weaponId] = active.rolledSpec.magSize;
-    } else if (this.weapons.ammo[active.weaponId] > active.rolledSpec.magSize) {
-      this.weapons.ammo[active.weaponId] = active.rolledSpec.magSize;
+    // Persist outgoing item's magazine count per unique uid so swapping between two rolls preserves each roll's mag!
+    if (this.activeLootUid && this.activeLootUid !== active.uid && this.weapons.currentId) {
+      this.lootAmmoByUid.set(this.activeLootUid, this.weapons.ammo[this.weapons.currentId]);
     }
+    // If the same equipped uid is still active (e.g. picking up/dismantling backpack loot), do NOT interrupt reload/guard!
+    if (this.activeLootUid === active.uid && this.weapons.currentId === active.weaponId && !refillMag) {
+      this.weapons.unlocked.add(active.weaponId);
+      return;
+    }
+    this.activeLootUid = active.uid;
+    this.weapons.unlocked.add(active.weaponId);
+    const savedAmmo = this.lootAmmoByUid.get(active.uid);
+    if (refillMag || savedAmmo === undefined) {
+      this.weapons.ammo[active.weaponId] = active.rolledSpec.magSize;
+    } else {
+      this.weapons.ammo[active.weaponId] = Math.min(savedAmmo, active.rolledSpec.magSize);
+    }
+    this.lootAmmoByUid.set(active.uid, this.weapons.ammo[active.weaponId]);
     this.weapons.equip(active.weaponId, active.rolledSpec);
   }
 
@@ -2515,57 +2590,61 @@ export class Game {
   }
 
   private toggleInventory(): void {
-    if (this.mode !== 'ship' && !(this.mode === 'paused' && this.previousActiveMode === 'ship')) {
-      return;
-    }
+    // Always allow closing an open modal regardless of mode!
     if (this.hud.isInventoryOpen) {
       this.hud.setInventoryOpen(false);
       if (this.mode === 'paused') {
         this.resumeGame();
-      } else {
+      } else if (this.mode === 'ship') {
         this.input.requestLock();
         this.touchControls.setVisible(!this.cellCutsceneActive);
       }
-    } else {
-      if (this.mode === 'ship') {
-        this.previousActiveMode = 'ship';
-        this.mode = 'paused';
-      }
-      this.input.exitLock();
-      this.touchControls.setVisible(false);
-      this.hud.showPause(false);
-      this.syncLootHudSnapshot();
-      this.hud.setInventoryOpen(true);
+      return;
     }
+    if (this.mode !== 'ship' && !(this.mode === 'paused' && this.previousActiveMode === 'ship')) {
+      this.hud.showToast('GEAR LOADOUT UNLOCKS ABOARD THE M.V. EPICUREAN!', 2.2);
+      return;
+    }
+    if (this.mode === 'ship') {
+      this.previousActiveMode = 'ship';
+      this.mode = 'paused';
+    }
+    this.input.exitLock();
+    this.touchControls.setVisible(false);
+    this.hud.showPause(false);
+    this.syncLootHudSnapshot();
+    this.hud.setInventoryOpen(true);
   }
 
   private toggleRecipeBook(): void {
-    if (
-      this.mode !== 'bakery' &&
-      this.mode !== 'ship' &&
-      this.mode !== 'graybox' &&
-      this.mode !== 'paused'
-    ) {
-      return;
-    }
+    // Always allow closing an open modal regardless of mode (including Victory/GameOver)!
     if (this.hud.isRecipeBookOpen) {
       this.hud.setRecipeBookOpen(false);
       if (this.mode === 'paused') {
         this.resumeGame();
-      } else {
+      } else if (this.mode === 'bakery' || this.mode === 'ship' || this.mode === 'graybox') {
         this.input.requestLock();
         this.touchControls.setVisible(true);
       }
-    } else {
-      if (this.mode === 'bakery' || this.mode === 'ship' || this.mode === 'graybox') {
-        this.previousActiveMode = this.mode;
-        this.mode = 'paused';
-      }
-      this.input.exitLock();
-      this.touchControls.setVisible(false);
-      this.hud.showPause(false);
-      this.hud.setRecipeBookOpen(true);
+      return;
     }
+    if (
+      this.mode !== 'bakery' &&
+      this.mode !== 'ship' &&
+      this.mode !== 'graybox' &&
+      this.mode !== 'paused' &&
+      this.mode !== 'victory'
+    ) {
+      return;
+    }
+    if (this.mode === 'bakery' || this.mode === 'ship' || this.mode === 'graybox') {
+      this.previousActiveMode = this.mode;
+      this.mode = 'paused';
+    }
+    this.input.exitLock();
+    this.touchControls.setVisible(false);
+    this.hud.showPause(false);
+    this.hud.setRecipeBookOpen(true);
   }
 
   private triggerGameOver(): void {
@@ -2577,7 +2656,20 @@ export class Game {
 
   private respawnAtCheckpoint(): void {
     this.hud.hideAllMenus();
+    this.strike.dropCarriedRelic();
+    this.weapons.setViewmodelVisible(true);
+    this.weapons.clearEffects();
+    this.enemies.clearTransientHazards();
+    this.loot.resetBuffs();
     this.player.resetVitals();
+    const curSpec = this.weapons.getCurrentSpec();
+    if (curSpec) {
+      this.weapons.ammo[curSpec.id] = curSpec.magSize;
+      if (this.activeLootUid) {
+        this.lootAmmoByUid.set(this.activeLootUid, curSpec.magSize);
+      }
+    }
+    this.weapons.ammo.boomerang = 1;
     this.player.teleport(this.lastCheckpoint, this.lastCheckpointYaw);
     this.mode = this.previousActiveMode === 'graybox' ? 'graybox' : 'ship';
     this.input.requestLock();
@@ -2621,6 +2713,7 @@ export class Game {
     if (p.z < -184) {
       zone = 'Z6 • THE GRAND GALLEY BRIDGE';
       this.lastCheckpoint.set(0, 3.2, -186);
+      this.lastCheckpointYaw = 0;
       if (!this.ship.bossTriggered && p.z < -188) {
         this.ship.bossTriggered = true;
         this.lastCheckpoint.set(0, 3.2, -186);
@@ -2631,20 +2724,27 @@ export class Game {
     } else if (p.z < -126) {
       zone = 'Z5 • ORBITAL VIEWING PROMENADE';
       this.lastCheckpoint.set(0, 0.2, -130);
+      this.lastCheckpointYaw = 0;
     } else if (p.x < -22) {
       zone = p.x < -68 ? 'Z4A • SUB-ZERO WALK-IN FREEZER' : 'Z4A • MESS HALL & TEST KITCHEN';
       this.lastCheckpoint.set(-26, 0.2, -104);
+      this.lastCheckpointYaw = Math.PI * 0.5;
     } else if (p.x > 22) {
       zone = p.x > 68 ? 'Z4B • UPPER IRRIGATION CONTROL' : 'Z4B • HYDROPONICS BIO-DOME';
       this.lastCheckpoint.set(26, 0.2, -104);
+      this.lastCheckpointYaw = -Math.PI * 0.5;
     } else if (p.z < -82) {
       zone = 'Z3 • 3-TIER CULINARY ATRIUM HUB';
       this.lastCheckpoint.set(0, 0.2, -88);
+      this.lastCheckpointYaw = 0;
     } else if (p.z < -26) {
       zone = 'Z2 • CRYO-CARGO CONVEYOR TRENCH';
       this.lastCheckpoint.set(0, 0.2, -30);
+      this.lastCheckpointYaw = 0;
     } else {
-      this.lastCheckpoint.set(0, 0.2, 12.0);
+      // Once escaped from Cell #4, checkpoint sits outside in Detention Bay instead of re-trapping player inside!
+      this.lastCheckpoint.set(0, 0.2, this.ship.cellEscaped ? 2.0 : 10.6);
+      this.lastCheckpointYaw = 0;
     }
     this.hud.setZone(zone);
   }
@@ -2789,28 +2889,40 @@ export class Game {
         while (this.physicsAccum >= fixedStep) {
           this.player.update(fixedStep, this.input, this.weapons.isAds, frozen);
           this.physics.step(fixedStep);
+          this.input.consumePhysicsEdges();
           this.physicsAccum -= fixedStep;
           stepped = true;
         }
+        // Void fall safety net: if player ever clips below level bounds, recover cleanly to last checkpoint!
+        if (!frozen && this.player.position.y < -14.0) {
+          const fallbackPos = this.mode === 'bakery' ? new THREE.Vector3(0, 0.2, 3.0) : this.lastCheckpoint;
+          this.player.teleport(fallbackPos, this.mode === 'bakery' ? 0 : this.lastCheckpointYaw);
+          this.hud.showToast('TELEPORTED BACK ON DECK!');
+        }
       }
 
-      // Refresh onTarget after look + physics for crisp auto-fire lock trigger!
+      // Refresh onTarget after look + physics with wall-occlusion clamp so auto-fire NEVER shoots through solid walls!
       if (strikeCombatActive) {
-        this.raycaster.set(this.player.getEyePosition(), this.player.getForward());
-        this.raycaster.far = 58;
+        const eyePos = this.player.getEyePosition();
+        const fwd = this.player.getForward();
+        const wHit = this.physics.castWorldRay(eyePos, fwd, 58, this.player.collider);
+        this.raycaster.set(eyePos, fwd);
+        this.raycaster.far = wHit ? wHit.distance : 58;
         const aimTargets =
           this.mode === 'ship'
             ? [...this.enemies.getRaycastTargets(), ...this.strike.getShootableTargets()]
             : this.enemies.getRaycastTargets();
         onTarget = this.raycaster.intersectObjects(aimTargets, false).length > 0;
       }
-      this.input.autoFireTrigger = this.input.autoFireArmed && onTarget;
 
       // Destiny Relic Orb Carry Actions: [LMB]/FIRE throws explosive Relic Orb, [Q] drops cleanly!
       let carryingRelic = this.mode === 'ship' && !frozen && this.strike.carriedRelic !== null;
+      const wasCarryingRelic = carryingRelic;
+      this.input.autoFireTrigger = this.input.autoFireArmed && onTarget && !carryingRelic && !this.suppressFireUntilRelease;
       if (carryingRelic) {
         if (this.input.wasMousePressed(0)) {
           this.strike.throwCarriedRelic(this.player.getEyePosition(), this.player.getForward());
+          this.suppressFireUntilRelease = true;
           carryingRelic = false;
           shortcutConsumed = true;
         } else if (this.input.wasPressed('KeyQ')) {
@@ -2819,11 +2931,17 @@ export class Game {
           carryingRelic = false;
           shortcutConsumed = true;
         }
+      } else if (this.suppressFireUntilRelease && !this.input.isMouseDown(0)) {
+        this.suppressFireUntilRelease = false;
       }
 
-      // Weapons (active in Bakery, Ship when not carrying a Relic Orb, and Gray-Box Ship Strike!)
+      // Weapons (active in Bakery, Ship when not carrying/just-throwing a Relic Orb, and Gray-Box Ship Strike!)
       const weaponsEnabled =
-        !frozen && !carryingRelic && (this.mode !== 'graybox' || (this.grayboxWing === 'ship' && !this.grayboxCameraOverride));
+        !frozen &&
+        !carryingRelic &&
+        !wasCarryingRelic &&
+        !this.suppressFireUntilRelease &&
+        (this.mode !== 'graybox' || (this.grayboxWing === 'ship' && !this.grayboxCameraOverride));
       this.weapons.update(dt, this.input, this.player, weaponsEnabled);
 
       // Interactable Check (E)
@@ -2843,7 +2961,7 @@ export class Game {
         if (!this.grayboxCameraOverride) {
           const gbFx = this.graybox.update(dt, this.player.position);
           if (gbFx.jumpPadBoost > 0 && this.player.velocity.y < 12) {
-            this.player.velocity.y = gbFx.jumpPadBoost * 1.15;
+            this.player.applyJumpPadBoost(gbFx.jumpPadBoost * 1.15);
             this.audio.playJump(true);
             this.hud.spawnComicPopup(
               'BOOST!',
@@ -2888,7 +3006,7 @@ export class Game {
         const fx = this.bakery.update(dt, this.player.position, this.player.yaw);
         if (this.mode === 'bakery') {
           if (fx.liftFactor > 0) {
-            this.camera.position.y += fx.liftFactor * 2.1;
+            this.camera.position.y = this.player.getEyePosition().y + fx.liftFactor * 2.1;
             this.camera.rotation.z = Math.sin(now * 0.01) * fx.liftFactor * 0.14;
           }
           if (fx.flashWhite > 0) {
@@ -2898,9 +3016,14 @@ export class Game {
       } else {
         if (this.wakeUpFade > 0) {
           this.wakeUpFade = Math.max(0, this.wakeUpFade - dt * 1.15);
+        }
+        if (this.strikeFlashAlpha > 0) {
+          this.strikeFlashAlpha = Math.max(0, this.strikeFlashAlpha - dt * 2.1);
+        }
+        if (this.wakeUpFade >= this.strikeFlashAlpha) {
           this.hud.setScreenFlash('#e8d6ff', this.wakeUpFade);
         } else {
-          this.hud.setScreenFlash('#e8d6ff', 0);
+          this.hud.setScreenFlash(this.strikeFlashColor, this.strikeFlashAlpha);
         }
         const shipFx = this.ship.update(dt, this.player.position);
         if (this.cellCutsceneActive) {
@@ -2908,7 +3031,7 @@ export class Game {
           this.audio.setMood('boss');
         } else {
           if (shipFx.jumpPadBoost > 0 && this.player.velocity.y < 12) {
-            this.player.velocity.y = shipFx.jumpPadBoost * 1.15;
+            this.player.applyJumpPadBoost(shipFx.jumpPadBoost * 1.15);
             this.audio.playJump(true);
             this.hud.spawnComicPopup('BOOST!', this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), this.camera, '#2cf4e6');
           }
@@ -2919,7 +3042,14 @@ export class Game {
           this.enemies.update(dt, this.player.position, this._playerFwd);
           const activeBoss = this.enemies.getBoss();
           const moveSpeedSq = this.player.velocity.x * this.player.velocity.x + this.player.velocity.z * this.player.velocity.z;
-          this.strike.update(dt, this.player.position, activeBoss ? activeBoss.position : null, moveSpeedSq > 0.3, this.player.isSprinting);
+          this.strike.update(
+            dt,
+            this.player.position,
+            activeBoss ? activeBoss.position : null,
+            moveSpeedSq > 0.3,
+            this.player.isSprinting,
+            this.player.collider
+          );
           this.loot.update(dt, this.player.position);
           this.updateShipZoneAndTriggers();
 
@@ -2935,16 +3065,16 @@ export class Game {
         }
       }
 
-      // Update Touch Controls button hints
+      // Update HUD + Touch Controls button hints (reuses onTarget computed right before weapons update!)
+      const spec = this.weapons.getCurrentSpec();
       this.touchControls.updateState({
         showInteract: !this.cellCutsceneActive && Boolean(closest),
         interactLabel: closest?.label,
         superReady: this.player.superCharge >= 100,
         grenadeReady: this.player.grenadeCooldown <= 0,
+        adsPulseMode: spec?.id === 'knife' || spec?.id === 'steam' || spec?.id === 'rollingpin',
       });
 
-      // Update HUD (reuses onTarget computed right before weapons update!)
-      const spec = this.weapons.getCurrentSpec();
       const boss = this.mode === 'ship' || (this.mode === 'graybox' && this.grayboxWing === 'ship') ? this.enemies.getBoss() : null;
       this.hud.update(dt, this.camera, {
         health: this.player.health,
@@ -2999,8 +3129,7 @@ export class Game {
       this.post.render();
     }
     const isPhysicsMode = this.mode === 'bakery' || this.mode === 'ship' || this.mode === 'graybox';
-    if (stepped || !isPhysicsMode || skipGrayboxPhysics || shortcutConsumed) {
-      this.input.endFrame();
-    }
+    const preservePhysicsEdges = isPhysicsMode && !skipGrayboxPhysics && !stepped && !shortcutConsumed;
+    this.input.endFrame(preservePhysicsEdges);
   }
 }

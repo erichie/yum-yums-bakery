@@ -3,7 +3,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { createStylizedMaterial, addInkOutline, ProceduralTextures } from '../engine/SpiderVerseShader';
 import { ProceduralPBR } from '../engine/ProceduralPBR';
 import { createWaterCausticsMaterial, createVolumetricBeamMaterial } from '../engine/CausticsShader';
-import { optimizeStaticHierarchy, optimizeRigidBone, assignRenderLayers, wrapSmartReflector } from '../engine/SceneOptimizer';
+import { optimizeStaticHierarchy, optimizeRigidBone, assignRenderLayers, wrapSmartReflector, LAYER_SKIP_NORMAL } from '../engine/SceneOptimizer';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { Interactable } from './BakeryPrologue';
 import { WEAPON_SPECS, WeaponId } from './WeaponTypes';
@@ -952,10 +952,12 @@ export class AlienShipBuilder {
     // Invisible melee/stab hit proxy right over the Laser Lock Power Cell so swinging/stabbing it with the Chef's Knife registers cleanly!
     this.cellLockHitProxy = new THREE.Mesh(
       new THREE.BoxGeometry(0.95, 1.15, 0.65),
-      new THREE.MeshBasicMaterial({ visible: false })
+      new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
     );
     this.cellLockHitProxy.position.set(3.25, 1.45, 6.56);
     this.cellLockHitProxy.userData.cellTarget = 'lock';
+    this.cellLockHitProxy.userData.skipNormalOutline = true;
+    this.cellLockHitProxy.layers.set(LAYER_SKIP_NORMAL);
     this.group.add(this.cellLockHitProxy);
     this.interactables.push({
       id: 'cell_override',
@@ -1629,7 +1631,8 @@ export class AlienShipBuilder {
 
     // Test Kitchen Comedy Prep Islands — EXACT ACT 3 MESS HALL CONCEPT ART!
     const addStainlessPrepTable = (tx: number, tz: number, sx: number, sz: number, withChaos = false): void => {
-      physics.addStaticBox(tx, 0.55, tz, sx, 1.1, sz);
+      // tbl is rotated 90° around Y (Math.PI / 2), so world X span is sz and world Z span is sx!
+      physics.addStaticBox(tx, 0.55, tz, sz, 1.1, sx);
       const tbl = createIndustrialPrepTable(sx, sz, shipMats, withChaos);
       tbl.position.set(tx, 0, tz);
       // Orient the front cabinet/drawers facing the player's entry from East (+X) when in main kitchen!
@@ -2122,9 +2125,9 @@ export class AlienShipBuilder {
         this.group.add(supp);
       }
     }
-    addJumpPad(41.5, -1.88, -104, 5.8, 17.6);
-    // Tuck East basin jump pad cleanly into the NE corner bay so central aisle to rear airlock door stays 100% pure!
-    addJumpPad(66.5, -1.88, -90.5, 5.8, 17.6);
+    // Basin Jump Pads placed cleanly clear of the mezzanine overhang (y=4.6m) with enough boost (19.4 -> peak Y≈5.8m) to clear the 4.81m deck!
+    addJumpPad(43.2, -1.88, -109.6, 5.8, 19.4);
+    addJumpPad(61.6, -1.88, -92.6, 5.8, 19.4);
     this.spawnMedkit(new THREE.Vector3(66.5, 5.35, -101.5));
 
     // 4B-3 Upper Irrigation Control Deck (X: +68..+84, Z: -88..-125, Floor Y = 6.0m) + Handrail + Weapon #10 (Shotgun)
@@ -2450,8 +2453,8 @@ export class AlienShipBuilder {
     this.interactables.push({
       id: 'escape_shuttle',
       label: 'BOARD ESCAPE SHUTTLE & FINISH STRIKE [E]',
-      position: new THREE.Vector3(24.5, 4.1, -228),
-      radius: 4.8,
+      position: new THREE.Vector3(27.0, 4.1, -228),
+      radius: 5.8,
       active: false,
       onInteract: () => this.callbacks.onEscapeShip(),
     });
@@ -2909,6 +2912,7 @@ export class AlienShipBuilder {
     if (this.cellBroken) return;
     this.cellBroken = true;
     for (const m of this.cellBarrierMeshes) m.visible = false;
+    if (this.cellLockHitProxy) this.cellLockHitProxy.visible = false;
     this.physicsRef?.removeTaggedCollider('cell_barrier');
     this.cellLaserLock?.setUnlocked(true);
     const inter = this.interactables.find((i) => i.id === 'cell_override');

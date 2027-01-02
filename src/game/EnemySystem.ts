@@ -544,30 +544,49 @@ export class EnemySystem {
     rig.head.userData = { enemyId: id, part: 'head' };
     hitMeshes.push(rig.body, rig.head);
 
-    // Generous zero-render Destiny/Halo raycast hit proxies covering full pauldrons/torso/hips & precision head bubble!
-    const proxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    // Precision zero-render Destiny/Halo raycast hit proxies (kept cleanly below headPivot & behind Brute's Sheet-Pan Shield!)
+    const proxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, visible: false });
     const bodyProxyGeo =
       type === 'boss'
-        ? new THREE.CylinderGeometry(1.42, 1.14, 2.32, 10)
+        ? new THREE.CylinderGeometry(1.18, 1.04, 1.88, 10)
         : type === 'brute'
-          ? new THREE.CylinderGeometry(0.92, 0.84, 1.85, 8)
+          ? new THREE.CylinderGeometry(0.84, 0.74, 1.24, 8)
           : type === 'skitter'
-            ? new THREE.SphereGeometry(0.60, 8, 6)
-            : new THREE.CylinderGeometry(0.50, 0.42, 1.32, 8);
+            ? new THREE.SphereGeometry(0.58, 8, 6)
+            : new THREE.CylinderGeometry(0.46, 0.40, 1.02, 8);
     const bodyProxy = new THREE.Mesh(bodyProxyGeo, proxyMat);
+    if (type === 'brute') {
+      bodyProxy.scale.set(1.0, 1.0, 0.56);
+    }
     bodyProxy.position.set(
       0,
-      type === 'boss' ? 1.18 : type === 'brute' ? 0.56 : type === 'skitter' ? 0.08 : 0.36,
-      type === 'skitter' ? -0.08 : 0
+      type === 'boss' ? 0.96 : type === 'brute' ? 0.56 : type === 'skitter' ? 0.08 : 0.24,
+      type === 'skitter' ? -0.08 : type === 'brute' ? -0.08 : -0.04
     );
     bodyProxy.layers.set(LAYER_SKIP_NORMAL);
     bodyProxy.userData = { enemyId: id, part: 'body' };
     rig.torsoPivot.add(bodyProxy);
     hitMeshes.push(bodyProxy);
 
-    const headProxyR = type === 'boss' ? 0.84 : type === 'brute' ? 0.46 : type === 'skitter' ? 0.34 : 0.32;
+    // Lower-chassis pelvis/legs hit proxy so waist, apron & leg shots on tall enemies (especially Gordon-X9 & Brutes) NEVER ghost through!
+    if (type !== 'skitter') {
+      const legH = type === 'boss' ? 2.24 : type === 'brute' ? 1.28 : 0.96;
+      const legRT = type === 'boss' ? 1.06 : type === 'brute' ? 0.68 : 0.36;
+      const legRB = type === 'boss' ? 0.90 : type === 'brute' ? 0.60 : 0.32;
+      const legsProxy = new THREE.Mesh(new THREE.CylinderGeometry(legRT, legRB, legH, 8), proxyMat);
+      if (type === 'brute') {
+        legsProxy.scale.set(1.0, 1.0, 0.62);
+      }
+      legsProxy.position.set(0, legH * 0.5 + 0.04, type === 'brute' ? -0.06 : 0);
+      legsProxy.layers.set(LAYER_SKIP_NORMAL);
+      legsProxy.userData = { enemyId: id, part: 'body' };
+      rig.group.add(legsProxy);
+      hitMeshes.push(legsProxy);
+    }
+
+    const headProxyR = type === 'boss' ? 0.86 : type === 'brute' ? 0.48 : type === 'skitter' ? 0.34 : 0.34;
     const headProxy = new THREE.Mesh(new THREE.SphereGeometry(headProxyR, 8, 6), proxyMat);
-    headProxy.position.set(0, type === 'boss' ? 0.14 : 0.04, 0);
+    headProxy.position.set(0, type === 'boss' ? 0.16 : 0.06, 0.02);
     headProxy.layers.set(LAYER_SKIP_NORMAL);
     headProxy.userData = { enemyId: id, part: 'head' };
     rig.headPivot.add(headProxy);
@@ -909,7 +928,7 @@ export class EnemySystem {
 
     // Tactical reactions: Rewarding Precision Headshot Staggers (0.95s–1.65s), Cloak Break & Evasive Sidestep!
     if (e.hp > 0) {
-      if (e.type === 'stalker' && e.aiState === 'cloak_stalk') {
+      if (e.type === 'stalker' && e.aiState === 'cloak_stalk' && e.staggerImmunityTimer <= 0) {
         this.triggerStagger(e, 1.15);
         e.staggerImmunityTimer = 2.8;
         this.callbacks.onComicPopup('UNCLOAKED!', hitPoint.clone().add(new THREE.Vector3(0, 0.4, 0)), '#52f6ff');
@@ -1041,7 +1060,8 @@ export class EnemySystem {
     center: THREE.Vector3,
     radius: number,
     maxDamage: number,
-    source: 'grenade' | 'siphon' | 'rollingpin' | 'steam' = 'grenade'
+    source: 'grenade' | 'siphon' | 'rollingpin' | 'steam' = 'grenade',
+    targetMultFn?: (isEliteOrBoss: boolean) => number
   ): void {
     for (const e of [...this.enemies]) {
       if (!e.alive) continue;
@@ -1049,7 +1069,8 @@ export class EnemySystem {
       const dist = enemyMid.distanceTo(center);
       if (dist <= radius + (e.type === 'boss' ? 1.55 : 0.45)) {
         const falloff = Math.max(0.35, 1 - (dist / Math.max(0.5, radius)) * 0.55);
-        this.damageEnemy(e.id, 'body', maxDamage * falloff, source, enemyMid);
+        const mult = targetMultFn ? targetMultFn(e.type === 'boss' || e.type === 'brute') : 1.0;
+        this.damageEnemy(e.id, 'body', maxDamage * falloff * mult, source, enemyMid);
       }
     }
   }
@@ -1059,7 +1080,8 @@ export class EnemySystem {
     nextPos: THREE.Vector3,
     damage: number,
     weaponId: WeaponId,
-    alreadyHitIds: Set<string>
+    alreadyHitIds: Set<string>,
+    targetMultFn?: (isEliteOrBoss: boolean) => number
   ): void {
     const seg = nextPos.clone().sub(prevPos);
     const segLenSq = seg.lengthSq();
@@ -1075,18 +1097,33 @@ export class EnemySystem {
       };
 
       const hitRadius = e.type === 'boss' ? 2.25 : 1.15;
+      const mult = targetMultFn ? targetMultFn(e.type === 'boss' || e.type === 'brute') : 1.0;
       const headPt = closestOnSeg(headCenter);
       if (headPt.distanceTo(headCenter) <= hitRadius * 0.72) {
         alreadyHitIds.add(e.id);
-        this.damageEnemy(e.id, 'head', damage, weaponId, headPt);
+        this.damageEnemy(e.id, 'head', damage * mult, weaponId, headPt);
         continue;
       }
       const bodyPt = closestOnSeg(bodyCenter);
       if (bodyPt.distanceTo(bodyCenter) <= hitRadius) {
         alreadyHitIds.add(e.id);
-        this.damageEnemy(e.id, 'body', damage, weaponId, bodyPt);
+        this.damageEnemy(e.id, 'body', damage * mult, weaponId, bodyPt);
       }
     }
+  }
+
+  /** Clears active enemy projectiles & boss shockwaves on player checkpoint respawn so respawn is never spawn-camped. */
+  public clearTransientHazards(): void {
+    for (const p of this.projectiles) {
+      this.scene.remove(p.mesh);
+    }
+    this.projectiles = [];
+    for (const sw of this.shockwaves) {
+      this.scene.remove(sw.mesh);
+      sw.mesh.geometry.dispose();
+      (sw.mesh.material as THREE.Material).dispose();
+    }
+    this.shockwaves = [];
   }
 
   public findNearestEnemyHit(pos: THREE.Vector3, radius: number): EnemyInstance | null {
@@ -1325,6 +1362,12 @@ export class EnemySystem {
         } else if (ally.type === 'brute' && ally.chargeTimer <= 0) {
           ally.chargeTimer = 1.25;
           ally.repositionTimer = 3.6;
+          ally.lungeDir.set(this.prevPlayerPos.x - ally.position.x, 0, this.prevPlayerPos.z - ally.position.z);
+          if (ally.lungeDir.lengthSq() > 0.01) {
+            ally.lungeDir.normalize();
+          } else {
+            ally.lungeDir.set(Math.sin(ally.group.rotation.y), 0, Math.cos(ally.group.rotation.y)).normalize();
+          }
           this.audio.playAlienBark(0.58);
         } else if (ally.type === 'stalker' && ally.aiState !== 'attack') {
           ally.flankSign *= -1;
@@ -1472,13 +1515,15 @@ export class EnemySystem {
             this._sepDirB.set(-nx, 0, -nz);
             const aElevated = a.type === 'trooper' && a.homePos.y > 3.5;
             const bElevated = b.type === 'trooper' && b.homePos.y > 3.5;
-            if (!aElevated && !this.isBlockedByWorld(a.position, this._sepDirA, overlap + 0.55)) {
+            const aHasFloor = a.position.y <= 0.8 || this.hasFloorAhead(a.position, this._sepDirA, overlap + 0.65);
+            const bHasFloor = b.position.y <= 0.8 || this.hasFloorAhead(b.position, this._sepDirB, overlap + 0.65);
+            if (!aElevated && aHasFloor && !this.isBlockedByWorld(a.position, this._sepDirA, overlap + 0.55)) {
               a.position.x += nx * overlap;
               a.position.z += nz * overlap;
               a.group.position.x = a.position.x;
               a.group.position.z = a.position.z;
             }
-            if (!bElevated && !this.isBlockedByWorld(b.position, this._sepDirB, overlap + 0.55)) {
+            if (!bElevated && bHasFloor && !this.isBlockedByWorld(b.position, this._sepDirB, overlap + 0.55)) {
               b.position.x -= nx * overlap;
               b.position.z -= nz * overlap;
               b.group.position.x = b.position.x;
@@ -2191,10 +2236,20 @@ export class EnemySystem {
       if (e.frostedTimer > 0) e.frostedTimer = Math.max(0, e.frostedTimer - dt);
       if (e.burnTimer > 0) {
         e.burnTimer = Math.max(0, e.burnTimer - dt);
-        e.hp -= 14 * dt;
-        if (e.hp <= 0) {
-          this.killEnemy(e);
-          continue;
+        if (!(e.type === 'boss' && this.bossImmune)) {
+          e.hp -= 14 * dt;
+          if (e.type === 'boss') {
+            if (e.bossPhase === 1 && e.hp <= e.maxHp * 0.65) {
+              e.bossPhase = 2;
+              this.callbacks.onBossPhase2?.(e.position.clone());
+            } else if (e.bossPhase === 2 && e.hp <= e.maxHp * 0.32) {
+              e.bossPhase = 3;
+            }
+          }
+          if (e.hp <= 0) {
+            this.killEnemy(e);
+            continue;
+          }
         }
       }
       if (e.flinchTimer > 0) e.flinchTimer = Math.max(0, e.flinchTimer - dt);

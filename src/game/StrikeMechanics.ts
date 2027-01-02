@@ -342,6 +342,7 @@ export class StrikeMechanics {
     this.addOrbCradle('bridge_orb_L', 'bridge', 'bridge', new THREE.Vector3(-13.5, 3.0, -206.0), false);
     this.addOrbCradle('bridge_orb_R', 'bridge', 'bridge', new THREE.Vector3(13.5, 3.0, -206.0), false);
 
+    this.refreshSocketLabels();
     scene.add(this.group);
   }
 
@@ -1020,6 +1021,7 @@ export class StrikeMechanics {
       this.callbacks.onSpawnEnemy('trooper', new THREE.Vector3(-72.0, 0.0, -112.0));
       this.callbacks.onSpawnEnemy('skitter', new THREE.Vector3(-78.5, 0.0, -108.0));
     }
+    this.refreshSocketLabels();
     this.callbacks.onObjectiveDirty();
   }
 
@@ -1032,6 +1034,7 @@ export class StrikeMechanics {
       'Bio-Conduit Sync initiated! Defend the Control Deck plate through incoming alien waves — or dunk the Sunken Basin Bio-Orb!',
       5.0
     );
+    this.refreshSocketLabels();
     this.callbacks.onObjectiveDirty();
   }
 
@@ -1337,7 +1340,8 @@ export class StrikeMechanics {
     playerPos: THREE.Vector3,
     bossPos: THREE.Vector3 | null,
     isMoving: boolean,
-    isSprinting: boolean
+    isSprinting: boolean,
+    playerCollider?: Parameters<PhysicsWorld['castWorldRay']>[3]
   ): void {
     this.animTime += dt;
     const t = this.animTime;
@@ -1528,9 +1532,9 @@ export class StrikeMechanics {
         hit = true;
       }
 
-      // Check world geometry raycast
+      // Check world geometry raycast (excluding player collider so downward throws never self-detonate!)
       if (!hit && this.physicsRef && stepDist > 0.001) {
-        const wHit = this.physicsRef.castWorldRay(orb.pos, dir, stepDist + 0.35);
+        const wHit = this.physicsRef.castWorldRay(orb.pos, dir, stepDist + 0.35, playerCollider);
         if (wHit) {
           orb.pos.copy(wHit.point);
           hit = true;

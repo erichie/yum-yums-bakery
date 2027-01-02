@@ -894,7 +894,8 @@ export function updateCustomerRig(rig: CustomerRig, dt: number, time: number): b
       rig.group.position.x += (dx / dist) * step;
       rig.group.position.z += (dz / dist) * step;
       const desiredYaw = Math.atan2(dx, dz);
-      rig.group.rotation.y = THREE.MathUtils.lerp(rig.group.rotation.y, desiredYaw, Math.min(1, dt * 8));
+      const yawDelta = Math.atan2(Math.sin(desiredYaw - rig.group.rotation.y), Math.cos(desiredYaw - rig.group.rotation.y));
+      rig.group.rotation.y += yawDelta * Math.min(1, dt * 8);
       rig.walkPhase += dt * 9.5;
       const swing = Math.sin(rig.walkPhase) * 0.52;
       rig.leftLeg.rotation.x = swing;
@@ -920,9 +921,10 @@ export function updateCustomerRig(rig: CustomerRig, dt: number, time: number): b
     }
   }
 
-  // Idle at counter facing the baker (-Z -> rotation.y = Math.PI)
+  // Idle at counter facing the baker (-Z -> rotation.y = Math.PI) using shortest-angle wrap!
   rig.group.position.y = 0;
-  rig.group.rotation.y = THREE.MathUtils.lerp(rig.group.rotation.y, Math.PI, Math.min(1, dt * 7));
+  const idleDelta = Math.atan2(Math.sin(Math.PI - rig.group.rotation.y), Math.cos(Math.PI - rig.group.rotation.y));
+  rig.group.rotation.y += idleDelta * Math.min(1, dt * 7);
   rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, 0, Math.min(1, dt * 8));
   rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, 0, Math.min(1, dt * 8));
   rig.head.rotation.y = Math.sin(time * 1.4) * 0.12;

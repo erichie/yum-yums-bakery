@@ -631,12 +631,23 @@ export class LootSystem {
       handling: clampBar(baseHandBar * 0.78 + tierBonus + rollDelta()),
     };
 
-    // Roll unique compatible perks
+    // Roll unique compatible perks (never roll dead perks on weapons that cannot trigger them!)
     const eligiblePerks = ALL_PERK_IDS.filter((pid) => {
       const p = PERK_SPECS[pid];
       if (base.isMelee && p.rangedOnly) return false;
       if (wid === 'waffle' && (pid === 'outlaw' || pid === 'dragonfly' || pid === 'rangefinder')) return false;
-      if (wid === 'boomerang' && (pid === 'subsistence' || pid === 'high_impact')) return false;
+      if (
+        wid === 'boomerang' &&
+        (pid === 'subsistence' ||
+          pid === 'high_impact' ||
+          pid === 'outlaw' ||
+          pid === 'kill_clip' ||
+          pid === 'rangefinder')
+      ) {
+        return false;
+      }
+      if (wid === 'siphon' && (pid === 'outlaw' || pid === 'dragonfly' || pid === 'rangefinder')) return false;
+      if (wid === 'steam' && pid === 'rangefinder') return false;
       return true;
     });
     const perks: PerkId[] = [];

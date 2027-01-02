@@ -2484,12 +2484,14 @@ export function createBoltedVentGrate(mats: ShipPaletteMats): {
     hitMeshes.push(slat);
     g.add(slat);
   }
-  // Invisible easy-raycast melee hit proxy covering the whole grate face
+  // Invisible easy-raycast melee hit proxy covering the whole grate face (excluded from Normal outline pass!)
   const proxy = new THREE.Mesh(
     new THREE.BoxGeometry(0.28, h, w),
-    new THREE.MeshBasicMaterial({ visible: false })
+    new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
   );
   proxy.userData.cellTarget = 'vent';
+  proxy.userData.skipNormalOutline = true;
+  proxy.layers.set(LAYER_SKIP_NORMAL);
   hitMeshes.push(proxy);
   g.add(proxy);
 

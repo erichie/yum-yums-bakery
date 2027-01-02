@@ -20,6 +20,8 @@ export interface HudCallbacks {
   onSwitchGrayboxWing: () => void;
   onResume: () => void;
   onRespawn: () => void;
+  onReturnToTitle?: () => void;
+  onOpenInventory?: () => void;
   onCloseRecipeBook: () => void;
   onCloseInventory?: () => void;
   onEquipFromInventory?: (uid: string, slotIdx: number) => void;
@@ -542,13 +544,23 @@ export class HUD {
 
     this.root.querySelector('#btn-resume')!.addEventListener('click', () => this.callbacks.onResume());
     this.root.querySelector('#btn-open-inv-pause')!.addEventListener('click', () => {
-      this.showPause(false);
-      this.setInventoryOpen(true);
+      if (this.callbacks.onOpenInventory) {
+        this.callbacks.onOpenInventory();
+      } else {
+        this.showPause(false);
+        this.setInventoryOpen(true);
+      }
     });
     this.root.querySelector('#btn-open-book-pause')!.addEventListener('click', () => this.setRecipeBookOpen(true));
-    this.root.querySelector('#btn-back-title')!.addEventListener('click', () => this.showTitle());
+    this.root.querySelector('#btn-back-title')!.addEventListener('click', () => {
+      if (this.callbacks.onReturnToTitle) this.callbacks.onReturnToTitle();
+      else this.showTitle();
+    });
     this.root.querySelector('#btn-respawn')!.addEventListener('click', () => this.callbacks.onRespawn());
-    this.root.querySelector('#btn-gameover-menu')!.addEventListener('click', () => this.showTitle());
+    this.root.querySelector('#btn-gameover-menu')!.addEventListener('click', () => {
+      if (this.callbacks.onReturnToTitle) this.callbacks.onReturnToTitle();
+      else this.showTitle();
+    });
     this.root.querySelector('#btn-play-again')!.addEventListener('click', () => this.callbacks.onStartChapter('bakery'));
     this.root.querySelector('#btn-victory-book')!.addEventListener('click', () => this.setRecipeBookOpen(true));
     this.root.querySelector('#btn-close-book')!.addEventListener('click', () => this.callbacks.onCloseRecipeBook());

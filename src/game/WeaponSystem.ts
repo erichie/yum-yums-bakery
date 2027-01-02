@@ -972,10 +972,14 @@ export class WeaponSystem {
     }
   }
 
+  private getSpec(id: WeaponId): WeaponSpec {
+    return this.activeSpecOverride && this.activeSpecOverride.id === id ? this.activeSpecOverride : WEAPON_SPECS[id];
+  }
+
   private updateDiegeticGauge(id: WeaponId): void {
     const rig = this.rigs.get(id);
     if (!rig) return;
-    const spec = this.activeSpecOverride && this.activeSpecOverride.id === id ? this.activeSpecOverride : WEAPON_SPECS[id];
+    const spec = this.getSpec(id);
     const ratio = spec.magSize > 0 ? Math.max(0.04, this.ammo[id] / spec.magSize) : 1.0;
 
     if (id === 'knife') {
@@ -1005,7 +1009,8 @@ export class WeaponSystem {
       }
     } else if (id === 'waffle') {
       const charges = this.ammo.waffle;
-      rig.gauge.scale.set(Math.max(0.08, charges / 4), 1, 1);
+      const waffleMax = Math.max(1, this.getSpec('waffle').magSize);
+      rig.gauge.scale.set(Math.max(0.08, Math.min(1, charges / waffleMax)), 1, 1);
       (rig.gauge.material as THREE.MeshBasicMaterial).color.setHex(charges <= 1 ? 0xff5a2b : 0x2cf4e6);
       if (rig.parts.shellPips) {
         rig.parts.shellPips.forEach((pip, i) => {
@@ -3276,7 +3281,8 @@ export class WeaponSystem {
           parts.bolt.position.set(-0.045, 0.018, -0.31 + this.boltKick * 0.028);
         }
         if (parts.bagBody) {
-          const ratio = Math.max(0.04, this.ammo.frosting / WEAPON_SPECS.frosting.magSize);
+          const frostingMax = Math.max(1, this.getSpec('frosting').magSize);
+          const ratio = Math.max(0.04, Math.min(1, this.ammo.frosting / frostingMax));
           const fillCurve = Math.pow(ratio, 1.85);
           const plumpX = 0.48 + fillCurve * 0.52;
           const plumpY = 0.34 + fillCurve * 0.66;
@@ -3518,7 +3524,8 @@ export class WeaponSystem {
           parts.spinCore.rotation.x = -this.cookieTriggerAnim * 0.85;
         }
         if (parts.bolt) {
-          const ratio = this.ammo.cookie / Math.max(1, WEAPON_SPECS.cookie.magSize);
+          const cookieMax = Math.max(1, this.getSpec('cookie').magSize);
+          const ratio = Math.min(1, this.ammo.cookie / cookieMax);
           // Notched stainless plunger rod visibly advances forward as cookie discs are fired!
           parts.bolt.position.z = THREE.MathUtils.lerp(0.015, 0.095, ratio) - this.cookieTriggerAnim * 0.012;
         }
@@ -3652,7 +3659,6 @@ export class WeaponSystem {
 
   private fireWeapon(spec: WeaponSpec, player: PlayerController, isHeavyAlt: boolean): void {
     const infinite = player.superActiveTimer > 0;
-    const superMult = infinite ? 1.55 : 1.0;
 
     if (!spec.isMelee && !infinite) {
       if (spec.id === 'steam' && isHeavyAlt) {
@@ -3699,7 +3705,7 @@ export class WeaponSystem {
         this.audio.playSteamPurge();
         const purgePos = origin.clone().addScaledVector(baseFwd, 2.8);
         this.spawnBurstSphere(purgePos, 0x4ef6ff, 0.5, 3.6, 0.65, 0.28);
-        this.triggerAreaAttack(purgePos, 3.6, 42 * superMult, 'steam');
+        this.triggerAreaAttack(purgePos, 3.6, spec.damage * 3.0, 'steam');
         this.callbacks.onComicPopup('STEAM PURGE!', purgePos, '#4ef6ff');
       } else {
         this.audio.playSteamHiss();
@@ -3707,7 +3713,7 @@ export class WeaponSystem {
     } else if (spec.id === 'boomerang') {
       this.audio.playBoomerangThrow();
       this.boomerangThrowAnim = 1.0;
-      this.launchBoomerang(player, origin, baseFwd, spec.damage * superMult);
+      this.launchBoomerang(player, origin, baseFwd, spec.damage);
     } else if (spec.id === 'mixer') {
       this.audio.playMixerZap();
       this.mixerSpinBoost = 1.0;
@@ -3717,7 +3723,7 @@ export class WeaponSystem {
     } else if (spec.id === 'siphon') {
       this.audio.playSiphonPop();
       this.siphonLeverAnim = 1.0;
-      this.launchSiphonCanister(origin, baseFwd, spec.damage * superMult);
+      this.launchSiphonCanister(player, origin, baseFwd, spec.damage);
     } else if (spec.id === 'rollingpin') {
       this.swingAnim = 1.0;
       this.swingCombo++;
@@ -3731,7 +3737,7 @@ export class WeaponSystem {
         if (fwdXZ.lengthSq() > 0.001) fwdXZ.normalize();
         const slamPos = player.position.clone().addScaledVector(fwdXZ, 2.4);
         slamPos.y = player.position.y + 0.08;
-        this.triggerAreaAttack(slamPos, 5.5, 115 * superMult, 'rollingpin');
+        this.triggerAreaAttack(slamPos, 5.5, spec.damage * 1.34, 'rollingpin');
         this.callbacks.onComicPopup('GRAVITY SLAM!', slamPos.clone().add(new THREE.Vector3(0, 1.0, 0)), '#a86bff');
       } else {
         this.audio.playRollingPinSwing(false);
@@ -3832,7 +3838,12 @@ export class WeaponSystem {
     });
   }
 
-  private launchSiphonCanister(origin: THREE.Vector3, dir: THREE.Vector3, damage: number): void {
+  private launchSiphonCanister(
+    player: PlayerController,
+    origin: THREE.Vector3,
+    dir: THREE.Vector3,
+    damage: number
+  ): void {
     // Sleek swirling cryo-whipped-cream orb launched cleanly forward from nozzle (NEVER a giant mason jar blocking camera!)
     const group = new THREE.Group();
     const foamMat = createStylizedMaterial({
@@ -3850,7 +3861,10 @@ export class WeaponSystem {
     ]);
     group.add(orb, swirlHalo);
 
-    const startPos = origin.clone().addScaledVector(dir, 1.25).add(new THREE.Vector3(0, -0.06, 0));
+    // Prevent canister from spawning past a thin barrier when standing < 1.25m from a wall/gate
+    const spawnCheck = this.physics.castWorldRay(origin, dir, 1.25, player.collider);
+    const spawnDist = spawnCheck ? Math.max(0.18, spawnCheck.distance - 0.16) : 1.25;
+    const startPos = origin.clone().addScaledVector(dir, spawnDist).add(new THREE.Vector3(0, -0.06, 0));
     group.position.copy(startPos);
     assignRenderLayers(group);
     this.scene.add(group);

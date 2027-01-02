@@ -3907,7 +3907,7 @@ export class BakeryPrologue {
 
     // Register Interactive Baking Stations
     if (devRange) {
-      this.buildDevWeaponArmory();
+      this.buildDevWeaponArmory(physics);
       this.optimizeStaticBakeryMeshes();
       scene.add(this.group);
       this.callbacks.onSubtitle(
@@ -4031,7 +4031,7 @@ export class BakeryPrologue {
     }
   }
 
-  private buildDevWeaponArmory(): void {
+  private buildDevWeaponArmory(physics: PhysicsWorld): void {
     const standMat = createStylizedMaterial({ color: 0x26293a, metalness: 0.45, roughness: 0.32, rimColor: 0x7a90a8 });
     const brassRingMat = createStylizedMaterial({ color: 0xdca84e, metalness: 0.55, roughness: 0.25 });
     const rackWoodMat = createStylizedMaterial({ color: 0x7c4e28, roughness: 0.58, rimColor: 0xe6b576, rimStrength: 0.14 });
@@ -4043,6 +4043,7 @@ export class BakeryPrologue {
     eastTableTop.position.set(4.85, 1.01, -0.5);
     addInkOutline(eastTableTop, 1.02);
     this.group.add(eastTableBase, eastTableTop);
+    physics.addStaticBox(4.85, 0.53, -0.5, 0.96, 1.06, 4.4);
 
     // Arrange all 11 weapons cleanly on grounded Prep Island, West Range & East Armory Table!
     const weaponPlacements: [WeaponId, number, number, number][] = [
@@ -4217,11 +4218,19 @@ export class BakeryPrologue {
   }
 
   public queryDevTargetsInRadius(center: THREE.Vector3, radius: number): THREE.Vector3[] {
-    const hits: THREE.Vector3[] = [];
-    for (const rig of this.devTargetRigs) {
+    return this.queryDevTargetHitsInRadius(center, radius).map((h) => h.pos);
+  }
+
+  public queryDevTargetHitsInRadius(
+    center: THREE.Vector3,
+    radius: number
+  ): Array<{ idx: number; pos: THREE.Vector3 }> {
+    const hits: Array<{ idx: number; pos: THREE.Vector3 }> = [];
+    for (let i = 0; i < this.devTargetRigs.length; i++) {
+      const rig = this.devTargetRigs[i];
       if (rig.pos.distanceTo(center) <= radius + 0.55) {
         rig.hitWobble = 1.0;
-        hits.push(rig.pos.clone());
+        hits.push({ idx: i, pos: rig.pos.clone() });
       }
     }
     return hits;

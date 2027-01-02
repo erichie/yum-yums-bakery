@@ -290,6 +290,11 @@ export class TouchControls {
           if (this.isAimingStickActive) return;
           e.stopPropagation();
           e.preventDefault();
+          try {
+            btn.setPointerCapture(e.pointerId);
+          } catch {
+            // Synthetic touch/pointer events may not support capture
+          }
           btn.style.transform = 'scale(0.9)';
           if (opts.holdKey) this.input.setVirtualButton(opts.holdKey, true);
           if (opts.tapKey) this.input.pulseVirtualButton(opts.tapKey);
@@ -302,6 +307,7 @@ export class TouchControls {
         };
         btn.addEventListener('pointerup', rel);
         btn.addEventListener('pointercancel', rel);
+        btn.addEventListener('lostpointercapture', rel);
       }
 
       this.radialRing.appendChild(btn);
@@ -507,10 +513,16 @@ export class TouchControls {
     });
     this.adsBtn = makeMiniPill('ADS', 'right: 70px; top: 72px; width: 46px; height: 28px; font-size: 0.78rem;', {
       onTap: () => {
+        if (this.adsPulseMode) {
+          this.adsToggled = false;
+          this.input.setVirtualButton('Ads', false);
+          this.input.pulseVirtualButton('Ads');
+          this.syncAdsVisual();
+          return;
+        }
         this.adsToggled = !this.adsToggled;
         this.input.setVirtualButton('Ads', this.adsToggled);
-        this.adsBtn.style.background = this.adsToggled ? 'rgba(255, 174, 43, 0.94)' : 'rgba(14, 12, 28, 0.84)';
-        this.adsBtn.style.color = this.adsToggled ? '#0a0914' : '#fff6e5';
+        this.syncAdsVisual();
       },
     });
 
@@ -773,10 +785,22 @@ export class TouchControls {
     }
   }
 
+  private adsPulseMode = false;
+
   private syncCrouchVisual(): void {
     const on = this.input.virtualCrouchToggled;
     this.crouchBtn.style.background = on ? 'rgba(255, 174, 43, 0.94)' : 'rgba(20, 18, 38, 0.88)';
     this.crouchBtn.style.color = on ? '#0a0914' : '#fff6e5';
+  }
+
+  private syncAdsVisual(): void {
+    if (!this.adsPulseMode && this.adsToggled && !this.input.isDown('Ads')) {
+      this.adsToggled = false;
+    }
+    const on = !this.adsPulseMode && this.adsToggled;
+    this.adsBtn.textContent = this.adsPulseMode ? 'ALT' : 'ADS';
+    this.adsBtn.style.background = on ? 'rgba(255, 174, 43, 0.94)' : 'rgba(14, 12, 28, 0.84)';
+    this.adsBtn.style.color = on ? '#0a0914' : '#fff6e5';
   }
 
   private checkOrientation(): void {
@@ -795,6 +819,7 @@ export class TouchControls {
       this.input.virtualCrouchToggled = false;
       this.syncCrouchVisual();
       this.input.setVirtualButton('Ads', false);
+      this.syncAdsVisual();
       this.input.setVirtualButton('Fire', false);
       this.input.setVirtualButton('Space', false);
       this.input.virtualMoveX = 0;
@@ -813,8 +838,16 @@ export class TouchControls {
     interactLabel?: string;
     superReady: boolean;
     grenadeReady: boolean;
+    adsPulseMode?: boolean;
   }): void {
     if (!this.input.touchMode) return;
+    if (opts.adsPulseMode !== undefined && opts.adsPulseMode !== this.adsPulseMode) {
+      this.adsPulseMode = opts.adsPulseMode;
+      if (this.adsPulseMode && this.adsToggled) {
+        this.adsToggled = false;
+        this.input.setVirtualButton('Ads', false);
+      }
+    }
     this.interactBtn.style.display = opts.showInteract ? 'flex' : 'none';
     if (opts.interactLabel) {
       this.interactBtn.textContent = opts.interactLabel.slice(0, 14).toUpperCase();
@@ -825,5 +858,6 @@ export class TouchControls {
       : '2px 2px 0 #0a0914';
     this.grenadeBtn.style.opacity = opts.grenadeReady ? '1' : '0.42';
     this.syncCrouchVisual();
+    this.syncAdsVisual();
   }
 }
