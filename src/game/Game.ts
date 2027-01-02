@@ -1256,7 +1256,10 @@ export class Game {
         if (opts.triggerCloak) {
           e.aiState = 'cloak_stalk';
         }
-        if (opts.aiState !== undefined) ext.aiState = opts.aiState;
+        if (opts.aiState !== undefined) {
+          ext.aiState = opts.aiState;
+          if (opts.aiState === 'phase_roar') e.stateTimer = 2.0;
+        }
         if (opts.telegraphDuration !== undefined) ext.telegraphDuration = opts.telegraphDuration;
         if (opts.telegraphTimer !== undefined) ext.telegraphTimer = opts.telegraphTimer;
         if (opts.bossAttackKind !== undefined) {

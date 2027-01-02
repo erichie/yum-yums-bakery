@@ -36,7 +36,7 @@ const RIGHT_FINGER_SPECS: readonly FingerBindSpec[] = [
     proxLen: 0.039,
     midLen: 0.024,
     distLen: 0.019,
-    radii: [0.0099, 0.0091, 0.0080, 0.0066],
+    radii: [0.0102, 0.0094, 0.0084, 0.0071],
   },
   // Middle: longest, keystone peak of parabolic knuckle arch (9.0cm)
   {
@@ -44,7 +44,7 @@ const RIGHT_FINGER_SPECS: readonly FingerBindSpec[] = [
     proxLen: 0.043,
     midLen: 0.027,
     distLen: 0.020,
-    radii: [0.0102, 0.0094, 0.0083, 0.0068],
+    radii: [0.0105, 0.0097, 0.0087, 0.0073],
   },
   // Ring: gently stepped down from middle crown (8.4cm)
   {
@@ -52,7 +52,7 @@ const RIGHT_FINGER_SPECS: readonly FingerBindSpec[] = [
     proxLen: 0.040,
     midLen: 0.025,
     distLen: 0.019,
-    radii: [0.0097, 0.0089, 0.0078, 0.0064],
+    radii: [0.0100, 0.0092, 0.0082, 0.0069],
   },
   // Pinky: natural downward ulnar drop & sturdy taper (6.6cm; tip aligns with ring DIP crease)
   {
@@ -60,7 +60,7 @@ const RIGHT_FINGER_SPECS: readonly FingerBindSpec[] = [
     proxLen: 0.031,
     midLen: 0.019,
     distLen: 0.016,
-    radii: [0.0086, 0.0078, 0.0069, 0.0058],
+    radii: [0.0089, 0.0081, 0.0073, 0.0062],
   },
 ];
 
@@ -169,8 +169,8 @@ function sdFlattenedFingerCapsule(
   const dz = paz - baz * t;
   // Gentle anatomical phalanx waisting (-2.2%) + subtle condyle fullness (+1.8%) — sturdy organic fingers, never spindly!
   const waist = 1.0 - 0.022 * Math.sin(t * Math.PI) + 0.018 * Math.cos(t * Math.PI * 2);
-  // Natural rounded-oval cross section (only mild dorsal nail-bed flattening 1.14, plump palmar pad 0.94!)
-  const yScale = dy > 0 ? (isDistalTip ? 1.14 : 1.09) : 0.94;
+  // Natural rounded-oval cross section (gentle anatomical nail-bed contour without flat flipper paddles!)
+  const yScale = dy > 0 ? (isDistalTip ? 1.07 : 1.04) : 0.96;
   const r = (ra + (rb - ra) * t) * waist;
   return Math.sqrt(dx * dx + dy * yScale * (dy * yScale) + dz * dz) - r;
 }
@@ -243,26 +243,26 @@ function evalRightHandBindSdf(x: number, y: number, z: number): number {
   const palmarMound = sdTaperedCapsule(x, y, z, -0.0295, -0.0064, -0.069, 0.0310, -0.0088, -0.062, 0.0092, 0.0082);
   d = smin(d, palmarMound, 0.0135);
 
-  const knuckArchBoost = [0.0046, 0.0052, 0.0040, 0.0032];
+  const knuckArchBoost = [0.0042, 0.0048, 0.0036, 0.0028];
   for (let f = 0; f < 4; f++) {
     const m = RIGHT_FINGER_SPECS[f].mcp;
-    const knuck = sdEllipsoid(x, y, z, m[0], m[1] + knuckArchBoost[f], m[2] + 0.004, 0.0084, 0.0072, 0.0094);
-    d = smin(d, knuck, 0.0042);
-    // Genuine 3D sculpted dorsal extensor tendon relief (lights naturally in 3D, replacing fake painted chalk lines!)
+    const knuck = sdEllipsoid(x, y, z, m[0], m[1] + knuckArchBoost[f], m[2] + 0.004, 0.0086, 0.0070, 0.0096);
+    d = smin(d, knuck, 0.0058);
+    // Subtle softly-blended dorsal extensor tendon planes (organic Bungie lighting glide — zero sharp polygon ridge seams!)
     const tendon = sdTaperedCapsule(
       x,
       y,
       z,
-      m[0] * 0.34,
-      0.0096,
-      -0.010,
+      m[0] * 0.36,
+      0.0076,
+      -0.012,
       m[0],
-      m[1] + knuckArchBoost[f] + 0.0008,
+      m[1] + knuckArchBoost[f] - 0.0008,
       m[2] + 0.005,
-      0.0036,
-      0.0044
+      0.0032,
+      0.0038
     );
-    d = smin(d, tendon, 0.0042);
+    d = smin(d, tendon, 0.0082);
   }
 
   // Lush pear-shaped Thenar Eminence following palmar-dropped 1st metacarpal + Hypothenar Heel Pad
@@ -988,16 +988,23 @@ function getSkinnedHandTex(): THREE.CanvasTexture {
 
     const startOffset = i === 2 ? 0.016 : 0.010;
     const [wx, wy] = mapAtlasXY(midX, zBase - startOffset, false, W, H);
-    const [ex, ey] = mapAtlasXY(midX, zBase - 0.088, false, W, H);
+    const [ex, ey] = mapAtlasXY(midX, zBase - 0.092, false, W, H);
     const gutter = ctx.createLinearGradient(wx, wy, ex, ey);
-    gutter.addColorStop(0, 'rgba(84, 30, 16, 0.40)');
-    gutter.addColorStop(0.5, 'rgba(98, 38, 22, 0.28)');
-    gutter.addColorStop(1, 'rgba(104, 42, 24, 0.12)');
+    gutter.addColorStop(0, 'rgba(62, 18, 10, 0.62)');
+    gutter.addColorStop(0.5, 'rgba(78, 26, 14, 0.44)');
+    gutter.addColorStop(1, 'rgba(88, 32, 18, 0.24)');
     ctx.strokeStyle = gutter;
-    ctx.lineWidth = 8.5;
+    ctx.lineWidth = 9.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(wx, wy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    // Crisp dark Spider-Verse inter-finger comic separation ink hairline (eliminates mitten fusion!)
+    ctx.strokeStyle = 'rgba(42, 12, 8, 0.56)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(wx, wy - 2);
     ctx.lineTo(ex, ey);
     ctx.stroke();
   }
@@ -1041,16 +1048,16 @@ function getSkinnedHandTex(): THREE.CanvasTexture {
     ctx.quadraticCurveTo(0, -6.6, widthPx * 0.42, -5.0);
     ctx.stroke();
 
-    // Crisp Spider-Verse fine ink knuckle crease arcs (legible at 1280x720 without heavy black stamps!)
-    ctx.strokeStyle = `rgba(74, 28, 16, ${alpha})`;
-    ctx.lineWidth = 2.1;
+    // Crisp Spider-Verse fine ink knuckle crease arcs (bold comic readability matching Bible fp_arms_rig_sheet!)
+    ctx.strokeStyle = `rgba(54, 18, 10, ${Math.min(0.95, alpha * 1.25)})`;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(-widthPx * 0.48, -2.5);
-    ctx.quadraticCurveTo(0, -4.6, widthPx * 0.48, -2.5);
+    ctx.moveTo(-widthPx * 0.50, -2.5);
+    ctx.quadraticCurveTo(0, -4.8, widthPx * 0.50, -2.5);
     ctx.stroke();
 
-    ctx.strokeStyle = `rgba(88, 34, 20, ${alpha * 0.82})`;
-    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = `rgba(72, 26, 14, ${Math.min(0.88, alpha * 1.05)})`;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
     ctx.moveTo(-widthPx * 0.52, 1.4);
     ctx.quadraticCurveTo(0, 0.2, widthPx * 0.52, 1.4);
@@ -1086,27 +1093,27 @@ function getSkinnedHandTex(): THREE.CanvasTexture {
   ctx.quadraticCurveTo((tw0x + tw1x) * 0.5 - 5, (tw0y + tw1y) * 0.5 + 3, tw1x, tw1y);
   ctx.stroke();
 
-  // Authentic Chalky-Matte Baker's Flour Dusting concentrated across knuckles, radial thumb web & back of hand (matches Bakery Concept Art!)
-  let seed = 4219;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  const flourSweeps: [number, number, number, number, number, number][] = [
-    [-0.022, -0.062, 56, 36, -0.32, 0.44],
-    [-0.042, -0.044, 46, 30, -0.52, 0.38],
-    [0.012, -0.066, 48, 30, 0.24, 0.32],
-    [-0.010, -0.095, 42, 24, -0.15, 0.28],
+  // Authentic Painterly Chalk-Cloud Baker's Flour Dusting rubbed boldly & symmetrically across knuckles, metacarpals & radial thumb web (exact Bible rig sheet!)
+  const flourClouds: [number, number, number, number, number, number][] = [
+    [-0.018, -0.064, 86, 56, -0.28, 0.72],
+    [0.012, -0.068, 76, 50, 0.22, 0.66],
+    [-0.040, -0.042, 68, 42, -0.48, 0.62],
+    [-0.008, -0.098, 64, 38, -0.14, 0.58],
+    [0.004, -0.036, 78, 48, 0.10, 0.52],
+    [-0.028, -0.118, 48, 32, -0.18, 0.48],
+    [0.018, -0.108, 46, 30, 0.16, 0.46],
+    [0.024, -0.052, 56, 36, 0.30, 0.54],
   ];
-  for (const [fx, fz, rx, ry, rot, fa] of flourSweeps) {
+  for (const [fx, fz, rx, ry, rot, fa] of flourClouds) {
     const [cx, cy] = mapAtlasXY(fx, fz, false, W, H);
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(rot);
-    const fg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
-    fg.addColorStop(0, `rgba(255, 252, 246, ${fa})`);
-    fg.addColorStop(0.55, `rgba(252, 247, 238, ${fa * 0.54})`);
-    fg.addColorStop(1, 'rgba(250, 244, 234, 0)');
+    const fg = ctx.createRadialGradient(0, 0, 4, 0, 0, rx);
+    fg.addColorStop(0.0, `rgba(255, 253, 248, ${fa})`);
+    fg.addColorStop(0.45, `rgba(253, 248, 240, ${fa * 0.62})`);
+    fg.addColorStop(0.78, `rgba(250, 244, 234, ${fa * 0.22})`);
+    fg.addColorStop(1.0, 'rgba(250, 244, 234, 0)');
     ctx.fillStyle = fg;
     ctx.scale(1, ry / rx);
     ctx.beginPath();
@@ -1114,11 +1121,21 @@ function getSkinnedHandTex(): THREE.CanvasTexture {
     ctx.fill();
     ctx.restore();
   }
-  for (let i = 0; i < 260; i++) {
-    const [cx, cy] = mapAtlasXY(-0.014 + (rand() - 0.5) * 0.082, -0.058 + (rand() - 0.5) * 0.095, false, W, H);
-    ctx.fillStyle = `rgba(255, 252, 246, ${0.14 + rand() * 0.22})`;
+  // Subtle micro-mist chalk dust haze (ultra-fine blurred powder wash, NEVER circular white dots!)
+  let seed = 4219;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 65; i++) {
+    const [cx, cy] = mapAtlasXY(-0.010 + (rand() - 0.5) * 0.072, -0.068 + (rand() - 0.5) * 0.088, false, W, H);
+    const rad = 6 + rand() * 14;
+    const mg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    mg.addColorStop(0, `rgba(255, 253, 248, ${0.10 + rand() * 0.10})`);
+    mg.addColorStop(1, 'rgba(255, 252, 246, 0)');
+    ctx.fillStyle = mg;
     ctx.beginPath();
-    ctx.arc(cx, cy, 0.9 + rand() * 1.8, 0, Math.PI * 2);
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1316,32 +1333,44 @@ function getDrapedSleeveTex(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  // Soft tailored cotton linen shading (ultra-subtle longitudinal folds — ZERO harsh diagonal facet bands on extended sleeves!)
+  // Hand-inked Spider-Verse cotton linen sleeve folds & tailored wrinkle creases (eliminates smooth PVC-pipe sleeve look!)
   const folds: [number, number, number, number, number, number][] = [
-    [28, 20, 140, 195, 76, 310],
-    [265, 48, 375, 225, 310, 345],
-    [108, 210, 215, 378, 152, 488],
-    [345, 260, 445, 412, 382, 504],
+    [22, 18, 152, 204, 72, 326],
+    [186, 12, 304, 188, 226, 302],
+    [292, 46, 412, 232, 332, 360],
+    [92, 212, 228, 392, 144, 496],
+    [336, 254, 458, 422, 378, 508],
+    [18, 340, 122, 462, 54, 510],
   ];
   for (const [x0, y0, x1, y1, x2, y2] of folds) {
     const fg = ctx.createLinearGradient(x0, y0, x1, y1);
-    fg.addColorStop(0.0, 'rgba(104, 114, 130, 0.0)');
-    fg.addColorStop(0.5, 'rgba(104, 114, 130, 0.11)');
-    fg.addColorStop(1.0, 'rgba(104, 114, 130, 0.0)');
+    fg.addColorStop(0.0, 'rgba(92, 98, 118, 0.0)');
+    fg.addColorStop(0.45, 'rgba(84, 92, 112, 0.24)');
+    fg.addColorStop(0.75, 'rgba(255, 252, 245, 0.16)');
+    fg.addColorStop(1.0, 'rgba(92, 98, 118, 0.0)');
     ctx.fillStyle = fg;
     ctx.beginPath();
     ctx.moveTo(x0, y0);
-    ctx.quadraticCurveTo((x0 + x1) * 0.5 + 10, (y0 + y1) * 0.5 - 6, x1, y1);
-    ctx.quadraticCurveTo((x1 + x2) * 0.5 - 8, (y1 + y2) * 0.5 + 6, x2, y2);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5 + 14, (y0 + y1) * 0.5 - 8, x1, y1);
+    ctx.quadraticCurveTo((x1 + x2) * 0.5 - 10, (y1 + y2) * 0.5 + 8, x2, y2);
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(72, 66, 68, 0.10)';
-    ctx.lineWidth = 1.2;
+    // Crisp dark comic pen-ink cloth fold crease line (matches chef_protagonist_fp_arms_rig_sheet.png!)
+    ctx.strokeStyle = 'rgba(42, 36, 42, 0.42)';
+    ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(x0 + 10, y0 + 8);
-    ctx.quadraticCurveTo((x0 + x1) * 0.5 + 4, (y0 + y1) * 0.5 - 3, x1 - 8, y1 - 6);
+    ctx.moveTo(x0 + 8, y0 + 6);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5 + 5, (y0 + y1) * 0.5 - 4, x1 - 6, y1 - 5);
+    ctx.stroke();
+
+    // Companion secondary fine cross-hatch wrinkle stroke
+    ctx.strokeStyle = 'rgba(54, 48, 56, 0.22)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 22, y0 + 20);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5 + 12, (y0 + y1) * 0.5 + 6, x2 + 6, y2 - 14);
     ctx.stroke();
   }
 
@@ -1426,8 +1455,10 @@ function ensureDrapedSleeveGeometries(): void {
     const vz = sp.getZ(i);
     const th = Math.atan2(vz, vx);
     const blendStart = Math.min(1, vy / 0.055);
-    // Purely smooth longitudinal forearm oval — ZERO vy-coupled spiral waves that trigger diagonal toon banding!
-    const drape = 1 + blendStart * Math.cos(th * 2) * 0.010;
+    // Tailored 3D gathered cotton linen sleeve folds bunching organically near the French cuff (eliminates smooth PVC-pipe sleeve!)
+    const cuffGather = Math.exp(-Math.pow((vy - 0.058) / 0.062, 2)) * (Math.sin(vy * 82) * 0.048 + Math.cos(th * 4 + vy * 18) * 0.032);
+    const elbowSoft = Math.sin(vy * 36) * 0.018 * blendStart;
+    const drape = 1 + blendStart * Math.cos(th * 2) * 0.016 + cuffGather + elbowSoft;
     sp.setX(i, vx * drape * 1.12);
     sp.setZ(i, vz * drape * 0.86);
   }
@@ -1671,7 +1702,7 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
 
     // Real 3D curved anatomical fingernail plate seated cleanly proud of Taubin-smoothed finger surface!
     const nailMidR = 0.48 * (sp.radii[2] + sp.radii[3]);
-    const nailSurfY = nailMidR / 1.14;
+    const nailSurfY = nailMidR / 1.07;
     const nailGroup = new THREE.Group();
     nailGroup.position.set(0, nailSurfY + 0.00065, -sp.distLen * 0.56);
     nailGroup.rotation.x = 0.06;
@@ -1706,7 +1737,7 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
 
   // Real 3D curved thumbnail plate seated cleanly proud on distal thumb nail bed!
   const thumbMidR = 0.48 * (THUMB_RADII[2] + THUMB_RADII[3]);
-  const thumbSurfY = thumbMidR / 1.14;
+  const thumbSurfY = thumbMidR / 1.07;
   const thumbNailGroup = new THREE.Group();
   thumbNailGroup.position.set(0, thumbSurfY + 0.00075, -THUMB_DIST_LEN * 0.54);
   thumbNailGroup.rotation.x = 0.07;
@@ -1777,26 +1808,28 @@ export function createSkinnedChefHand(side: 'left' | 'right'): ChefHandRig {
   backFoldPiping.position.set(0, -0.004, 0.056);
   forearmBone.add(backFoldPiping);
 
-  // Outer-side cuff placket slit + clean proud crimson piping welt + twin brass-rimmed mother-of-pearl cuff buttons!
+  // Flush Tailored French Cuff Placket V-Slit + Subtle Red Piping + Twin Flat Circular Silver Chef Buttons (seated FLUSH on cuff — ZERO protruding wristwatch bulge!)
   const placketSlit = new THREE.Mesh(
-    new THREE.BoxGeometry(0.0032, 0.0042, 0.052),
-    new THREE.MeshBasicMaterial({ color: 0x221614 })
+    new THREE.BoxGeometry(0.0020, 0.0022, 0.046),
+    new THREE.MeshBasicMaterial({ color: 0x261816 })
   );
-  placketSlit.position.set(s * 0.0412, 0.007, 0.064);
+  placketSlit.position.set(s * 0.0345, 0.0185, 0.062);
+  placketSlit.rotation.z = -s * 0.56;
   forearmBone.add(placketSlit);
 
-  const placketPiping = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.0034, 0.054), cuffTrimMat);
-  placketPiping.position.set(s * 0.0425, 0.0095, 0.064);
+  const placketPiping = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0022, 0.048), cuffTrimMat);
+  placketPiping.position.set(s * 0.0355, 0.0200, 0.062);
+  placketPiping.rotation.z = -s * 0.56;
   forearmBone.add(placketPiping);
 
-  const brassRimMat = createStylizedMaterial({ color: 0xd8a648, metalness: 0.78, roughness: 0.28, rimColor: 0xfff0b8 });
-  for (const bz of [0.052, 0.072]) {
+  const silverRimMat = createStylizedMaterial({ color: 0xc2ccd8, metalness: 0.56, roughness: 0.28, rimColor: 0xffffff });
+  for (const bz of [0.052, 0.070]) {
     const btnGroup = new THREE.Group();
-    btnGroup.position.set(s * 0.0398, 0.0175, bz);
-    btnGroup.rotation.set(0, 0, -s * 0.54);
-    const btnBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.0072, 0.0074, 0.0032, 14), brassRimMat);
-    const cuffBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.0056, 0.0056, 0.0042, 14), buttonMat);
-    cuffBtn.position.y = 0.0008;
+    btnGroup.position.set(s * 0.0255, 0.0242, bz);
+    btnGroup.rotation.set(0, 0, -s * 0.52);
+    const btnBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.0058, 0.0060, 0.0018, 14), silverRimMat);
+    const cuffBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.0024, 14), buttonMat);
+    cuffBtn.position.y = 0.0005;
     btnGroup.add(btnBezel, cuffBtn);
     forearmBone.add(btnGroup);
   }

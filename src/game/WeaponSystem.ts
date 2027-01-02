@@ -266,12 +266,13 @@ interface WeaponAnimConfig {
 const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
   knife: {
     weight: 0.72,
-    scale: 1.14,
+    scale: 1.16,
     maxSleeveZ: 0.289,
-    hipPos: [0.174, -0.132, -0.312],
-    adsPos: [0.02, -0.158, -0.345],
-    hipRot: [-0.36, 0.24, 0.26],
-    adsRot: [-0.14, 0.06, 0.08],
+    // Predatory forward-angled Destiny tactical knife ready hold showing full grip + gleaming brushed steel + cyan cutting belly!
+    hipPos: [0.205, -0.112, -0.312],
+    adsPos: [0.04, -0.135, -0.340],
+    hipRot: [-0.34, 0.28, 0.24],
+    adsRot: [-0.28, 0.16, 0.18],
     reloadStage: [-0.04, -0.01, -0.05],
     maxAdsRecoilZ: 0.045,
   },
@@ -279,44 +280,46 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 1.0,
     scale: 1.14,
     maxSleeveZ: 0.292,
-    hipPos: [0.185, -0.162, -0.335],
-    adsPos: [0.024, -0.168, -0.345],
-    hipRot: [0.02, 0.18, 0.03],
-    adsRot: [0.09, 0.04, 0.02],
-    reloadStage: [-0.06, -0.02, -0.035],
+    hipPos: [0.182, -0.148, -0.335],
+    adsPos: [0.022, -0.160, -0.345],
+    hipRot: [0.03, 0.04, 0.03],
+    adsRot: [0.06, 0.02, 0.01],
+    reloadStage: [-0.05, -0.015, -0.03],
     maxAdsRecoilZ: 0.045,
   },
   torch: {
     weight: 1.15,
-    scale: 1.14,
+    scale: 1.12,
     maxSleeveZ: 0.253,
-    hipPos: [0.175, -0.092, -0.388],
-    adsPos: [0.0, -0.146, -0.405],
-    hipRot: [0.02, 0.14, 0.01],
-    adsRot: [0.02, 0.0, 0],
-    reloadStage: [-0.04, 0.032, -0.025],
+    // Aimed DEAD-STRAIGHT down-range toward crosshair in perspective (right-third Destiny framing — ZERO sideways left angle!)
+    hipPos: [0.172, -0.132, -0.388],
+    adsPos: [0.0, -0.142, -0.395],
+    hipRot: [0.02, -0.16, 0.02],
+    adsRot: [0.01, 0.0, 0],
+    reloadStage: [-0.04, 0.025, -0.025],
     maxAdsRecoilZ: 0.06,
   },
   shotgun: {
     weight: 1.45,
-    scale: 1.16,
+    scale: 1.10,
     maxSleeveZ: 0.267,
-    hipPos: [0.200, -0.125, -0.295],
-    adsPos: [0.0, -0.118, -0.330],
-    hipRot: [0.02, 0.14, 0.02],
-    adsRot: [0.01, 0.0, 0],
+    // True Bungie shotgun right-third pocket (both hands & twin barrels dominant) + generous close Ghost-Ring ADS sightline!
+    hipPos: [0.242, -0.152, -0.335],
+    adsPos: [0.0, -0.098, -0.258],
+    hipRot: [0.02, 0.02, 0.02],
+    adsRot: [0.0, 0.0, 0],
     reloadStage: [-0.04, -0.018, 0.025],
     maxAdsRecoilZ: 0.065,
   },
   waffle: {
     weight: 1.35,
-    scale: 0.98,
+    scale: 1.02,
     maxSleeveZ: 0.26,
-    // Right-side Destiny carry matching all other weapons (swings cleanly to center 2-hand guard on ADS!)
-    hipPos: [0.245, -0.185, -0.355],
-    adsPos: [0.015, -0.215, -0.34],
-    hipRot: [0.04, 0.48, -0.05],
-    adsRot: [0.05, 0.10, -0.02],
+    hipPos: [0.258, -0.158, -0.345],
+    // Guard Block centers the generous REAL SEE-THROUGH crystal viewport cutout (y=+0.086) DEAD-CENTER on screen crosshair!
+    adsPos: [0.0, -0.086, -0.315],
+    hipRot: [0.04, 0.34, -0.04],
+    adsRot: [0.0, 0.0, 0.0],
     reloadStage: [-0.14, -0.04, 0.01],
     maxAdsRecoilZ: 0.05,
   },
@@ -324,43 +327,46 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 1.05,
     scale: 1.14,
     maxSleeveZ: 0.26,
-    hipPos: [0.182, -0.148, -0.315],
-    adsPos: [0.0, -0.194, -0.330],
-    hipRot: [0.04, 0.14, 0.02],
+    hipPos: [0.192, -0.142, -0.315],
+    adsPos: [0.0, -0.184, -0.330],
+    hipRot: [0.03, 0.02, 0.02],
     adsRot: [0.01, 0.0, 0],
     reloadStage: [-0.05, -0.02, 0.035],
     maxAdsRecoilZ: 0.055,
   },
   boomerang: {
     weight: 0.78,
-    scale: 1.32,
+    scale: 1.36,
     maxSleeveZ: 0.26,
-    hipPos: [0.198, -0.135, -0.305],
-    adsPos: [0.068, -0.105, -0.325],
-    hipRot: [0.14, 0.28, -0.40],
-    adsRot: [0.06, 0.14, 0.04],
+    // Bold broad brushed-steel triangular pie-server wedge opened toward camera in aggressive side-arm throw cant!
+    hipPos: [0.178, -0.102, -0.300],
+    adsPos: [0.068, -0.105, -0.330],
+    hipRot: [0.54, -0.28, 0.48],
+    adsRot: [0.24, -0.12, 0.24],
     reloadStage: [-0.03, -0.01, 0.01],
     maxAdsRecoilZ: 0.05,
   },
   mixer: {
     weight: 0.95,
-    scale: 1.12,
+    scale: 1.14,
     maxSleeveZ: 0.26,
-    hipPos: [0.185, -0.168, -0.345],
-    adsPos: [0.0, -0.212, -0.360],
-    hipRot: [0.03, 0.24, 0.02],
-    adsRot: [0.02, 0.0, 0.0],
+    // Aimed DEAD-STRAIGHT down-range so twin chrome beaters point right at the reticle & right hand shows cleanly!
+    hipPos: [0.182, -0.148, -0.375],
+    adsPos: [0.0, -0.196, -0.358],
+    hipRot: [0.02, -0.14, 0.02],
+    adsRot: [0.01, 0.0, 0.0],
     reloadStage: [-0.06, -0.008, 0.03],
     maxAdsRecoilZ: 0.055,
   },
   cookie: {
     weight: 1.12,
-    scale: 1.14,
+    scale: 1.15,
     maxSleeveZ: 0.26,
-    hipPos: [0.165, -0.152, -0.345],
-    adsPos: [0.0, -0.184, -0.372],
-    hipRot: [0.04, 0.22, 0.02],
-    adsRot: [0, 0.0, 0],
+    // Destiny Linear Fusion / Railgun: generous crystal-clear Holographic Reflex Sight dead-center at (0.5, 0.5) in ADS!
+    hipPos: [0.184, -0.142, -0.335],
+    adsPos: [0.0, -0.102, -0.258],
+    hipRot: [0.02, 0.04, 0.02],
+    adsRot: [0.0, 0.0, 0.0],
     reloadStage: [-0.03, -0.018, 0.042],
     maxAdsRecoilZ: 0.06,
   },
@@ -368,21 +374,23 @@ const WEAPON_ANIM_CONFIG: Record<WeaponId, WeaponAnimConfig> = {
     weight: 1.18,
     scale: 1.14,
     maxSleeveZ: 0.26,
-    hipPos: [0.205, -0.145, -0.335],
-    adsPos: [0.0, -0.194, -0.355],
-    hipRot: [0.0, 0.04, 0.02],
-    adsRot: [0.02, 0.02, -0.02],
+    // Forward-aimed compact cryo launcher converging straight down-range on reticle (extended tulip nozzle forward, tucked side N2O cartridge!)
+    hipPos: [0.184, -0.148, -0.355],
+    adsPos: [0.0, -0.168, -0.355],
+    hipRot: [0.06, -0.10, -0.02],
+    adsRot: [0.04, 0.0, 0.0],
     reloadStage: [-0.04, -0.02, 0.025],
     maxAdsRecoilZ: 0.065,
   },
   rollingpin: {
     weight: 1.42,
-    scale: 1.10,
+    scale: 1.04,
     maxSleeveZ: 0.26,
-    hipPos: [0.018, -0.162, -0.355],
-    adsPos: [0.0, -0.165, -0.33],
-    hipRot: [-0.10, 0.04, 0.06],
-    adsRot: [0, 0, 0],
+    // Grounded two-handed Destiny Titan / Gravity Hammer diagonal carry (balanced bottom-left & bottom-right cuffs — ZERO ceiling arm!)
+    hipPos: [0.095, -0.195, -0.355],
+    adsPos: [0.02, -0.155, -0.325],
+    hipRot: [0.16, 0.24, -0.36],
+    adsRot: [0.10, 0.14, -0.22],
     reloadStage: [-0.01, -0.01, 0.02],
     maxAdsRecoilZ: 0.055,
   },
@@ -546,17 +554,20 @@ export class WeaponSystem {
     assignRenderLayers(this.bareHandsGroup);
     this.root.add(this.bareHandsGroup);
 
-    // Delicate airy baker's flour dust puffs drifting gently ABOVE palms (zero opaque clipping pill!)
+    // Crisp, readable chalky baker's flour puff cloud + scattered drifting motes bursting around rubbing palms!
     this.bareFlourPuff = createPainterlyPuffCloud([
-      [0.0, 0.028, -0.02, 0.09, 0xfcf7eb],
-      [-0.048, 0.042, -0.025, 0.075, 0xf7efe0],
-      [0.052, 0.036, -0.028, 0.078, 0xfcf7eb],
-      [-0.018, 0.068, -0.018, 0.068, 0xfffaf0],
-      [0.028, 0.062, -0.02, 0.064, 0xf3ead8],
-      [-0.068, 0.018, -0.03, 0.058, 0xfaf3e5],
-      [0.07, 0.016, -0.03, 0.058, 0xfaf3e5],
+      [0.0, 0.026, -0.015, 0.18, 0xffffff],
+      [-0.062, 0.048, -0.020, 0.15, 0xfffbf2],
+      [0.066, 0.042, -0.022, 0.15, 0xffffff],
+      [-0.024, 0.088, -0.016, 0.13, 0xfffcf6],
+      [0.034, 0.082, -0.018, 0.12, 0xfcf6ea],
+      [-0.092, 0.018, -0.026, 0.10, 0xfffaf0],
+      [0.094, 0.016, -0.026, 0.10, 0xfffaf0],
+      [-0.048, 0.112, -0.012, 0.065, 0xffffff],
+      [0.052, 0.106, -0.014, 0.060, 0xffffff],
+      [0.008, 0.124, -0.012, 0.055, 0xffffff],
     ]);
-    this.bareFlourPuff.position.set(0.0, -0.055, -0.32);
+    this.bareFlourPuff.position.set(0.0, -0.065, -0.29);
     this.bareFlourPuff.visible = false;
     assignRenderLayers(this.bareFlourPuff);
     this.bareHandsGroup.traverse((o) => {
@@ -1131,8 +1142,9 @@ export class WeaponSystem {
     this.prevReloadP = 0;
     this.reloadStartRatio = spec.magSize > 0 ? Math.max(0.04, this.ammo[this.currentId] / spec.magSize) : 1.0;
     if (spec.id === 'frosting') {
-      this.nextFrostingFlavor = this.frostingFlavor === 'pink' ? 'blue' : 'pink';
-      this.applyFrostingFlavorVisuals(this.frostingFlavor, this.frostingFlavor);
+      // Consistent vibrant signature strawberry-pink buttercream (eliminates washed-out pale-blue balloon during reload!)
+      this.nextFrostingFlavor = 'pink';
+      this.applyFrostingFlavorVisuals('pink', 'pink');
     }
     if (spec.id === 'knife') {
       this.audio.playKnifeSlash(true);
@@ -1552,15 +1564,15 @@ export class WeaponSystem {
     this.boomerangCatchAnim = Math.max(0, this.boomerangCatchAnim - dt * 3.8);
     this.equipProgress = Math.min(1, this.equipProgress + dt / 0.24);
 
-    // Update reusable flour-dust puff VFX (airy translucent baker's dust rising cleanly above palms!)
+    // Update reusable flour-dust puff VFX (crisp chalky baker's dust cloud rising cleanly around rubbing palms!)
     if (this.bareHandFlourTimer > 0) {
       this.bareHandFlourTimer = Math.max(0, this.bareHandFlourTimer - dt);
-      const t = clamp01(1 - this.bareHandFlourTimer / 0.52);
+      const t = clamp01(1 - this.bareHandFlourTimer / 0.56);
       this.bareFlourPuff.visible = this.bareHandFlourTimer > 0;
-      const sc = 0.65 + applyEase(t, 'outCubic') * 1.10;
-      this.bareFlourPuff.scale.set(sc, sc * 0.92, sc);
-      this.bareFlourPuff.position.y = -0.055 + t * 0.052;
-      const op = clamp01((1 - t) * 0.54);
+      const sc = 0.88 + applyEase(t, 'outCubic') * 0.95;
+      this.bareFlourPuff.scale.set(sc, sc * 0.94, sc);
+      this.bareFlourPuff.position.set(0, -0.068 + t * 0.055, -0.29);
+      const op = clamp01((1 - t * 0.65) * 0.92);
       for (const ch of this.bareFlourPuff.children) {
         const mat = (ch as THREE.Sprite).material as THREE.SpriteMaterial;
         mat.opacity = op;
@@ -1654,21 +1666,28 @@ export class WeaponSystem {
       pumpCos * (0.01 * walkAmt + 0.054 * this.sprintBlend) -
       this.slideBlend * 0.025;
 
-    let lrx = rig.leftBaseRot.x + 0.05 * idleAsym + Math.cos(t * 2.1) * 0.02 + (0.18 + pumpWave * 0.22) * this.sprintBlend;
-    let lry = rig.leftBaseRot.y - 0.08 * idleAsym - (0.10 + pumpCos * 0.14) * this.sprintBlend;
-    let lrz = rig.leftBaseRot.z + 0.14 * idleAsym + this.strafeTilt + this.slideBlend * 0.28 + (0.24 + pumpWave * 0.12) * this.sprintBlend;
+    // Strong asymmetric athletic sprint pump with STRAIGHT neutral boxer wrist alignment (ZERO inward left wrist pinch!)
+    const sprintPumpY = Math.sin(this.bobTimer * 1.15 + 0.85) * 0.088 * this.sprintBlend;
+    const sprintPumpZ = Math.cos(this.bobTimer * 1.15 + 0.85) * 0.066 * this.sprintBlend;
+    let lrx = rig.leftBaseRot.x + 0.05 * idleAsym + Math.cos(t * 2.1) * 0.02 + (0.14 + pumpWave * 0.18) * this.sprintBlend;
+    let lry = rig.leftBaseRot.y - 0.08 * idleAsym - (0.06 + pumpCos * 0.08) * this.sprintBlend;
+    let lrz = rig.leftBaseRot.z + 0.14 * idleAsym + this.strafeTilt + this.slideBlend * 0.28 + (0.16 + pumpWave * 0.10) * this.sprintBlend;
 
-    let rrx = rig.rightBaseRot.x - 0.04 * idleAsym + Math.cos(t * 2.1 + 0.65) * 0.02 + (0.18 - pumpWave * 0.22) * this.sprintBlend;
-    let rry = rig.rightBaseRot.y + 0.06 * idleAsym + (0.10 + pumpCos * 0.14) * this.sprintBlend;
-    let rrz = rig.rightBaseRot.z - 0.08 * idleAsym + this.strafeTilt + this.slideBlend * 0.28 - (0.24 + pumpWave * 0.12) * this.sprintBlend;
+    let rrx = rig.rightBaseRot.x - 0.04 * idleAsym + Math.cos(t * 2.1 + 0.65) * 0.02 + (0.10 - pumpWave * 0.18) * this.sprintBlend;
+    let rry = rig.rightBaseRot.y + 0.06 * idleAsym + (0.08 + pumpCos * 0.08) * this.sprintBlend;
+    let rrz = rig.rightBaseRot.z - 0.08 * idleAsym + this.strafeTilt + this.slideBlend * 0.28 - (0.18 + pumpWave * 0.10) * this.sprintBlend;
+    ly += sprintPumpY + 0.026 * this.sprintBlend;
+    ry -= sprintPumpY + 0.020 * this.sprintBlend;
+    lz -= sprintPumpZ + 0.028 * this.sprintBlend;
+    rz += sprintPumpZ + 0.022 * this.sprintBlend;
 
-    // Drive live anatomical finger articulation (tight clenched sprint fists with ZERO hollow finger tunnel!)
+    // Drive live anatomical finger articulation (expressive curved baker rest -> tight organic athletic sprint fists!)
     const airFan = player.isGrounded ? 0 : clamp01(-this.airDropPos * 16);
     const landCatch = player.isGrounded ? clamp01(this.airDropPos * 20) : 0;
-    let leftCurl = 0.24 + this.sprintBlend * 1.44 - airFan * 0.12 + landCatch * 0.16;
-    let rightCurl = 0.34 + this.sprintBlend * 1.44 - airFan * 0.12 + landCatch * 0.16;
-    let leftSplay = 0.095 + airFan * 0.065 - this.sprintBlend * 0.115;
-    let rightSplay = 0.085 + airFan * 0.065 - this.sprintBlend * 0.115;
+    let leftCurl = 0.42 + this.sprintBlend * 1.16 - airFan * 0.14 + landCatch * 0.16;
+    let rightCurl = 0.48 + this.sprintBlend * 1.16 - airFan * 0.14 + landCatch * 0.16;
+    let leftSplay = 0.062 + airFan * 0.065 - this.sprintBlend * 0.072;
+    let rightSplay = 0.058 + airFan * 0.065 - this.sprintBlend * 0.072;
 
     // Interactive Bare-Hand Actions: 'grab' (Baking/Interact Reach) & 'flour_rub' (Baker Clap & Flour Dust!)
     if (this.bareHandAction !== 'none' && this.bareHandTimer > 0) {
@@ -1688,59 +1707,63 @@ export class WeaponSystem {
           ],
           p
         );
-        const clench = pulseBell(clamp01((p - 0.35) / 0.55), 0.25);
-        rx -= reach * 0.065;
-        ry += reach * 0.036 - clench * 0.012;
-        rz -= reach * 0.068;
-        rrx += reach * 0.08 - clench * 0.14;
-        rry += reach * 0.18;
-        rrz -= clench * 0.26;
-        rightCurl = 0.14 + clench * 0.92;
-        rightSplay = (1 - clench) * 0.12;
-        // Natural torso counter-balance pullback on left hand
+        const clench = pulseBell(clamp01((p - 0.28) / 0.62), 0.35);
+        rx -= reach * 0.068;
+        ry += reach * 0.038 - clench * 0.012;
+        rz -= reach * 0.064;
+        rrx += reach * 0.10 - clench * 0.16;
+        rry += reach * 0.20;
+        rrz -= clench * 0.34;
+        // Active clutching grab curl (clearly grasping fingers & opposed thumb — NOT flat palm push!)
+        rightCurl = 0.56 + clench * 0.78;
+        rightSplay = (1 - clench) * 0.08;
+        // Natural torso counter-balance pullback on left hand with active clutching curl (ZERO stiff flat-poking fingers!)
         const cb = Math.max(0, reach);
-        lx -= cb * 0.022;
-        ly -= cb * 0.024;
-        lz += cb * 0.028;
-        lrx += cb * 0.08;
+        lx -= cb * 0.018;
+        ly -= cb * 0.018;
+        lz += cb * 0.022;
+        lrx += cb * 0.12;
+        lrz += cb * 0.14;
+        leftCurl = 0.66 + clench * 0.42;
+        leftSplay = 0.045;
       } else if (this.bareHandAction === 'flour_rub') {
-        // Hero-scale close-foreground clap & flush palm rub w/ flour puff (ZERO distant tiny hands or air gap!)
+        // Hero-scale close-foreground brisk baker flour-rub w/ clean 2cm inter-palm clearance (ZERO clipping!) & visible chalky flour puff cloud!
         const meet = evalScalarTrack(
           [
             { t: 0.0, v: 0.0 },
-            { t: 0.22, v: 1.0, ease: 'outBack' },
-            { t: 0.76, v: 1.0, ease: 'linear' },
+            { t: 0.20, v: 1.0, ease: 'outBack' },
+            { t: 0.78, v: 1.0, ease: 'linear' },
             { t: 1.0, v: 0.0, ease: 'inOutQuart' },
           ],
           p
         );
-        const rubCycle = p >= 0.24 && p <= 0.74 ? Math.sin(((p - 0.24) / 0.5) * Math.PI * 4) : 0;
-        const clapImpact = pulseBell(clamp01((p - 0.18) / 0.18), 0.3);
+        const rubCycle = p >= 0.20 && p <= 0.76 ? Math.sin(((p - 0.20) / 0.56) * Math.PI * 4) : 0;
+        const clapImpact = pulseBell(clamp01((p - 0.16) / 0.18), 0.3);
 
-        if (crossedBeat(prevP, p, 0.24) || crossedBeat(prevP, p, 0.52)) {
-          this.bareHandFlourTimer = 0.52;
+        if (crossedBeat(prevP, p, 0.16) || crossedBeat(prevP, p, 0.48)) {
+          this.bareHandFlourTimer = 0.56;
         }
 
-        // Distinct 2-beat Baker Clap (26%: clean palm-to-palm clap w/ ~1cm clearance so fingertips NEVER interpenetrate) -> Brush-Off Follow-Through (55%)!
-        const brushOff = p >= 0.36 && p <= 0.78 ? pulseBell((p - 0.36) / 0.42, 0.45) : 0;
-        lx += meet * 0.082 - brushOff * 0.036;
-        ly += meet * 0.044 + brushOff * 0.026 + rubCycle * 0.014 - clapImpact * 0.006;
-        lz += meet * 0.026 - brushOff * 0.018;
-        lrx += meet * 0.10 - brushOff * 0.14;
-        lry += meet * 0.12 - brushOff * 0.18;
-        lrz += meet * 0.54 - brushOff * 0.24;
+        // Clean asymmetric diagonal rub: left hand slightly higher/forward, right hand sliding briskly underneath with 1.8cm clearance (ZERO mesh interpenetration or parallel robot forearms!)
+        const brushOff = p >= 0.34 && p <= 0.78 ? pulseBell((p - 0.34) / 0.44, 0.45) : 0;
+        lx += meet * 0.106 - brushOff * 0.012;
+        ly += meet * 0.056 + brushOff * 0.012 + rubCycle * 0.020 - clapImpact * 0.004;
+        lz -= meet * 0.016 + brushOff * 0.006;
+        lrx += meet * 0.22 - brushOff * 0.06;
+        lry += meet * 0.38 - brushOff * 0.10;
+        lrz += meet * 0.74 - brushOff * 0.14;
 
-        rx -= meet * 0.084 - brushOff * 0.036;
-        ry += meet * 0.046 - brushOff * 0.022 - rubCycle * 0.014 - clapImpact * 0.006;
-        rz += meet * 0.026 + brushOff * 0.016;
-        rrx += meet * 0.10 + brushOff * 0.12;
-        rry -= meet * 0.12 - brushOff * 0.18;
-        rrz -= meet * 0.54 - brushOff * 0.24;
+        rx -= meet * 0.102 - brushOff * 0.012;
+        ry += meet * 0.026 - brushOff * 0.010 - rubCycle * 0.020 - clapImpact * 0.004;
+        rz += meet * 0.026 + brushOff * 0.008;
+        rrx += meet * 0.10 + brushOff * 0.06;
+        rry -= meet * 0.36 - brushOff * 0.10;
+        rrz -= meet * 0.56 - brushOff * 0.12;
 
-        leftCurl = THREE.MathUtils.lerp(0.34, 0.10, meet);
-        rightCurl = THREE.MathUtils.lerp(0.34, 0.10, meet);
-        leftSplay = 0.04 * meet + 0.09 * brushOff;
-        rightSplay = 0.04 * meet + 0.09 * brushOff;
+        leftCurl = THREE.MathUtils.lerp(0.42, 0.28, meet);
+        rightCurl = THREE.MathUtils.lerp(0.46, 0.30, meet);
+        leftSplay = 0.024 * meet + 0.055 * brushOff;
+        rightSplay = 0.024 * meet + 0.055 * brushOff;
       }
 
       if (this.bareHandTimer <= 0) {
@@ -1770,15 +1793,15 @@ export class WeaponSystem {
       const sSign = hRig.side === 'right' ? 1 : -1;
       const thumbBreath = Math.sin(t * 2.1 + breathOffset - 0.35) * 0.018;
       // Tight athletic THUMB-OVER-INDEX-MIDDLE fist clamp in sprint w/ smooth organic thumb knuckle silhouette!
-      const thumbPitch = 0.04 + curl * 0.08 + this.sprintBlend * 0.09 + thumbBreath;
-      const thumbOppose = 0.04 + curl * 0.22 + this.sprintBlend * 0.28;
+      const thumbPitch = 0.12 + curl * 0.10 + this.sprintBlend * 0.14 + thumbBreath;
+      const thumbOppose = 0.12 + curl * 0.24 + this.sprintBlend * 0.34;
       const qBase = hRig.thumb.base.quaternion;
       const qBaseInv = qBase.clone().invert();
       const qPalm = new THREE.Quaternion().setFromEuler(new THREE.Euler(-thumbPitch, -sSign * thumbOppose, 0, 'YXZ'));
       const qPron = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sSign * thumbOppose * 1.15);
       hRig.thumb.cmc.quaternion.copy(qBaseInv).multiply(qPalm).multiply(qBase).multiply(qPron);
-      hRig.thumb.mcp.rotation.x = -(0.10 + curl * 0.22 + this.sprintBlend * 0.26);
-      hRig.thumb.ip.rotation.x = -(0.10 + curl * 0.20 + this.sprintBlend * 0.28);
+      hRig.thumb.mcp.rotation.x = -(0.16 + curl * 0.26 + this.sprintBlend * 0.32);
+      hRig.thumb.ip.rotation.x = -(0.14 + curl * 0.24 + this.sprintBlend * 0.36);
       // Natural clamped wrist follow-through drag (zero swan-neck wrist drop!)
       hRig.wristPivot.rotation.set(THREE.MathUtils.clamp(wristDragPitch, -0.10, 0.16), wristDragYaw, 0);
     };
@@ -2227,16 +2250,16 @@ export class WeaponSystem {
               spent.rotation.set(0.32 * yank + toss * 1.35, -0.35 * yank - toss * 0.95, -0.45 * yank - toss * 1.85);
             }
           } else if (isInsertPhase) {
-            // FETCH & SEAT BRAND-NEW PLUMP FRESH BAG in NEW color — lifted cleanly into frame so right hand, red tie & blue/pink belly read heroically!
-            this.applyFrostingFlavorVisuals(this.nextFrostingFlavor, this.frostingFlavor);
+            // FETCH & SEAT BRAND-NEW STRAWBERRY-PINK BAG mathematically anchored inside right hand (ZERO detached floating bag!)
+            this.applyFrostingFlavorVisuals('pink', 'pink');
             if (spent) spent.visible = false;
             parts.magazine.visible = true;
             rig.gauge.scale.set(1, 1, 1);
-            parts.bagBody?.scale.set(1, 1, 1);
             const ins = smoothstep(clamp01((p - 0.44) / 0.30));
             const rem = 1 - ins;
-            parts.magazine.position.set(rem * 0.095, rem * 0.012, rem * 0.024);
-            parts.magazine.rotation.set(rem * 0.12, -rem * 0.34, rem * 0.12);
+            parts.bagBody?.scale.setScalar(THREE.MathUtils.lerp(0.86, 1.0, ins));
+            parts.magazine.position.set(rem * 0.048, -rem * 0.016, -rem * 0.022);
+            parts.magazine.rotation.set(rem * 0.08, -rem * 0.16, rem * 0.10);
             if (parts.rosette) parts.rosette.scale.setScalar(0.01);
           } else {
             // LOCK REGULATOR COLLAR + PRIMING BURP SQUEEZE (fresh matching swirl blooms on star tip!)
@@ -2269,9 +2292,9 @@ export class WeaponSystem {
                 { t: 0.0, v: [defRight.pos[0], defRight.pos[1], defRight.pos[2]] },
                 { t: 0.16, v: [defRight.pos[0] + 0.044, defRight.pos[1] - 0.022, defRight.pos[2] + 0.046], ease: 'outCubic' }, // yank off coupler
                 { t: 0.28, v: [defRight.pos[0] + 0.068, defRight.pos[1] - 0.026, defRight.pos[2] + 0.052], ease: 'outBack' }, // crisp upward toss release cleanly BELOW airborne spent bag!
-                { t: 0.42, v: [defRight.pos[0] + 0.105, defRight.pos[1] - 0.042, defRight.pos[2] + 0.040], ease: 'inCubic' }, // dip down-right for fresh bag
-                { t: 0.55, v: [defRight.pos[0] + 0.064, defRight.pos[1] + 0.010, defRight.pos[2] + 0.022], ease: 'smooth' }, // right hand cleanly grips red tie & twisted tail behind incoming blue bag!
-                { t: 0.74, v: [defRight.pos[0] + 0.006, defRight.pos[1] + 0.004, defRight.pos[2] + 0.006], ease: 'outBack' }, // seat fresh bag solidly into coupler!
+                { t: 0.42, v: [defRight.pos[0] + 0.046, defRight.pos[1] - 0.020, defRight.pos[2] - 0.008], ease: 'inCubic' }, // dip cleanly in-frame for fresh bag!
+                { t: 0.55, v: [defRight.pos[0] + 0.028, defRight.pos[1] - 0.008, defRight.pos[2] - 0.014], ease: 'smooth' }, // right hand firmly framed gripping red tie & ruffled tail on incoming strawberry bag!
+                { t: 0.74, v: [defRight.pos[0] + 0.004, defRight.pos[1] + 0.002, defRight.pos[2] + 0.004], ease: 'outBack' }, // seat fresh bag solidly into coupler!
                 { t: 0.84, v: [defRight.pos[0] - 0.004, defRight.pos[1] + 0.004, defRight.pos[2] - 0.002], ease: 'smooth' }, // priming squeeze on red tie!
                 { t: 1.0, v: [defRight.pos[0], defRight.pos[1], defRight.pos[2]], ease: 'inOutQuart' },
               ],
@@ -2341,10 +2364,10 @@ export class WeaponSystem {
               : p < 0.88
                 ? 1.0
                 : 1.0 - applyEase((p - 0.88) / 0.12, 'inOutQuart');
-        reloadTiltZ = -0.14 * cantEnv;
-        reloadTiltX = 0.08 * cantEnv;
-        reloadTiltY = -0.20 * wheelStageEnv;
-        reloadOffY += 0.020 * cantEnv;
+        reloadTiltZ = 0.24 * cantEnv;
+        reloadTiltX = 0.10 * cantEnv;
+        reloadTiltY = -0.22 * wheelStageEnv;
+        reloadOffY += 0.032 * cantEnv;
 
         // Kill pilot teardrop & main flame while butane canister is detached; re-ignite bright blue pilot + brief amber flare when flint wheel flicks at 80%!
         if (parts.pilotFlame) {
@@ -2387,9 +2410,9 @@ export class WeaponSystem {
               { t: 0.12, v: [-0.054, -0.128, 0.034], ease: 'outCubic' }, // firmly grasp spent canister!
               { t: 0.28, v: [-0.072, -0.178, 0.044], ease: 'smooth' }, // unscrew & pull downward IN HAND!
               { t: 0.38, v: [-0.118, -0.205, 0.050], ease: 'outBack' }, // flick-toss spent canister!
-              { t: 0.46, v: [-0.125, -0.218, 0.050], ease: 'inCubic' }, // grab fresh butane canister!
-              { t: 0.56, v: [-0.082, -0.168, 0.040], ease: 'smooth' }, // lift gleaming fresh can IN HAND!
-              { t: 0.70, v: [-0.054, -0.128, 0.034], ease: 'outBack' }, // twist-lock fresh canister home!
+              { t: 0.46, v: [-0.115, -0.175, 0.044], ease: 'inCubic' }, // grab fresh butane canister!
+              { t: 0.56, v: [-0.072, -0.118, 0.036], ease: 'smooth' }, // lift gleaming cream/red YUM YUM'S butane can clearly in lower-center frame!
+              { t: 0.70, v: [-0.054, -0.118, 0.034], ease: 'outBack' }, // twist-lock fresh canister home!
               { t: 0.80, v: [-0.062, -0.088, 0.038], ease: 'outCubic' }, // flick spark wheel!
               { t: 0.88, v: [-0.060, -0.096, 0.038], ease: 'linear' },
               { t: 1.0, v: [defLeft.pos[0], defLeft.pos[1], defLeft.pos[2]], ease: 'inOutQuart' },
@@ -2431,11 +2454,12 @@ export class WeaponSystem {
             const loadT = p < 0.70 ? smoothstep(clamp01((p - 0.44) / 0.26)) : 1.0;
             const rem = 1 - loadT;
             parts.magazine.position.set(
-              THREE.MathUtils.lerp(this.poseLeftOut.pos[0] + 0.054, 0, loadT),
-              THREE.MathUtils.lerp(this.poseLeftOut.pos[1] + 0.008, -0.12, loadT),
-              THREE.MathUtils.lerp(this.poseLeftOut.pos[2] - 0.034, 0, loadT)
+              THREE.MathUtils.lerp(this.poseLeftOut.pos[0] + 0.050, 0, loadT),
+              THREE.MathUtils.lerp(this.poseLeftOut.pos[1] + 0.012, -0.12, loadT),
+              THREE.MathUtils.lerp(this.poseLeftOut.pos[2] - 0.032, 0, loadT)
             );
-            parts.magazine.rotation.set(rem * 0.10, rem * Math.PI * 0.9, rem * 0.12);
+            // Keep YUM YUM'S BUTANE cream/red label cleanly facing camera throughout reload lift!
+            parts.magazine.rotation.set(rem * 0.06, rem * 0.32, rem * 0.14);
           }
 
           if (p >= 0.68 && p <= 0.88) {
@@ -2959,7 +2983,8 @@ export class WeaponSystem {
               this.poseLeftOut.fingers[i].splay = (i - 1.5) * 0.07 * mixerToss;
             }
           } else if (p > 0.1 && p < 0.86) {
-            setPrecisionPinch(this.poseLeftOut, 0.94);
+            // Firm cylindrical battery wrap around cyan power cell (thumb + index/middle securely gripping cylinder barrel!)
+            setHandGrip(this.poseLeftOut, 1.06, 0.0, 0.34, 0.48);
           }
 
           if (parts.magazine) {
@@ -3363,29 +3388,19 @@ export class WeaponSystem {
         }
         if (parts.trigger) parts.trigger.rotation.x = -0.28 * this.pumpAnim;
         if (this.poseRightOut && this.poseLeftOut && defLeft) {
-          // Keep left hand mathematically locked onto the live red wooden crank knob in Hip, ADS, AND Fire recoil (ZERO detachment!)
+          // Keep left hand 1:1 IK-LOCKED to the under-barrel red pump forend during Hip, Fire Recoil AND ADS (ZERO detached floating fist during fire recoil!)
           this.poseLeftOut.visible = true;
-          if (parts.crank && this.crankSpin > 0.02) {
-            const cTheta = parts.crank.rotation.x;
-            const sy = -0.034 + 0.044 * Math.cos(cTheta);
-            const sz = 0.034 + 0.044 * Math.sin(cTheta);
-            this.poseLeftOut.pos = [
-              -0.134,
-              -0.102 + sy * Math.cos(0.14) - sz * Math.sin(0.14),
-              -0.078 + sy * Math.sin(0.14) + sz * Math.cos(0.14),
-            ];
-          } else if (this.adsBlend > 0.01) {
-            // Keep left hand firmly anchored on under-barrel red pump forend in ADS (ZERO floating on drum rim!)
+          if (this.adsBlend > 0.01) {
             const tBrace = smoothstep(THREE.MathUtils.clamp(this.adsBlend, 0, 1));
             this.poseLeftOut.pos = [
-              THREE.MathUtils.lerp(defLeft.pos[0], -0.052, tBrace),
-              THREE.MathUtils.lerp(defLeft.pos[1], -0.046, tBrace),
-              THREE.MathUtils.lerp(defLeft.pos[2], -0.220, tBrace),
+              THREE.MathUtils.lerp(defLeft.pos[0], -0.046, tBrace),
+              THREE.MathUtils.lerp(defLeft.pos[1], -0.052, tBrace),
+              THREE.MathUtils.lerp(defLeft.pos[2], -0.205, tBrace),
             ];
             this.poseLeftOut.rot = [
               THREE.MathUtils.lerp(defLeft.rot[0], 0.14, tBrace),
-              THREE.MathUtils.lerp(defLeft.rot[1], -0.20, tBrace),
-              THREE.MathUtils.lerp(defLeft.rot[2], 1.44, tBrace),
+              THREE.MathUtils.lerp(defLeft.rot[1], -0.14, tBrace),
+              THREE.MathUtils.lerp(defLeft.rot[2], 1.54, tBrace),
             ];
           }
           if (this.pumpAnim > 0.001) {
@@ -3526,8 +3541,11 @@ export class WeaponSystem {
         if (parts.bolt) {
           const cookieMax = Math.max(1, this.getSpec('cookie').magSize);
           const ratio = Math.min(1, this.ammo.cookie / cookieMax);
-          // Notched stainless plunger rod visibly advances forward as cookie discs are fired!
-          parts.bolt.position.z = THREE.MathUtils.lerp(0.015, 0.095, ratio) - this.cookieTriggerAnim * 0.012;
+          // Compact notched plunger retracts completely below/clear of the crystal Holographic Optic during ADS (ZERO lower-reticle blocker!)
+          parts.bolt.position.z =
+            THREE.MathUtils.lerp(-0.014, 0.044, ratio) - this.adsBlend * 0.085 - this.cookieTriggerAnim * 0.012;
+          parts.bolt.position.y = 0.025 - this.adsBlend * 0.062;
+          parts.bolt.scale.setScalar(1 - this.adsBlend * 0.78);
         }
         if (this.poseRightOut && this.cookieTriggerAnim > 0.01) {
           const ct = this.cookieTriggerAnim;
@@ -3540,8 +3558,8 @@ export class WeaponSystem {
         if (parts.spentMagazine) parts.spentMagazine.visible = false;
         if (parts.magazine) {
           parts.magazine.visible = true;
-          parts.magazine.position.set(-0.048, 0.052, -0.01);
-          parts.magazine.rotation.set(0, 0, 0.72);
+          parts.magazine.position.set(-0.058, -0.018, -0.008);
+          parts.magazine.rotation.set(0, 0, 0.14);
         }
         if (parts.trigger) {
           parts.trigger.rotation.x = 0.24 * this.siphonLeverAnim;
@@ -3587,18 +3605,20 @@ export class WeaponSystem {
         slashRotX = windup * 0.62 - strike * 0.44;
         slashRotZ = -windup * 0.14 + strike * 0.18;
       } else {
-        const heavyBoost = this.currentId === 'knife' && this.isHeavySwing ? 1.65 : 1.0;
+        const heavyBoost = this.currentId === 'knife' && this.isHeavySwing ? 1.85 : 1.0;
         const comboStep = this.swingCombo % 3;
         if (comboStep === 0) {
-          slashX = windup * 0.14 * heavyBoost - strike * 0.11;
-          slashY = windup * 0.12 * heavyBoost - strike * 0.02;
-          slashRotZ = -windup * 0.62 * heavyBoost + strike * 0.72;
-          slashRotY = -windup * 0.30 * heavyBoost + strike * 0.44;
+          // Wide Destiny Spectral-Blades diagonal follow-through sweep keeping glowing blade + forearm framed cleanly!
+          slashX = windup * 0.14 * heavyBoost - strike * 0.34 * (this.isHeavySwing ? 1.25 : 1.0);
+          slashY = windup * 0.12 * heavyBoost - strike * 0.04;
+          slashRotZ = -windup * 0.62 * heavyBoost + strike * 1.26;
+          slashRotY = -windup * 0.30 * heavyBoost + strike * 0.76;
+          slashRotX = -strike * 0.38;
         } else if (comboStep === 1) {
-          slashX = -windup * 0.13 * heavyBoost + strike * 0.10;
+          slashX = -windup * 0.13 * heavyBoost + strike * 0.14;
           slashY = windup * 0.10 * heavyBoost + strike * 0.02;
-          slashRotZ = windup * 0.56 * heavyBoost - strike * 0.68;
-          slashRotY = windup * 0.28 * heavyBoost - strike * 0.40;
+          slashRotZ = windup * 0.56 * heavyBoost - strike * 0.88;
+          slashRotY = windup * 0.28 * heavyBoost - strike * 0.52;
         } else {
           slashY = windup * 0.15 * heavyBoost - strike * 0.05;
           slashRotX = windup * 0.56 * heavyBoost - strike * 0.60;
@@ -3882,28 +3902,28 @@ export class WeaponSystem {
   }
 
   private spawnSlashArc(player: PlayerController, heavy: boolean, customColor?: number): void {
-    // Bold Spider-Verse dual-layered crescent blade-smear ribbon (primary gold/violet + crisp cyan inner heated-edge core!)
+    // Bold Spider-Verse dual-layered electric CYAN plasma crescent blade-smear ribbon matching Chef Knife's cyan edge!
     const group = new THREE.Group();
     const planeGeo = getSharedPlaneGeo();
     const mat = new THREE.MeshBasicMaterial({
       map: getSlashArcTex(),
-      color: customColor ?? (heavy ? 0xffae2b : 0x4ef6ff),
+      color: customColor ?? (heavy ? 0x3ef5ff : 0x4ef6ff),
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.94,
+      opacity: 0.96,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
     const arc = new THREE.Mesh(planeGeo, mat);
-    arc.scale.set(heavy ? 1.85 : 1.42, heavy ? 0.82 : 0.62, 1);
+    arc.scale.set(heavy ? 1.92 : 1.45, heavy ? 0.88 : 0.64, 1);
     arc.userData.skipNormalOutline = true;
     arc.layers.set(LAYER_SKIP_NORMAL);
     const innerMat = new THREE.MeshBasicMaterial({
       map: getSlashArcTex(),
-      color: customColor ? 0xe0c4ff : 0x4ef6ff,
+      color: customColor ? 0xe0c4ff : 0xe8feff,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.96,
+      opacity: 0.98,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });

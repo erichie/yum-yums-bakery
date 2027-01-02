@@ -649,9 +649,12 @@ export const WeaponModels = {
     const damascusBlade = earthMat({
       color: 0xffffff,
       map: getDamascusTex(),
-      metalness: 0.56,
+      emissive: 0x223244,
+      emissiveIntensity: 0.22,
+      metalness: 0.44,
       roughness: 0.14,
-      envMapIntensity: 0.62,
+      envMapIntensity: 0.68,
+      rimStrength: 0.34,
     });
     const brightSteel = earthMat({
       color: 0xffffff,
@@ -756,41 +759,29 @@ export const WeaponModels = {
     addBalancedInkOutline(blade, 0.0018);
     bladePivot.add(blade);
 
-    // Bright polished cutting-edge bevel strip along the curved belly
+    // Glowing Electric-Cyan Plasma Cutting Edge seated directly along the CURVED RAZOR BELLY (exact chef_knife_turnaround!)
     const edgeCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.1, -0.041),
-      new THREE.Vector3(0, 0.18, -0.036),
+      new THREE.Vector3(0, 0.100, -0.041),
+      new THREE.Vector3(0, 0.180, -0.036),
       new THREE.Vector3(0, 0.265, -0.018),
       new THREE.Vector3(0, 0.326, 0.013),
     ]);
-    const edgeStrip = new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 14, 0.0018, 6, false), brightSteel);
-    bladePivot.add(edgeStrip);
+    const gauge = new THREE.Mesh(
+      new THREE.TubeGeometry(edgeCurve, 18, 0.0028, 8, false),
+      new THREE.MeshBasicMaterial({ color: 0x3ef5ff })
+    );
+    bladePivot.add(gauge);
 
-    // Subtle machined fuller groove + 7 Sculpted Granton Hollow-Ground Air-Pocket Scallops along blade flat (pro chef's knife signature!)
-    const fullerMat = earthMat({ color: 0x627082, metalness: 0.48, roughness: 0.30 });
-    const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.0076, 0.165, 0.0038), fullerMat);
-    fuller.position.set(0, 0.210, 0.006);
+    // Sleek forged steel fuller groove along upper blade flat (removed dark distracting Granton oval dots for crisp gleaming French chef's steel!)
+    const fullerMat = earthMat({ color: 0xb8c8d8, metalness: 0.52, roughness: 0.18 });
+    const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.0062, 0.175, 0.0028), fullerMat);
+    fuller.position.set(0, 0.212, 0.004);
     bladePivot.add(fuller);
-    for (let gi = 0; gi < 7; gi++) {
-      const gy = 0.122 + gi * 0.021;
-      const gz = -0.024 + gi * 0.0024;
-      const granton = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.0074, 10), fullerMat);
-      granton.rotation.z = Math.PI / 2;
-      granton.scale.set(1.0, 1.0, 1.55);
-      granton.position.set(0, gy, gz);
-      bladePivot.add(granton);
-    }
 
-    // === SUBTLE ALIEN TECH (< 8%): Recessed brass heat-sink channel w/ micro-ribs + spine cyan thermal filament ===
+    // Sleek forged steel & brass spine channel + heat-sink micro-fins along straight back spine
     const spineChannel = new THREE.Mesh(new THREE.BoxGeometry(0.0062, 0.208, 0.0046), brassRivet);
     spineChannel.position.set(0, 0.212, 0.0155);
     bladePivot.add(spineChannel);
-    const gauge = new THREE.Mesh(
-      new THREE.BoxGeometry(0.0040, 0.202, 0.0044),
-      new THREE.MeshBasicMaterial({ color: 0x3ef5ff })
-    );
-    gauge.position.set(0, 0.212, 0.0184);
-    bladePivot.add(gauge);
     for (let fi = 0; fi < 6; fi++) {
       const fin = new THREE.Mesh(new THREE.BoxGeometry(0.0078, 0.0045, 0.0072), slateTech);
       fin.position.set(0, 0.128 + fi * 0.032, 0.0168);
@@ -961,7 +952,22 @@ export const WeaponModels = {
     const gauge = new THREE.Mesh(gaugeGeo, brightPinkFrosting);
     gauge.position.set(0, 0, 0);
     addBalancedInkOutline(gauge, 0.0017);
-    bagBody.add(gauge);
+    // Translucent cream-tinted silicone pastry bag skin over swirled strawberry buttercream (matches frosting_piping_bag_turnaround!)
+    const outerBagSkin = new THREE.Mesh(
+      gaugeGeo,
+      earthMat({
+        color: 0xfff8ee,
+        transparent: true,
+        opacity: 0.26,
+        roughness: 0.20,
+        metalness: 0.04,
+        depthWrite: false,
+        rimStrength: 0.36,
+      })
+    );
+    outerBagSkin.scale.set(1.032, 1.032, 1.005);
+    outerBagSkin.userData.skipNormalOutline = true;
+    bagBody.add(gauge, outerBagSkin);
 
     // 2. Red Silicone Tie Band + Multi-Pleat Ruffled Flared Pastry Bag Tail (anchored cleanly to unified bag neck!)
     const rubberBand = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0052, 10, 22), redElastic);
@@ -1093,9 +1099,9 @@ export const WeaponModels = {
 
     const metalTip = new THREE.Mesh(tipGeo, brightSilver);
     metalTip.rotation.x = Math.PI / 2;
-    metalTip.scale.set(1.16, 1.18, 1.16);
-    metalTip.position.set(0, 0, -0.365);
-    addBalancedInkOutline(metalTip, 0.0015);
+    metalTip.scale.set(1.30, 1.32, 1.30);
+    metalTip.position.set(0, 0, -0.372);
+    addBalancedInkOutline(metalTip, 0.0016);
     g.add(metalTip);
 
     // Piped strawberry buttercream swirl rosette right at the star orifice
@@ -1171,34 +1177,34 @@ export const WeaponModels = {
     bolt.add(clipHousing, psiBead, regCollar, pressureHose);
     g.add(bolt);
 
-    // Authored Two-Hand Pastry Decorator Hold: left hand cradling pleated belly; right hand seated REARWARD so fingers & thumb wrap DIRECTLY around red tie collar & twisted tail neck (ZERO clipping into inflated bag belly!)
+    // Authored Two-Hand Pastry Decorator Hold: left forearm enters naturally from bottom-left cupping coupler; right thumb & fingers wrap tightly around red collar & ruffled tail!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.044, 0.008, 0.118],
-        rot: [0.12, -0.20, -1.34],
+        pos: [0.036, 0.002, 0.104],
+        rot: [0.10, -0.18, -1.36],
         wristPitch: 0.04,
         wristYaw: -0.02,
         fingers: makeFingers(
-          [1.26, 1.50, 0.96, -0.02],
-          [1.30, 1.54, 0.98, 0.0],
-          [1.32, 1.54, 0.98, 0.01],
-          [1.26, 1.46, 0.92, 0.03]
+          [1.28, 1.52, 0.96, -0.02],
+          [1.32, 1.56, 0.98, 0.0],
+          [1.34, 1.56, 0.98, 0.01],
+          [1.28, 1.48, 0.94, 0.03]
         ),
-        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.44, ipCurl: 0.48 },
+        thumb: { cmcPitch: 0.28, cmcOppose: 0.44, mcpCurl: 0.52, ipCurl: 0.54 },
         visible: true,
       },
       left: {
-        pos: [-0.056, -0.060, -0.122],
-        rot: [0.18, -0.24, 2.08],
+        pos: [-0.048, -0.042, -0.145],
+        rot: [0.24, 0.52, 1.15],
         wristPitch: 0.04,
         wristYaw: 0.04,
         fingers: makeFingers(
-          [0.68, 0.82, 0.54, -0.03],
-          [0.74, 0.88, 0.58, 0.0],
-          [0.78, 0.92, 0.60, 0.02],
-          [0.78, 0.90, 0.58, 0.04]
+          [0.78, 0.94, 0.60, -0.03],
+          [0.84, 1.00, 0.64, 0.0],
+          [0.88, 1.04, 0.66, 0.02],
+          [0.86, 0.98, 0.62, 0.04]
         ),
-        thumb: { cmcPitch: 0.20, cmcOppose: 0.30, mcpCurl: 0.28, ipCurl: 0.30 },
+        thumb: { cmcPitch: 0.24, cmcOppose: 0.34, mcpCurl: 0.36, ipCurl: 0.38 },
         visible: true,
       },
     };
@@ -1703,34 +1709,34 @@ export const WeaponModels = {
     flame.position.set(0, 0.068, -0.312);
     g.add(flame);
 
-    // Authored Grips: Right hand wraps VISIBLY around slim ergonomic rear pistol grip (index curled onto red piezo trigger; middle/ring/pinky tightly curled across left-front face of handle directly visible to camera; thumb arched over top-left grip bridge!)
+    // Authored Grips: Right hand seated strictly on the rear pistol handle (zero finger clipping into butane canister!); Left hand cradling lower butane canister!
     const defaultPoses: { right: HandPose; left: HandPose } = {
       right: {
-        pos: [0.022, -0.012, 0.108],
-        rot: [0.14, 0.12, -1.46],
+        pos: [0.022, -0.022, 0.126],
+        rot: [0.06, 0.02, -1.44],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.78, 1.04, 0.66, 0.02], // index curled visibly onto red piezo trigger!
-          [1.36, 1.58, 1.02, 0.0],  // middle/ring/pinky wrap visibly around slim walnut/black pistol grip!
-          [1.38, 1.60, 1.02, 0.0],
-          [1.32, 1.54, 0.98, 0.02]
+          [0.94, 1.20, 0.76, 0.01], // index seated cleanly on red piezo trigger shoe
+          [1.42, 1.62, 1.04, 0.0],
+          [1.44, 1.64, 1.04, 0.0],
+          [1.38, 1.58, 1.00, 0.02]
         ),
-        thumb: { cmcPitch: 0.24, cmcOppose: 0.36, mcpCurl: 0.46, ipCurl: 0.48 },
+        thumb: { cmcPitch: 0.30, cmcOppose: 0.44, mcpCurl: 0.54, ipCurl: 0.56 },
         visible: true,
       },
       left: {
-        pos: [-0.056, -0.132, 0.028],
-        rot: [0.14, 0.24, 1.38],
+        pos: [-0.046, -0.094, 0.024],
+        rot: [0.14, 0.30, 1.42],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [0.74, 0.90, 0.58, -0.04],
-          [0.80, 0.96, 0.62, 0.0],
-          [0.84, 0.98, 0.64, 0.02],
-          [0.80, 0.92, 0.60, 0.05]
+          [0.86, 1.04, 0.66, -0.04],
+          [0.92, 1.10, 0.70, 0.0],
+          [0.96, 1.12, 0.72, 0.02],
+          [0.92, 1.06, 0.68, 0.05]
         ),
-        thumb: { cmcPitch: 0.30, cmcOppose: 0.32, mcpCurl: 0.32, ipCurl: 0.36 },
+        thumb: { cmcPitch: 0.30, cmcOppose: 0.38, mcpCurl: 0.42, ipCurl: 0.44 },
         visible: true,
       },
     };
@@ -1828,10 +1834,11 @@ export const WeaponModels = {
       envMapIntensity: 0.72,
     });
 
-    // Lower-Slung Compact Rotary-Drum Flour Sifter Hopper (y = -0.098 so LONG BOLD Twin Vented Barrels & Wire-Mesh Diffuser dominate Idle, ADS & Fire above the drum!)
+    // Lower-Slung Compact Rotary-Drum Flour Sifter Hopper (0.82x compact so LONG BOLD Twin Vented Barrels, Right Grip & Ghost-Ring Sight dominate!)
     const sifterTilt = new THREE.Group();
     sifterTilt.rotation.x = 0.14;
-    sifterTilt.position.set(0, -0.098, -0.115);
+    sifterTilt.position.set(0, -0.118, -0.118);
+    sifterTilt.scale.setScalar(0.84);
     g.add(sifterTilt);
 
     // 1. Sleek Brushed Stainless 3-Cup Sifter Hopper Drum (compact r=0.068, h=0.142 so twin barrels & ghost-ring sight dominate!)
@@ -2148,6 +2155,25 @@ export const WeaponModels = {
     muzzleFx.visible = false;
     g.add(muzzleFx);
 
+    // Generous Luminous Bungie Tritium Ghost-Ring ADS Iron Sight atop twin scattergun barrel shroud (crystal-clear wide sight picture!)
+    const ghostRingBase = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.014, 0.022), slateTech);
+    ghostRingBase.position.set(0, 0.068, -0.220);
+    const ghostRing = new THREE.Mesh(new THREE.TorusGeometry(0.029, 0.0036, 8, 28), slateTech);
+    ghostRing.position.set(0, 0.100, -0.220);
+    const ghostRingGlow = new THREE.Mesh(
+      new THREE.TorusGeometry(0.0255, 0.0022, 6, 26),
+      new THREE.MeshBasicMaterial({ color: 0x3ef5ff })
+    );
+    ghostRingGlow.position.set(0, 0.100, -0.220);
+    const frontFiberPost = new THREE.Mesh(new THREE.BoxGeometry(0.0055, 0.024, 0.008), slateTech);
+    frontFiberPost.position.set(0, 0.088, -0.475);
+    const frontFiberBead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0054, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffae2b })
+    );
+    frontFiberBead.position.set(0, 0.100, -0.475);
+    g.add(ghostRingBase, ghostRing, ghostRingGlow, frontFiberPost, frontFiberBead);
+
     const gauge = new THREE.Mesh(
       new THREE.BoxGeometry(0.034, 0.007, 0.006),
       new THREE.MeshBasicMaterial({ color: 0xfff3d6 })
@@ -2262,17 +2288,17 @@ export const WeaponModels = {
         visible: true,
       },
       left: {
-        pos: [-0.056, -0.048, -0.225],
-        rot: [0.14, -0.18, 2.08],
+        pos: [-0.042, -0.068, -0.172],
+        rot: [0.16, 0.24, 1.66],
         wristPitch: 0.04,
         wristYaw: 0.0,
         fingers: makeFingers(
-          [1.18, 1.42, 0.92, -0.02],
-          [1.24, 1.48, 0.96, 0.0],
-          [1.26, 1.48, 0.96, 0.01],
-          [1.20, 1.40, 0.90, 0.03]
+          [1.20, 1.44, 0.94, -0.02],
+          [1.26, 1.50, 0.98, 0.0],
+          [1.28, 1.50, 0.98, 0.01],
+          [1.22, 1.42, 0.92, 0.03]
         ),
-        thumb: { cmcPitch: 0.22, cmcOppose: 0.36, mcpCurl: 0.48, ipCurl: 0.50 },
+        thumb: { cmcPitch: 0.24, cmcOppose: 0.38, mcpCurl: 0.48, ipCurl: 0.50 },
         visible: true,
       },
     };

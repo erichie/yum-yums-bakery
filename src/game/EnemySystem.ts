@@ -12,6 +12,8 @@ let sharedProjSphereGeo: THREE.SphereGeometry | null = null;
 let sharedProjBoltGeo: THREE.CapsuleGeometry | null = null;
 let sharedProjCrescentGeo: THREE.TorusGeometry | null = null;
 let sharedShockRingGeo: THREE.RingGeometry | null = null;
+let sharedTelegraphPlaneGeo: THREE.PlaneGeometry | null = null;
+let sharedHazardTelegraphTex: THREE.CanvasTexture | null = null;
 
 function getSharedBurstOctGeo(): THREE.OctahedronGeometry {
   if (!sharedBurstOctGeo) {
@@ -54,6 +56,97 @@ function getSharedShockRingGeo(): THREE.RingGeometry {
     sharedShockRingGeo.userData.sharedCached = true;
   }
   return sharedShockRingGeo;
+}
+
+function getSharedTelegraphPlaneGeo(): THREE.PlaneGeometry {
+  if (!sharedTelegraphPlaneGeo) {
+    sharedTelegraphPlaneGeo = new THREE.PlaneGeometry(1.85, 1.85);
+    sharedTelegraphPlaneGeo.userData.sharedCached = true;
+  }
+  return sharedTelegraphPlaneGeo;
+}
+
+function getHazardTelegraphTex(): THREE.CanvasTexture {
+  if (sharedHazardTelegraphTex) return sharedHazardTelegraphTex;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const cx = size * 0.5;
+  const cy = size * 0.5;
+
+  ctx.clearRect(0, 0, size, size);
+
+  // Soft interior heat glow (Destiny Boss/Brute AoE warning field — transparent center, intense rim)
+  const radGrad = ctx.createRadialGradient(cx, cy, size * 0.14, cx, cy, size * 0.48);
+  radGrad.addColorStop(0.0, 'rgba(255, 160, 40, 0.0)');
+  radGrad.addColorStop(0.55, 'rgba(255, 110, 28, 0.08)');
+  radGrad.addColorStop(0.80, 'rgba(255, 150, 48, 0.34)');
+  radGrad.addColorStop(0.92, 'rgba(255, 224, 150, 0.85)');
+  radGrad.addColorStop(0.98, 'rgba(255, 130, 32, 0.25)');
+  radGrad.addColorStop(1.0, 'rgba(255, 110, 20, 0.0)');
+  ctx.fillStyle = radGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.49, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp segmented outer tactical hazard ring
+  ctx.save();
+  ctx.translate(cx, cy);
+  const segs = 16;
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI * 2 + 0.04;
+    const a1 = ((i + 1) / segs) * Math.PI * 2 - 0.08;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 238, 192, 0.96)' : 'rgba(255, 148, 42, 0.82)';
+    ctx.lineWidth = i % 2 === 0 ? 5.5 : 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.445, a0, a1);
+    ctx.stroke();
+
+    // Inner angled warning chevron ticks pointing inward
+    const mid = (a0 + a1) * 0.5;
+    ctx.save();
+    ctx.rotate(mid);
+    ctx.strokeStyle = 'rgba(255, 210, 120, 0.78)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(size * 0.39, -5.5);
+    ctx.lineTo(size * 0.34, 0);
+    ctx.lineTo(size * 0.39, 5.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Secondary inner dashed precision lock ring
+  ctx.setLineDash([10, 8]);
+  ctx.strokeStyle = 'rgba(255, 185, 76, 0.65)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.28, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 4 cardinal tactical crosshair ticks
+  ctx.strokeStyle = 'rgba(255, 245, 210, 0.92)';
+  ctx.lineWidth = 3.0;
+  for (let k = 0; k < 4; k++) {
+    ctx.save();
+    ctx.rotate((k * Math.PI) / 2);
+    ctx.beginPath();
+    ctx.moveTo(size * 0.21, 0);
+    ctx.lineTo(size * 0.31, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.sharedCached = true;
+  tex.needsUpdate = true;
+  sharedHazardTelegraphTex = tex;
+  return tex;
 }
 
 export type EnemyType = 'skitter' | 'trooper' | 'brute' | 'stalker' | 'scavenger' | 'boss';
@@ -495,6 +588,7 @@ export class EnemySystem {
     if (!this.enemyTexturesPrewarmed) {
       this.enemyTexturesPrewarmed = true;
       prewarmEnemyTextures();
+      getHazardTelegraphTex();
     }
     let hp = 85;
     let speed = 4.2;
@@ -597,17 +691,19 @@ export class EnemySystem {
       hitMeshes.push(rig.shield);
     }
 
-    // Ground telegraph warning ring for heavy AoE/slam enemies (Brute & Gordon-X9!)
+    // Destiny/Spider-Verse layered radial hazard AoE telegraph decal for Skitter pounce, Brute charge & Gordon-X9 slams/cleaves!
     let telegraphRing: THREE.Mesh | undefined;
-    if (type === 'brute' || type === 'boss') {
+    if (type === 'brute' || type === 'boss' || type === 'skitter') {
       telegraphRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.45, 0.72, 28),
+        getSharedTelegraphPlaneGeo(),
         new THREE.MeshBasicMaterial({
-          color: type === 'boss' ? 0xffae2b : 0xff5a2b,
+          map: getHazardTelegraphTex(),
+          color: type === 'boss' ? 0xffae2b : type === 'skitter' ? 0x8eff52 : 0xff6e24,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.88,
           depthWrite: false,
+          blending: THREE.AdditiveBlending,
         })
       );
       telegraphRing.rotation.x = -Math.PI / 2;
@@ -1644,21 +1740,28 @@ export class EnemySystem {
       }
     }
 
-    // Ground warning ring pulse for Brute mallet slam & Gordon-X9 shockwave/leap slams!
+    // Ground warning ring pulse for Skitter launch, Brute bull-rush & Gordon-X9 cleaves/slams/Phase-2 roar!
     if (e.telegraphRing) {
       const showRing =
-        e.aiState === 'telegraph' &&
-        (e.type === 'brute' ||
-          (e.type === 'boss' && (e.bossAttackKind === 'shockwave_slam' || e.bossAttackKind === 'reactor_leap')));
+        (e.aiState === 'telegraph' &&
+          (e.type === 'brute' ||
+            e.type === 'skitter' ||
+            (e.type === 'boss' &&
+              (e.bossAttackKind === 'shockwave_slam' ||
+                e.bossAttackKind === 'reactor_leap' ||
+                e.bossAttackKind === 'cleaver_sweep' ||
+                e.bossAttackKind === 'cleaver_wave')))) ||
+        (e.type === 'boss' && e.aiState === 'phase_roar');
       e.telegraphRing.visible = showRing;
       if (showRing) {
         const floorY = e.type === 'boss' && e.homePos.y > 2.5 ? 3.05 : e.position.y + 0.08;
         const ringX = e.type === 'boss' && e.bossAttackKind === 'reactor_leap' ? e.leapTarget.x : e.position.x;
         const ringZ = e.type === 'boss' && e.bossAttackKind === 'reactor_leap' ? e.leapTarget.z : e.position.z;
         e.telegraphRing.position.set(ringX, floorY, ringZ);
-        const maxR = e.type === 'boss' ? 4.4 : 2.6;
-        e.telegraphRing.scale.setScalar(0.8 + telP * maxR);
-        (e.telegraphRing.material as THREE.MeshBasicMaterial).opacity = 0.35 + telP * 0.55;
+        const effP = e.aiState === 'phase_roar' ? 0.88 : telP;
+        const maxR = e.type === 'boss' ? 4.4 : e.type === 'skitter' ? 1.15 : 2.6;
+        e.telegraphRing.scale.setScalar((e.type === 'skitter' ? 0.55 : 0.8) + effP * maxR);
+        (e.telegraphRing.material as THREE.MeshBasicMaterial).opacity = 0.42 + effP * 0.50;
       }
     }
 
@@ -1675,7 +1778,7 @@ export class EnemySystem {
         e.aiState === 'stagger'
           ? -0.52
           : e.aiState === 'telegraph'
-            ? -0.58 * telP
+            ? -0.78 * telP
             : e.aiState === 'attack'
               ? 0.24
               : 0.06 * moveR,
@@ -1705,8 +1808,8 @@ export class EnemySystem {
         const side = i < 3 ? -1 : 1;
         const isFrontLeg = i === 0 || i === 3;
         if (e.aiState === 'telegraph' && isFrontLeg) {
-          leg.rotation.z = THREE.MathUtils.lerp(leg.rotation.z, side * 0.72 * telP, lerpRate);
-          leg.rotation.x = THREE.MathUtils.lerp(leg.rotation.x, -0.55 * telP, lerpRate);
+          leg.rotation.z = THREE.MathUtils.lerp(leg.rotation.z, side * 0.98 * telP, lerpRate);
+          leg.rotation.x = THREE.MathUtils.lerp(leg.rotation.x, -0.82 * telP, lerpRate);
         } else if (e.aiState === 'stagger') {
           leg.rotation.z = THREE.MathUtils.lerp(leg.rotation.z, side * (isFrontLeg ? 0.62 : 0.28), lerpRate);
           leg.rotation.x = THREE.MathUtils.lerp(leg.rotation.x, isFrontLeg ? -0.42 : 0.22, lerpRate);
@@ -1728,8 +1831,9 @@ export class EnemySystem {
       e.group.position.set(e.position.x, e.position.y + prowlBob, e.position.z);
 
       const strideAmp = 0.58;
-      const baseLegX = isStaggered ? -0.36 : -0.52;
-      const baseKneeX = isStaggered ? 0.78 : 1.04;
+      const isTel = e.aiState === 'telegraph';
+      const baseLegX = isStaggered ? -0.36 : isTel ? -0.96 : -0.52;
+      const baseKneeX = isStaggered ? 0.78 : isTel ? 1.68 : 1.04;
       if (legL) legL.rotation.x = THREE.MathUtils.lerp(legL.rotation.x, baseLegX + Math.sin(sp) * strideAmp * moveR, lerpRate);
       if (legR) legR.rotation.x = THREE.MathUtils.lerp(legR.rotation.x, baseLegX - Math.sin(sp) * strideAmp * moveR, lerpRate);
       if (e.subLimbs.kneeL) {
@@ -1750,18 +1854,22 @@ export class EnemySystem {
       const leanX =
         isStaggered
           ? -0.44
-          : e.aiState === 'telegraph'
-            ? 0.36 * telP
+          : isTel
+            ? 0.76 * telP
             : e.aiState === 'attack'
-              ? 0.48
-              : 0.18 + 0.16 * moveR;
+              ? 0.54
+              : 0.24 + 0.16 * moveR;
+      if (isTel) {
+        // Low coiled apex-predator panther ambush crouch (chest dropped low, claws flared forward with cyan glint!)
+        e.group.position.y = e.position.y - 0.42 * telP;
+      }
       e.torsoPivot.rotation.x = THREE.MathUtils.lerp(e.torsoPivot.rotation.x, leanX, lerpRate);
       e.torsoPivot.rotation.z = THREE.MathUtils.lerp(
         e.torsoPivot.rotation.z,
         isStaggered ? 0.32 * e.flankSign : Math.sin(sp) * 0.08 * moveR,
         lerpRate
       );
-      e.headPivot.rotation.x = THREE.MathUtils.lerp(e.headPivot.rotation.x, isStaggered ? -0.42 : -0.14, lerpRate);
+      e.headPivot.rotation.x = THREE.MathUtils.lerp(e.headPivot.rotation.x, isStaggered ? -0.42 : isTel ? -0.58 : -0.14, lerpRate);
       e.headPivot.rotation.y = Math.sin(t * 1.1) * 0.14;
       if (e.jawMesh) {
         // Articulated predator jaw snaps wide roaring during telegraph/attack ambush!
@@ -1774,11 +1882,12 @@ export class EnemySystem {
         let axR = -0.34 - Math.sin(sp) * 0.42 * moveR;
         let azL = 0.24;
         let azR = -0.24;
-        if (e.aiState === 'telegraph') {
-          axL = -1.25 * telP;
-          axR = -1.25 * telP;
-          azL = -0.72 * telP;
-          azR = 0.72 * telP;
+        if (isTel) {
+          // Predatory coiled strike windup: claws flared forward-wide so glowing cyan talons pop cleanly clear of dark thighs!
+          axL = -1.24 * telP;
+          axR = -1.12 * telP;
+          azL = -0.62 * telP;
+          azR = 0.62 * telP;
         } else if (e.aiState === 'attack') {
           axL = 0.74;
           axR = 0.74;
@@ -1801,7 +1910,22 @@ export class EnemySystem {
     // 3. BIPED HUMANOID RIGS (Trooper, Scavenger, Brute, Gordon-X9) — Grounded 2-Bone Stride, Aim, Telegraph & High-Priority Stagger!
     const [legL, armL, legR, armR] = e.limbs;
     const isStaggered = e.aiState === 'stagger';
-    const staggerDropY = isStaggered ? (e.type === 'boss' ? -0.18 : -0.12) : 0;
+    const isBossAction = e.type === 'boss' && (e.aiState === 'telegraph' || e.aiState === 'phase_roar');
+    const isCombatCrouch =
+      (e.type === 'trooper' && (e.aiState === 'telegraph' || e.aiState === 'attack')) ||
+      (e.type === 'brute' && (e.aiState === 'telegraph' || e.chargeTimer > 0)) ||
+      isBossAction;
+    const staggerDropY = isStaggered
+      ? e.type === 'boss'
+        ? -0.22
+        : -0.16
+      : isBossAction
+        ? -0.38
+        : isCombatCrouch
+          ? -0.16
+          : e.type === 'scavenger'
+            ? -0.08
+            : 0;
     const walkBob = Math.abs(Math.sin(sp)) * (e.type === 'boss' ? 0.12 : 0.08) * moveR;
     const bossLeapY =
       e.type === 'boss' && e.aiState === 'attack' && e.bossAttackKind === 'reactor_leap'
@@ -1810,12 +1934,47 @@ export class EnemySystem {
     e.group.position.set(e.position.x, e.position.y + walkBob + staggerDropY + bossLeapY, e.position.z);
 
     const strideAmp = e.type === 'brute' ? 0.42 : e.type === 'boss' ? 0.38 : 0.56;
-    const baseLegX = e.type === 'scavenger' ? -0.22 : isStaggered ? -0.34 : -0.06;
-    const baseKneeX = e.type === 'scavenger' ? 0.36 : isStaggered ? 0.64 : 0.12;
-    const legAngL = baseLegX + Math.sin(sp) * strideAmp * moveR;
-    const legAngR = baseLegX - Math.sin(sp) * strideAmp * moveR;
-    if (legL) legL.rotation.x = THREE.MathUtils.lerp(legL.rotation.x, legAngL, lerpRate);
-    if (legR) legR.rotation.x = THREE.MathUtils.lerp(legR.rotation.x, legAngR, lerpRate);
+    const baseLegX =
+      e.type === 'scavenger'
+        ? -0.48
+        : isBossAction
+          ? e.aiState === 'phase_roar'
+            ? -0.46
+            : -0.54
+          : isStaggered
+            ? -0.42
+            : isCombatCrouch
+              ? -0.44
+              : -0.06;
+    const baseKneeX =
+      e.type === 'scavenger'
+        ? 0.88
+        : isBossAction
+          ? e.aiState === 'phase_roar'
+            ? 0.88
+            : 0.98
+          : isStaggered
+            ? 0.82
+            : isCombatCrouch
+              ? 0.84
+              : 0.12;
+    const crouchSplit = isBossAction && e.aiState === 'telegraph' ? 0.24 : isCombatCrouch && !isBossAction ? 0.18 : 0;
+    const legAngL = baseLegX - crouchSplit + Math.sin(sp) * strideAmp * moveR;
+    const legAngR = baseLegX + crouchSplit - Math.sin(sp) * strideAmp * moveR;
+    if (legL) {
+      legL.rotation.x = THREE.MathUtils.lerp(legL.rotation.x, legAngL, lerpRate);
+      if (e.type === 'boss') {
+        const targetSplayL = isBossAction ? -0.28 : -0.06;
+        legL.rotation.z = THREE.MathUtils.lerp(legL.rotation.z, targetSplayL, lerpRate);
+      }
+    }
+    if (legR) {
+      legR.rotation.x = THREE.MathUtils.lerp(legR.rotation.x, legAngR, lerpRate);
+      if (e.type === 'boss') {
+        const targetSplayR = isBossAction ? 0.28 : 0.06;
+        legR.rotation.z = THREE.MathUtils.lerp(legR.rotation.z, targetSplayR, lerpRate);
+      }
+    }
     if (e.subLimbs.kneeL) {
       const kBendL = baseKneeX + Math.max(0, Math.cos(sp) * 0.62) * moveR;
       e.subLimbs.kneeL.rotation.x = THREE.MathUtils.lerp(e.subLimbs.kneeL.rotation.x, kBendL, lerpRate);
@@ -1825,18 +1984,18 @@ export class EnemySystem {
       e.subLimbs.kneeR.rotation.x = THREE.MathUtils.lerp(e.subLimbs.kneeR.rotation.x, kBendR, lerpRate);
     }
 
-    const baseTorsoX = e.type === 'scavenger' ? 0.28 : 0.06;
+    const baseTorsoX = e.type === 'scavenger' ? 0.44 : 0.06;
     let torsoX = baseTorsoX + 0.08 * moveR;
     let torsoY = Math.sin(sp) * 0.08 * moveR;
     let torsoZ = 0;
-    let headX = e.type === 'scavenger' ? -0.22 : 0;
+    let headX = e.type === 'scavenger' ? -0.36 : 0;
     let headY = 0;
 
     if (isStaggered) {
-      torsoX = -0.38;
-      torsoZ = 0.22 * e.flankSign;
-      headX = -0.44;
-      headY = -0.26 * e.flankSign;
+      torsoX = -0.42;
+      torsoZ = 0.24 * e.flankSign;
+      headX = -0.54;
+      headY = -0.28 * e.flankSign;
     } else if (e.evadeTimer > 0) {
       // Dynamic Destiny/Halo combat dash lean into evasive juke!
       torsoX = baseTorsoX + 0.18;
@@ -1845,18 +2004,29 @@ export class EnemySystem {
       torsoX = baseTorsoX - 0.14;
       headX = -0.16;
     } else if (e.aiState === 'phase_roar') {
-      torsoX = -0.24;
-      headX = -0.34;
+      torsoX = -0.34;
+      headX = -0.46;
     } else if (e.aiState === 'telegraph') {
-      torsoX = e.type === 'trooper' ? 0.10 : -0.20 * telP;
-      torsoY = e.type === 'brute' ? -0.34 * telP : e.type === 'boss' ? -0.28 * telP : 0.16 * telP;
+      torsoX = e.type === 'trooper' ? 0.34 : e.type === 'brute' ? 0.46 * telP : e.type === 'boss' ? 0.24 * telP : 0.40;
+      torsoY = e.type === 'brute' ? -0.48 * telP : e.type === 'boss' ? -0.68 * telP : e.type === 'trooper' ? 0.30 * telP : -0.48 * telP;
+      // Bungie head stabilization: enemy locks fierce eyes onto player even while torso winds up!
+      headY = -torsoY * 0.72;
+      if (e.type === 'brute') headX = -0.44 * telP; // Horns lowered straight forward into ferocious bull-rush charge!
+      if (e.type === 'boss') headX = -0.22 * telP; // Glaring downward menacingly into overhead cleaver slam!
     } else if (e.aiState === 'attack') {
-      torsoX = e.type === 'trooper' ? -0.14 - Math.sin(e.stateTimer * 36) * 0.06 : 0.30;
-      torsoY = e.type === 'brute' ? 0.36 : e.type === 'boss' && (e.bossAttackKind === 'cleaver_sweep' || e.bossAttackKind === 'cleaver_wave') ? 0.38 : 0;
+      torsoX = e.type === 'trooper' ? -0.14 - Math.sin(e.stateTimer * 36) * 0.07 : 0.34;
+      torsoY = e.type === 'brute' ? 0.42 : e.type === 'boss' && (e.bossAttackKind === 'cleaver_sweep' || e.bossAttackKind === 'cleaver_wave') ? 0.42 : 0;
+      headY = -torsoY * 0.65;
     } else if (e.type === 'brute' && e.chargeTimer > 0) {
       // Heavy bull-rush battering-ram crouch hunch!
       torsoX = 0.28;
       headX = -0.18;
+    }
+    // Crisp reactive headshot/hit flinch snap-back with fast spring recovery!
+    if (e.flinchTimer > 0 && !isStaggered) {
+      const fk = Math.min(1, e.flinchTimer / 0.065);
+      headX -= 0.28 * fk;
+      torsoX -= 0.10 * fk;
     }
 
     e.torsoPivot.rotation.x = THREE.MathUtils.lerp(e.torsoPivot.rotation.x, torsoX, lerpRate);
@@ -1912,13 +2082,14 @@ export class EnemySystem {
         axL = -0.84;
         ayL = 0.50;
       } else if (isStaggered) {
-        // True outward right-hand-rule stagger (armR=+X rolls +Z outward, armL=-X rolls -Z outward) -> ZERO chest/helmet clipping!
-        axR = -0.18;
-        ayR = 0.46;
-        azR = 0.86;
-        axL = -0.52;
-        ayL = -0.34;
-        azL = -0.84;
+        // Authentic Bungie Headshot Stagger: rifle-bearing arm flung OUTWARD-SIDEWAYS-DOWN completely clear of helmet & torso silhouette!
+        axR = -0.24;
+        ayR = 0.56;
+        azR = 0.78;
+        targetElbowRX = -0.42;
+        axL = -0.84;
+        ayL = -0.32;
+        azL = -0.72;
       }
       armL.rotation.x = THREE.MathUtils.lerp(armL.rotation.x, axL, lerpRate);
       armL.rotation.y = THREE.MathUtils.lerp(armL.rotation.y, ayL, lerpRate);
@@ -1948,10 +2119,11 @@ export class EnemySystem {
         azL = -0.55;
         azR = 0.55;
       } else if (e.aiState === 'telegraph') {
-        axR = -1.78 * telP;
-        azR = 0.48 * telP;
-        axL = -0.92 * telP;
-        azL = -0.65 * telP;
+        // High overhead whisk-swat windup with free oven-mitt arm flared back for balance!
+        axR = -2.18 * telP;
+        azR = 0.56 * telP;
+        axL = -0.78 * telP;
+        azL = -0.82 * telP;
       } else if (e.aiState === 'attack') {
         axR = 0.58;
         axL = -0.45;
@@ -1975,11 +2147,12 @@ export class EnemySystem {
       let malletArmX = -0.18 + Math.sin(sp) * 0.24 * moveR;
       let malletArmZ = 0.18;
       if (e.aiState === 'telegraph') {
-        malletArmX = -1.94 * telP;
-        malletArmZ = 0.44 * telP;
-        shieldArmX = 0.22 * telP;
-        shieldArmY = -0.58 * telP;
-        shieldArmZ = -0.26 * telP;
+        // Ferocious bull-rush battering ram: cookie-sheet shield slammed across chest forward, molten hammer reared high-back!
+        malletArmX = -2.06 * telP;
+        malletArmZ = 0.48 * telP;
+        shieldArmX = -0.56 * telP;
+        shieldArmY = 0.36 * telP;
+        shieldArmZ = -0.12 * telP;
       } else if (e.aiState === 'attack') {
         malletArmX = 0.66;
         malletArmZ = -0.14;
@@ -2008,10 +2181,11 @@ export class EnemySystem {
       let axR = -0.24 - Math.sin(sp) * 0.24 * moveR;
       let azR = 0.18;
       if (e.aiState === 'phase_roar') {
-        axL = -1.55;
-        azL = -0.78;
-        axR = -1.55;
-        azR = 0.78;
+        // Dramatic Phase 2 Overdrive Roar: Plasma Cleaver raised high diagonally + Cyber-Gauntlet roaring outward!
+        axL = -2.05;
+        azL = -0.92;
+        axR = -1.65;
+        azR = 0.88;
       } else if (e.aiState === 'telegraph') {
         if (e.bossAttackKind === 'shockwave_slam' || e.bossAttackKind === 'reactor_leap') {
           axR = -2.25 * telP;
@@ -2019,9 +2193,11 @@ export class EnemySystem {
           azR = 0.34 * telP;
           azL = -0.34 * telP;
         } else if (e.bossAttackKind === 'cleaver_sweep' || e.bossAttackKind === 'cleaver_wave') {
-          axL = -1.85 * telP;
-          azL = -0.78 * telP;
-          axR = -0.35;
+          // Ferocious high-overhead cleaver windup coiled back behind shoulder (clear of holo toque!) + free cyber-gauntlet clawed forward for balance!
+          axL = -2.42 * telP;
+          azL = -0.46 * telP;
+          axR = -0.96 * telP;
+          azR = 0.44 * telP;
         } else {
           axR = -1.02;
           azR = 0.22;
@@ -2051,6 +2227,13 @@ export class EnemySystem {
       armR.rotation.x = THREE.MathUtils.lerp(armR.rotation.x, axR, lerpRate);
       armR.rotation.y = THREE.MathUtils.lerp(armR.rotation.y, isStaggered ? 0.32 : 0, lerpRate);
       armR.rotation.z = THREE.MathUtils.lerp(armR.rotation.z, azR, lerpRate);
+      if (e.subLimbs.elbowL) {
+        const targetBossElbowL =
+          e.aiState === 'telegraph' && (e.bossAttackKind === 'cleaver_sweep' || e.bossAttackKind === 'cleaver_wave')
+            ? -0.82 * telP
+            : -0.40;
+        e.subLimbs.elbowL.rotation.x = THREE.MathUtils.lerp(e.subLimbs.elbowL.rotation.x, targetBossElbowL, lerpRate);
+      }
     }
   }
 

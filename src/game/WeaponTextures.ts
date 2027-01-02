@@ -586,37 +586,35 @@ export function getFrostingSwirlTex(): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!;
   const rand = makeRng(9127);
 
-  ctx.fillStyle = '#f28bb0';
+  // Clean glossy pastel strawberry-pink buttercream base (ZERO raw bacon striping!)
+  const baseGrad = ctx.createLinearGradient(0, 0, W, H);
+  baseGrad.addColorStop(0.0, '#ff8eb8');
+  baseGrad.addColorStop(0.35, '#ffa6c8');
+  baseGrad.addColorStop(0.68, '#ff84b2');
+  baseGrad.addColorStop(1.0, '#f472a4');
+  ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // Lush wavy diagonal buttercream ribbons alternating strawberry-rose, whipped cream, and warm blush!
-  for (let band = -4; band < 18; band++) {
-    const yBase = band * 34;
-    const isCream = band % 2 === 0;
-    ctx.fillStyle = isCream ? '#fce6ee' : '#e46a96';
+  // Subtle soft-blended diagonal whipped-cream sheen ribbons (glossy pastry vinyl pleats!)
+  for (let band = -2; band < 10; band++) {
+    const yBase = band * 64;
+    const sw = ctx.createLinearGradient(0, yBase - 14, 0, yBase + 22);
+    sw.addColorStop(0.0, 'rgba(255, 242, 248, 0)');
+    sw.addColorStop(0.5, 'rgba(255, 246, 251, 0.34)');
+    sw.addColorStop(1.0, 'rgba(255, 242, 248, 0)');
+    ctx.fillStyle = sw;
     ctx.beginPath();
     ctx.moveTo(-20, yBase);
     for (let x = -20; x <= W + 20; x += 32) {
-      const wy = yBase + Math.sin(x * 0.024 + band * 0.7) * 14 + x * 0.22;
+      const wy = yBase + Math.sin(x * 0.016 + band * 0.9) * 8 + x * 0.28;
       ctx.lineTo(x, wy);
     }
     for (let x = W + 20; x >= -20; x -= 32) {
-      const wy = yBase + 17 + Math.sin(x * 0.024 + band * 0.7 + 0.35) * 14 + x * 0.22;
+      const wy = yBase + 24 + Math.sin(x * 0.016 + band * 0.9) * 8 + x * 0.28;
       ctx.lineTo(x, wy);
     }
     ctx.closePath();
     ctx.fill();
-
-    // Soft rose-sepia comic fold crease along frosting swirl edge
-    ctx.strokeStyle = 'rgba(136, 38, 72, 0.36)';
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    for (let x = -20; x <= W + 20; x += 32) {
-      const wy = yBase + Math.sin(x * 0.024 + band * 0.7) * 14 + x * 0.22;
-      if (x === -20) ctx.moveTo(x, wy);
-      else ctx.lineTo(x, wy);
-    }
-    ctx.stroke();
   }
 
   // Glossy crinkled translucent cellophane plastic crease lines (matches viewmodel_keyframe_v3!)
